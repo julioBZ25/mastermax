@@ -1,0 +1,65 @@
+/* Tokens de DISENO.md §1 (nombres fieles al documento). Tema oscuro fijo. */
+:root {
+  color-scheme: dark;
+
+  /* Piedra */
+  --void: #0b0c0f;
+  --stone-1: #16171c;
+  --stone-2: #1e2027;
+  --stone-3: #292c34;
+  --edge: #3a3d46;
+
+  /* Bronce */
+  --bronze: #b58a4c;
+  --bronze-hi: #e5c78f;
+  --bronze-lo: #6b4e26;
+
+  /* Texto */
+  --text: #ece6da;
+  --text-2: #a49d92;
+  --text-3: #6f6a63;
+
+  /* Vida, curación, maná */
+  --hp: #c92f38;
+  --hp-hi: #ff6f60;
+  --hp-lo: #5e0d14;
+  --heal: #3fbf7f;
+  --mana: #3b7bff;
+  --mana-hi: #9cc0ff;
+
+  /* Retratos */
+  --ally: #5fb0e6;
+  --foe: #e0503f;
+
+  /* Tipografías (DISENO.md §1) */
+  --font-title: 'Marcellus SC', serif;
+  --font-ui: 'Barlow', system-ui, sans-serif;
+  --font-num: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+
+  /* Tamaños de texto: 13 mínimo, 15 cuerpo, 18 nombres, 26-32 títulos, 40-56 cifras */
+  --fs-meta: 13px;
+  --fs-body: 15px;
+  --fs-name: 18px;
+  --fs-title-sm: 26px;
+  --fs-title: 32px;
+  --fs-hero-sm: 40px;
+  --fs-hero: 56px;
+
+  /* Radios (marcos 10, botones/inputs 8, hojas 16) */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  /* Espaciado (escala de 4 px; el documento no define una, ver informe) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Medidas de interacción */
+  --tap-min: 44px;
+  --focus-ring: 2px solid var(--bronze-hi);
+}

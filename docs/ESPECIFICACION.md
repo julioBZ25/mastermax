@@ -1,0 +1,444 @@
+# MasterMax: especificación del producto v1.2
+
+**Estado:** v1.2 lista para implementar · 5 de diciembre de 2026
+**Roles:** el diseño y las reglas los define el responsable de diseño (Opus). La implementación la hace un agente (Sonnet), fase por fase. Ninguna regla de este documento se cambia sin acordarlo antes.
+**Documentos relacionados:**
+- `DISENO.md`, el sistema visual v4 (HUD de RPG) y el addendum de tokens v4.1.
+- `prototipo/index.html`, el prototipo navegable de MasterMax, que es la referencia de interacción y de estilo.
+
+> **En una frase:** la app reemplaza la hoja de personaje de papel en partidas **presenciales** de rol compatibles con 5e. Cada jugador usa su celular o laptop, el Master usa su pantalla, y el estado del combate (vida, estados, turnos, tiradas) está sincronizado en vivo para todos.
+
+---
+
+## 1. Objetivos y límites
+
+### 1.1 Objetivos
+1. **Seguir el hilo sin esfuerzo.** En todo momento cualquiera sabe de quién es el turno, quién sigue, cuánta vida tiene y qué estados le afectan.
+2. **Agilidad en la mesa.** Las acciones frecuentes (atacar, aplicar daño, pasar turno) se hacen en uno o dos toques.
+3. **Respetar la presencialidad.** Los dados físicos son ciudadanos de primera, la app no exige mirar la pantalla todo el tiempo y no hay mapa.
+4. **Personajes persistentes.** El jugador crea su personaje una vez y lo lleva a cualquier campaña.
+5. **Preparación reutilizable del Master.** Los monstruos, encuentros y estados quedan guardados de una sesión a otra.
+
+### 1.2 Fuera de alcance (v1)
+- Mapas y tablero virtual: no es una mesa virtual (VTT).
+- Automatizar todas las reglas. La app aplica reglas mecánicas claras (§6) y deja el criterio narrativo al Master.
+- Contenido no incluido en el SRD 5.2.1. Los usuarios lo describen como contenido propio (§9).
+- Chat, voz o video.
+- La marca "Dungeons & Dragons" o "D&D" en el nombre, el logo o los textos promocionales. La única referencia permitida es "compatible con la quinta edición" o "compatible con la 5E", y no se añade ninguna otra atribución a Wizards.
+
+---
+
+## 2. Roles y permisos
+
+| Acción | Master | Jugador (su personaje) | Jugador (otro personaje) |
+|---|---|---|---|
+| Crear y editar su personaje fuera de sesión | n/a | ✅ | ❌ |
+| Unirse a una sesión eligiendo personaje | n/a | ✅ | ❌ |
+| Ver la vida exacta y los estados de los personajes | ✅ | ✅ | ✅ |
+| Ver la vida exacta de los monstruos | ✅ | ❌, solo el estado cualitativo (§7) | ❌ |
+| Ver monstruos ocultos | ✅ | ❌ | ❌ |
+| Aplicar daño o curación a un personaje | ✅ | ✅ | ❌ |
+| Aplicar daño o curación a un monstruo | ✅ | ✅, solo desde el diálogo de una tirada propia | n/a |
+| Añadir o quitar estados | ✅ a cualquiera | ❌ (los pide al Master) | ❌ |
+| Gastar o recuperar espacios de conjuro y recursos | ✅ | ✅ | ❌ |
+| Pasar el turno | ✅ siempre | ✅ solo en su turno | ❌ |
+| Reordenar la iniciativa | ✅ | ❌ | ❌ |
+| Cambiar el token | ✅ solo monstruos | ✅ solo el suyo; galería de héroes o imagen subida | ❌ |
+| Deshacer | ✅ cualquier evento | ✅ solo su último evento, si nadie actuó después | ❌ |
+| Repartir botín | ✅ | ❌ | ❌ |
+
+Las reglas se aplican **en el servidor** (§10), no solo en la interfaz.
+
+---
+
+## 3. Glosario
+
+- **Cuenta:** una persona usuaria. Puede ser Master en unas campañas y jugador en otras.
+- **Personaje (PJ):** pertenece a una cuenta. Tiene hoja, inventario y token.
+- **Campaña:** un grupo estable con un Master. Tiene miembros, biblioteca de monstruos, encuentros preparados y personajes vinculados.
+- **Sesión:** una noche de juego dentro de una campaña. Tiene un código para unirse y su propio registro de eventos.
+- **Encuentro:** un combate dentro de una sesión. Tiene combatientes, orden de iniciativa, ronda y turno actual.
+- **Combatiente:** un PJ o un monstruo dentro de un encuentro. Los monstruos son instancias creadas desde la biblioteca.
+- **Biblioteca (Bestiario):** las plantillas de monstruos del Master, propias o importadas del SRD.
+- **Estado:** una condición del SRD (Agarrado, Apresado…) o un efecto personalizado, con duración opcional.
+- **Evento:** cada cambio de estado del juego queda registrado como evento. El registro es la fuente del historial y de la función Deshacer.
+
+---
+
+## 4. Flujos principales
+
+### 4.1 Cuenta
+1. Se registra con correo y enlace mágico, o con Google o Apple. No hay contraseñas propias.
+2. Elige un nombre visible.
+
+### 4.2 Crear personaje (jugador)
+Es un editor por pasos que se puede guardar a medias:
+1. **Identidad:** nombre, especie, clase(s) y nivel, token (galería de 12 héroes con color de fondo, o imagen subida).
+2. **Características:** FUE, DES, CON, INT, SAB y CAR. Los modificadores se calculan solos.
+3. **Combate:** PV máximos, CA y velocidad. La iniciativa es el mod. DES y se puede editar. El bono de competencia se deriva del nivel.
+4. **Salvaciones y habilidades:** marcar las que tienen competencia (o pericia).
+5. **Ataques:** nombre, bono, dados de daño, tipo de daño y nota.
+6. **Conjuros** (opcional):
+   - Característica de lanzamiento. El bono de ataque y la CD se calculan.
+   - Espacios por nivel.
+   - Conjuros del catálogo SRD o personalizados (§9.2).
+7. **Rasgos:** texto libre.
+8. **Dados de golpe:** tipo y cantidad.
+
+En v1 el editor no aplica las reglas de creación de personaje; el jugador escribe sus números. El asistente guiado por clase y especie del SRD queda para la fase 2.
+
+### 4.3 Campaña e invitación (Master)
+1. Crea la campaña (nombre e imagen opcional).
+2. Invita con un enlace o un código de campaña.
+3. El jugador acepta y **vincula uno o más personajes** a la campaña.
+
+### 4.4 Sesión
+1. El Master pulsa "Abrir sesión". Se genera un **código de 6 caracteres** sin letras ni números ambiguos (sin 0/O ni 1/I) y un QR.
+2. El jugador entra con el código o el QR y **elige con qué personaje juega**, entre los que tiene vinculados a esa campaña.
+3. El lobby muestra quién está conectado (punto verde) y con qué personaje.
+4. La sesión sigue abierta hasta que el Master la cierra. Si alguien se desconecta, al volver recupera el estado completo.
+
+### 4.5 Preparar un encuentro (Master)
+- Puede hacerse antes de la sesión y quedar guardado como "preparado".
+- Se añaden monstruos de la biblioteca con cantidad. Las instancias se nombran solas: "Goblin A", "Goblin B"…
+- Cada monstruo puede marcarse **oculto** hasta que aparezca.
+- La biblioteca se alimenta de tres fuentes: crear desde cero, importar del SRD o duplicar y editar.
+
+### 4.6 Combate
+1. **Iniciar combate:**
+   - Los PJ conectados entran automáticamente; el Master puede quitar o añadir.
+   - Se pide la iniciativa. Cada jugador tira desde su celular (dado de la app o dado físico, §6.1).
+   - Los monstruos tiran solos; el Master puede agruparlos ("todos los goblins con una tirada").
+2. **Orden:** de mayor a menor total. Desempates (§6.2). El Master puede arrastrar para reordenar.
+3. **Turno:**
+   - El celular del jugador avisa con vibración y la cinta "Tu turno". El que va después ve "Vas después".
+   - El jugador termina con "Terminar turno". El Master puede pasar el turno de cualquiera.
+4. **Turno de un monstruo:** el Master ve su ficha completa, tira sus ataques y aplica el daño.
+5. **Fin del combate:**
+   - El Master pulsa "Terminar combate".
+   - Los monstruos derrotados quedan en el registro y los estados con duración en rondas se limpian.
+   - Se ofrece repartir botín (fase 2).
+
+### 4.7 Tiradas
+Diálogo único para ataques, conjuros, salvaciones y pruebas:
+1. Elegir **ventaja, normal o desventaja**.
+2. Tirar con el **dado de la app** o **escribir el resultado del dado físico**. Con el dado físico, el jugador escribe el d20 crudo o la suma de los dados de daño, y la app añade el modificador.
+3. Ataque → si hay daño, tirada de daño. Con un 20 natural es crítico: se duplican los dados.
+4. **Aplicar a** un objetivo. Por defecto se propone un enemigo.
+5. Todo queda en el registro, con el origen de la tirada: "dado de la app" o "dado físico".
+
+---
+
+## 5. Hoja de personaje en combate (celular)
+
+Referencia visual: el prototipo y `DISENO.md` §8.
+- Cabecera:
+  - Retrato (token) con insignia de edición.
+  - **Orbe de PV**, con los PV temporales como un anillo azul alrededor.
+  - CA, iniciativa y CD de conjuros.
+- Control rápido de PV (daño, curación, PV temporales) y estados activos con su descripción corta.
+- Pestañas:
+  - **Acciones:** ataques como casillas de habilidad.
+  - **Hechizos:** gemas de espacios y casillas de conjuro, con un panel inferior que muestra el detalle y el botón "Lanzar".
+  - **Mesa:** orden de iniciativa y últimos sucesos.
+  - **Hoja:** características, salvaciones, habilidades y rasgos. Desde aquí se pueden tirar pruebas y salvaciones.
+- Con 0 PV aparece el **panel de salvaciones contra muerte** (§6.6).
+- Botón fijo abajo: "Terminar turno".
+
+---
+
+## 6. Reglas del juego que la app aplica
+
+Base: SRD 5.2.1 (reglas de 2024). Toda regla automática debe poder **anularse a mano por el Master**.
+
+### 6.1 Dados
+- Notación: `XdY±Z`, por ejemplo `2d6+3`. Se puede ampliar a varios términos (`1d8+2d6+4`).
+- **Dado de la app:** el servidor lo genera con un generador criptográfico (§10.4). Se muestra animado.
+- **Dado físico:**
+  - d20: se acepta un valor entre 1 y 20.
+  - Daño: la suma de los dados, entre la cantidad de dados y cantidad × caras.
+  - Si el valor está fuera de rango, se rechaza con un mensaje claro.
+- **Ventaja o desventaja:** se tiran 2d20 y se queda el mayor o el menor. Con dado físico se piden los dos valores.
+- **Crítico:** un 20 natural en un ataque duplica la cantidad de dados de daño, no el modificador. Con dado físico se avisa "tira el doble de dados".
+- **Pifia:** un 1 natural en un ataque falla automáticamente; se informa.
+
+### 6.2 Iniciativa
+- Total = d20 + modificador de iniciativa.
+- Empates, en este orden:
+  1. mayor modificador;
+  2. los PJ antes que los monstruos;
+  3. lo decide el Master arrastrando.
+- Un combatiente añadido a mitad de combate tira al entrar y se coloca según su total. Si su posición queda antes del turno actual, actúa en la siguiente ronda.
+
+### 6.3 Turnos y rondas
+- "Siguiente turno" pasa al siguiente combatiente activo. Los monstruos derrotados y los combatientes retirados se saltan.
+- Al pasar del último al primero, **la ronda aumenta en 1**.
+- Un PJ con 0 PV **no se salta**: le toca su salvación contra muerte (§6.6).
+
+### 6.4 Estados y duración
+- Catálogo SRD 5.2.1:
+  - Agarrado, Apresado, Asustado, Aturdido, Cegado, Derribado, Ensordecido, Envenenado, Hechizado, Incapacitado, Inconsciente, Invisible, Paralizado, Petrificado.
+  - **Cansancio**, con niveles del 1 al 6.
+- Estados personalizados: nombre, descripción y color.
+- Duración, que se elige al aplicar el estado:
+  - **sin límite**;
+  - **N rondas**, contadas al **final del turno de la criatura afectada** (comportamiento por defecto);
+  - **hasta el inicio o el final del próximo turno de X**, donde X es otra criatura (útil para efectos que impone un lanzador);
+  - **hasta que pase una salvación**: al final de cada turno del afectado se le recuerda tirar la salvación indicada (característica y CD).
+- Al vencer un estado se quita solo y queda en el registro.
+- El jugador ve la **descripción corta** de cada estado que tiene.
+
+### 6.5 Puntos de golpe
+- El **daño** resta primero de los PV temporales y después de los PV actuales. Nunca baja de 0.
+- La **curación** suma hasta los PV máximos y no restaura PV temporales.
+- Los **PV temporales** no se acumulan: si recibe nuevos, se queda con el mayor valor.
+- **Resistencia, vulnerabilidad e inmunidad** (fichas de monstruo y PJ): el diálogo de daño muestra el tipo y aplica ×½ (redondeando hacia abajo), ×2 o 0 cuando el objetivo tiene ese rasgo. Se puede anular con un toque.
+- **Monstruo a 0 PV:** queda derrotado. Sigue en la lista en gris y se salta.
+- **PJ a 0 PV:** recibe Inconsciente y se rompe su concentración.
+  - **Muerte instantánea:** si el daño que sobra después de llegar a 0 es igual o mayor que sus PV máximos.
+  - **Con 0 PV:** cualquier daño cuenta como **un fallo** en las salvaciones contra muerte, o **dos** si es un crítico.
+- Curar a un PJ con 0 PV le quita Inconsciente y reinicia sus salvaciones contra muerte.
+
+### 6.6 Salvaciones contra muerte
+- Al inicio del turno de un PJ con 0 PV se abre el diálogo de salvación: d20, de la app o físico.
+  - **10 o más:** éxito. **9 o menos:** fallo.
+  - **1 natural:** cuenta como dos fallos.
+  - **20 natural:** recupera 1 PV y queda consciente.
+- **3 éxitos:** queda estable, con 0 PV pero sin tirar más.
+- **3 fallos:** muere. El Master puede revertirlo, porque la narrativa manda.
+- Los contadores se ven en la hoja del PJ y en la pantalla del Master.
+
+### 6.7 Concentración
+- Un combatiente solo puede concentrarse en un efecto a la vez. Lanzar otro hechizo de concentración pide confirmación y termina el anterior.
+- Al recibir daño mientras se concentra, la app pide una **salvación de CON** con CD = máx(10, la mitad del daño, redondeando hacia abajo), hasta un máximo de CD 30.
+- Si falla la salvación o queda Incapacitado, la concentración termina. Los estados que dependían de ese efecto se marcan para que el Master decida si los quita.
+
+### 6.8 Recursos
+- **Espacios de conjuro** por nivel:
+  - Lanzar un hechizo gasta un espacio de su nivel. Se puede **lanzar a nivel superior** eligiendo el espacio, y entonces el daño usa la escala que se indique en el conjuro.
+  - Los trucos no gastan espacios.
+- **Descanso corto** (fase 2): gastar dados de golpe (tirada + mod. CON) y recuperar los recursos marcados como "descanso corto".
+- **Descanso largo** (fase 2): PV al máximo, recuperar la mitad de los dados de golpe, todos los espacios y los recursos de "descanso largo". Reduce Cansancio en 1.
+
+### 6.9 Deshacer
+- Cada evento guarda su **inverso**. Deshacer aplica el inverso y registra "deshecho por X".
+- El Master puede deshacer cualquier evento en orden inverso.
+- El jugador solo puede deshacer su último evento si nadie actuó después.
+
+---
+
+## 7. Información oculta (lo que ve cada uno)
+
+| Dato | Master | Jugadores |
+|---|---|---|
+| Monstruo oculto | ✅, atenuado con insignia | ❌ no existe en su vista ni en el registro |
+| PV de un monstruo | exactos | cualitativos: **Ileso** (100%), **Herido** (>50%), **Ensangrentado** (≤50%), **Derrotado** (0), con la barra cuantizada |
+| CA de un monstruo | ✅ | ❌ por defecto. Un ajuste de campaña ("Mostrar CA de monstruos") la muestra siempre, y el Master también puede revelarla monstruo por monstruo (fase 1). |
+| Ataques y rasgos de un monstruo | ✅ | ❌ (fase 2: el Master puede revelar campos sueltos) |
+| Turno de un monstruo oculto | nombre real | "Turno de los enemigos" |
+| Eventos en el registro | texto completo | versión pública: sin PV exactos de monstruos y sin eventos de ocultos |
+
+Esto **se aplica en el servidor**: los datos ocultos nunca llegan al dispositivo del jugador (§10.3).
+
+---
+
+## 8. Tokens
+
+Se aplica tal como está en `DISENO.md` §15:
+- **Galería de héroes** (12 retratos) para los jugadores.
+- **Galería completa** (20 retratos) para los monstruos del Master.
+- 6 colores de fondo.
+- Imagen subida: PNG, JPG o WEBP, de hasta 5 MB y como mínimo 128×128. Se recorta en círculo y se guarda a 512×512 (en el prototipo era 256).
+- Las imágenes se guardan en un almacenamiento privado de la campaña (§12).
+
+---
+
+## 9. Contenido
+
+### 9.1 SRD 5.2.1
+- Se importan como datos semilla:
+  - los **estados**;
+  - los **conjuros** del SRD 5.2.1, con nivel, escuela, tiempo, alcance, componentes, duración, concentración, cómo se resuelven, daño y escalado, y descripción;
+  - los **monstruos** del SRD 5.2.1, con CA, PV, velocidad, características, resistencias e inmunidades, acciones y VD.
+- **Licencia CC BY 4.0.** Es obligatorio incluir esta declaración, tal cual, en "Acerca de", en la ficha de la tienda de apps y en cualquier material publicado. Es el texto oficial del PDF de cada idioma.
+  - **Español** (versión principal de la app): *Esta obra incluye material procedente del documento de referencia del sistema 5.2.1 ("SRD 5.2.1") de Wizards of the Coast LLC, disponible en https://www.dndbeyond.com/srd. La licencia sobre el SRD 5.2.1 se concede de acuerdo con la licencia internacional de atribución/reconocimiento 4.0 de Creative Commons, disponible en https://creativecommons.org/licenses/by/4.0/legalcode.*
+  - **Inglés** (si hay interfaz en inglés): *This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.*
+  - Wizards pide **no añadir ninguna otra atribución** a Wizards, su empresa matriz o sus filiales.
+- **Idioma:** se usa el **SRD 5.2.1 oficial en español**, publicado por Wizards el 8 de diciembre de 2025 (`SP_SRD_CC_v5.2.1.pdf`, en la sección "Localized SRD Downloads" de dndbeyond.com/srd). Los nombres de estados, conjuros y monstruos siguen esa traducción. El SRD en inglés sirve como respaldo para identificar cada elemento entre idiomas (campo `name_en`).
+- Todo elemento del SRD lleva la etiqueta **"SRD 5.2.1"**.
+
+### 9.2 Contenido propio
+- **Hechizo propio:**
+  - Campos: nombre, nivel (truco a 9), escuela, tiempo de lanzamiento, alcance, componentes, duración, concentración y cómo se resuelve (ataque, salvación de X, impacto automático o ninguna).
+  - También: dados y tipo de daño, escalado por nivel superior y descripción.
+  - Lleva la etiqueta **"Propio"**.
+- **Monstruo propio:** los mismos campos que un monstruo del SRD. Se puede duplicar uno del SRD para editarlo.
+- El contenido propio pertenece a su autor y se puede compartir con una campaña (fase 2).
+- **No se incluye ni se sugiere** contenido protegido fuera del SRD.
+
+---
+
+## 10. Arquitectura técnica
+
+### 10.1 Plataforma
+- **Web app instalable (PWA):** React 19, TypeScript, Vite, React Router y Zustand para el estado local.
+- Estilos: CSS Modules o vanilla-extract con los tokens de `DISENO.md`.
+- Debe funcionar en **Safari iOS 17+, Chrome Android 12+** y en los navegadores de escritorio actuales.
+- Fase 3: app nativa empaquetando la PWA con **Capacitor** para iOS y Android, con notificaciones push de "Tu turno".
+
+### 10.2 Backend: Supabase
+- **Auth:** enlace mágico, Google y Apple.
+- **Postgres** como fuente de verdad, con **Row Level Security** en todas las tablas.
+- **Realtime:** un canal por sesión.
+- **Storage:** un bucket privado para los tokens, con URLs firmadas.
+- **Edge Functions** para las tiradas y la importación del SRD.
+
+### 10.3 Modelo de sincronización
+- **El servidor manda.** Cada acción es una llamada RPC a una función de Postgres (por ejemplo `apply_damage`, `next_turn`, `add_condition`, `cast_spell`, `undo_event`). Cada función:
+  1. valida los permisos (§2) y las reglas (§6);
+  2. actualiza las tablas en **una transacción**;
+  3. escribe un `event`, con su versión pública y su inverso;
+  4. incrementa `encounter.version`.
+- Los clientes se suscriben a los cambios por Realtime. La interfaz es optimista solo en acciones locales del propio usuario, y se revierte si el servidor rechaza.
+- **Vistas por rol:**
+  - Los jugadores leen los combatientes y eventos a través de **vistas filtradas** (`player_combatants`, `player_events`) que ya excluyen ocultos y PV exactos de monstruos.
+  - El Master lee las tablas completas.
+  - La RLS lo garantiza.
+- **Reconexión:** al volver, el cliente pide una instantánea (`get_encounter_state`) y reanuda la suscripción. Si recibe un evento con una versión que no es la siguiente, pide una instantánea nueva.
+- **Concurrencia:** `next_turn` exige la `version` esperada, para evitar que dos toques casi simultáneos pasen el turno dos veces.
+
+### 10.4 Tiradas
+- `roll_dice(expression, mode, context)` genera los valores en el servidor (`gen_random_bytes`) y devuelve el detalle.
+- Las tiradas físicas se registran con `source='physical'` y el valor que escribió el usuario.
+
+### 10.5 Rendimiento
+- Pasar turno o aplicar daño se ve en los demás dispositivos en **menos de 500 ms (p95)** con la red de un hogar.
+- Carga inicial de la PWA: menos de 2,5 s en un 4G medio. El bundle inicial pesa menos de 250 KB gzip.
+
+---
+
+## 11. Modelo de datos (resumen)
+
+```
+profiles(id, display_name, created_at)
+characters(id, owner_id, name, species, classes jsonb, level, abilities jsonb,
+           save_profs text[], skill_profs jsonb, hp_max, hp, hp_temp, ac, speed,
+           init_mod, hit_dice jsonb, death_saves jsonb, spell_ability, slots jsonb,
+           features text, token jsonb, updated_at)
+character_attacks(id, character_id, name, bonus, damage, damage_type, note, sort)
+character_spells(id, character_id, spell_id null, custom_spell_id null, prepared bool)
+spells_srd(id, name_es, name_en, level, school, time, range, components, duration,
+           concentration, resolution, save_ability, damage, damage_type, scaling, description)
+spells_custom(id, owner_id, ...mismos campos..., shared_campaign_id null)
+monsters(id, owner_id null, source 'srd'|'custom', name, type, cr, ac, hp, speed,
+         abilities jsonb, resist text[], vuln text[], immune text[], cond_immune text[],
+         actions jsonb, token jsonb)
+campaigns(id, master_id, name, image)
+campaign_members(campaign_id, user_id, role 'master'|'player')
+campaign_characters(campaign_id, character_id)
+sessions(id, campaign_id, code, status 'open'|'closed', opened_at, closed_at)
+session_players(session_id, user_id, character_id, connected bool, last_seen)
+encounters(id, session_id null, campaign_id, name, status 'prepared'|'active'|'ended',
+           round, current_combatant_id, version)
+combatants(id, encounter_id, kind 'pc'|'monster', character_id null, monster_id null,
+           name, initiative, init_mod, hp, hp_max, hp_temp, ac, hidden bool, defeated bool,
+           concentration jsonb null, death_saves jsonb, token jsonb, sort_override int null)
+combatant_conditions(id, combatant_id, condition_key, custom jsonb null, level int null,
+           duration jsonb, source_combatant_id null, created_event_id)
+events(id, encounter_id, session_id, actor_user_id, type, payload jsonb,
+       public_text text null, private_text text, inverse jsonb, undone_by uuid null,
+       version, created_at)
+```
+
+---
+
+## 12. Privacidad y seguridad
+- Los tokens subidos y las imágenes de campaña solo los ven los miembros de esa campaña. Bucket privado, URLs firmadas de 1 hora.
+- Los metadatos EXIF se eliminan al procesar la imagen.
+- No se piden datos personales más allá del correo y el nombre visible.
+- El usuario puede borrar su cuenta y todo su contenido desde Ajustes.
+- La RLS está probada con tests automáticos: un jugador **no puede** leer monstruos ocultos ni PV exactos aunque llame directamente a la API.
+
+---
+
+## 13. Pantallas (inventario)
+1. **Acceso:** entrar o registrarse.
+2. **Inicio:** mis personajes, mis campañas y un botón "Unirse a una sesión" con código o QR.
+3. **Editor de personaje:** por pasos (§4.2).
+4. **Campaña:**
+   - Master: miembros, bestiario, encuentros preparados y un botón "Abrir sesión".
+   - Jugador: sus personajes vinculados.
+5. **Lobby de sesión:** código, QR y quién está conectado.
+6. **Combate, vista Master:** como el prototipo, más la ventaja o desventaja, los PV temporales, las salvaciones contra muerte, el reordenado por arrastre y "Terminar combate".
+7. **Combate, vista jugador:** como el prototipo, más la pestaña Hoja y el panel de salvaciones contra muerte.
+8. **Pantalla compartida** (fase 2): una vista de solo lectura para TV o laptop en la mesa, con la iniciativa grande, la ronda y los sucesos públicos.
+9. **Inventario y botín** (fase 2).
+10. **Ajustes:** perfil, idioma, vibración y sonido, "Acerca de" con la atribución del SRD, y borrar la cuenta.
+
+---
+
+## 14. Fases y criterios de aceptación
+
+### Fase 1, MVP: "jugar un combate completo"
+Incluye:
+- **Cuentas y personajes:** cuentas, editor de personaje (§4.2), tokens (galería y subida) y catálogo SRD de estados y conjuros.
+- **Campañas y sesiones:** campañas con invitación, sesiones con código o QR y lobby.
+- **Combate:**
+  - bestiario: propio e importación SRD de monstruos;
+  - encuentros;
+  - combate completo con las reglas §6.1 a §6.7 y §6.9;
+  - información oculta (§7) aplicada en el servidor;
+  - registro con Deshacer.
+
+**Aceptación:**
+- Un Master y 4 jugadores en 5 dispositivos distintos juegan un combate de 3 rondas contra 4 goblins y un ogro oculto que aparece en la ronda 2. Deben cumplirse todas estas condiciones:
+  - todos ven el turno correcto en menos de 500 ms;
+  - ningún jugador ve el ogro antes de revelarlo, ni siquiera inspeccionando la red;
+  - las tiradas físicas y las digitales funcionan;
+  - un PJ cae a 0 PV, hace salvaciones contra muerte y lo curan;
+  - una concentración se rompe por daño;
+  - Deshacer revierte un daño mal aplicado.
+- Si un jugador cierra la app y vuelve, ve el estado correcto.
+- Hay tests automáticos de las reglas de §6 (unitarios en las funciones SQL o en la capa de dominio) y de las políticas RLS.
+
+### Fase 2: "toda la sesión"
+- Inventario y botín: el Master crea objetos y los reparte; el jugador ve su inventario.
+- Descansos corto y largo, recursos por descanso y Cansancio.
+- Asistente de creación de personaje con especies y clases del SRD.
+- Pantalla compartida.
+- Contenido propio compartido con la campaña.
+- El Master puede revelar campos sueltos de un monstruo.
+
+### Fase 3: "app nativa"
+- Capacitor en iOS y Android, notificaciones push de "Tu turno" y modo sin conexión de solo lectura.
+
+---
+
+## 15. Decisiones del dueño del producto (5 de diciembre de 2026)
+1. **Nombre:** **MasterMax**, escrito así en el logotipo y en la interfaz. Como el proyecto es personal, no se comprueba por ahora la disponibilidad del nombre ni del dominio. No puede incluir marcas registradas.
+2. **Contenido SRD:** se usa la traducción oficial al español del SRD 5.2.1 (§9.1).
+3. **Monetización:** por ahora es un **proyecto personal y gratuito**. No hay pagos ni planes. Los límites (punto 4) existen para contener el coste del servidor.
+4. **Límites por campaña:**
+   - **6 jugadores**;
+   - **25 combatientes** por encuentro;
+   - 200 monstruos en el bestiario;
+   - tokens de hasta 5 MB.
+
+   Se validan en el servidor, y la interfaz avisa antes de llegar al límite.
+5. **CA de los monstruos:** **oculta por defecto**. Hay un ajuste de campaña para mostrarla siempre, y el Master puede revelarla monstruo por monstruo. Entra en la fase 1.
+
+## 16. Forma de trabajo
+- **Responsable de diseño (Opus):**
+  - mantiene este documento y `DISENO.md`;
+  - divide cada fase en tareas con criterios de aceptación;
+  - revisa cada entrega en el navegador y con los tests antes de darla por buena.
+- **Implementación (Sonnet):**
+  - trabaja tarea por tarea en ramas separadas;
+  - no cambia reglas ni diseño por su cuenta: si encuentra un hueco, lo reporta;
+  - entrega con tests y con la lista de lo que no pudo verificar.
+- **Hecho significa:**
+  - cumple los criterios de aceptación;
+  - no se desborda en horizontal entre 360 y 1440 px;
+  - no hay errores en consola;
+  - los tests están en verde;
+  - se respetan los permisos de §2 y la información oculta de §7, comprobado contra la API, no solo en la interfaz.
