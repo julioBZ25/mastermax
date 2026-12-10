@@ -1,5 +1,5 @@
 import { v } from 'convex/values';
-import { mutation } from './_generated/server';
+import { mutation, query } from './_generated/server';
 import { fail, requireCharacterOwner, requireUser } from './lib/access';
 import { assertValidUploadedToken } from './lib/tokens';
 
@@ -65,5 +65,23 @@ export const attachUploadedToken = mutation({
       await ctx.storage.delete(character.token.storageId);
     }
     await ctx.db.patch('characters', characterId, { token: { kind: 'upload', storageId } });
+  },
+});
+
+/** Mis personajes (resumen para Inicio), construido campo a campo. */
+export const listMine = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireUser(ctx);
+    const characters = await ctx.db
+      .query('characters')
+      .withIndex('by_owner', (q) => q.eq('ownerId', userId))
+      .take(200);
+    return characters.map((c) => ({
+      _id: c._id,
+      name: c.name,
+      species: c.species ?? null,
+      level: c.level,
+    }));
   },
 });

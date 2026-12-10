@@ -165,7 +165,8 @@ export default defineSchema({
     lastSeen: v.number(),
   })
     .index('by_session', ['sessionId'])
-    .index('by_session_user', ['sessionId', 'userId']),
+    .index('by_session_user', ['sessionId', 'userId'])
+    .index('by_user', ['userId']),
 
   encounters: defineTable({
     campaignId: v.id('campaigns'),

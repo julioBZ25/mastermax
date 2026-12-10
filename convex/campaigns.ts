@@ -1,4 +1,5 @@
 import { v } from 'convex/values';
+import type { Id } from './_generated/dataModel';
 import { mutation, query } from './_generated/server';
 import {
   fail,
@@ -81,5 +82,23 @@ export const get = query({
       role: membership.role,
       showMonsterAc: campaign.showMonsterAc,
     };
+  },
+});
+
+/** Mis campañas (como Master o jugador) para Inicio, campo a campo. */
+export const listMine = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireUser(ctx);
+    const memberships = await ctx.db
+      .query('campaignMembers')
+      .withIndex('by_user', (q) => q.eq('userId', userId))
+      .take(200);
+    const result: { _id: Id<'campaigns'>; name: string; role: 'master' | 'player' }[] = [];
+    for (const m of memberships) {
+      const campaign = await ctx.db.get('campaigns', m.campaignId);
+      if (campaign !== null) result.push({ _id: campaign._id, name: campaign.name, role: m.role });
+    }
+    return result;
   },
 });

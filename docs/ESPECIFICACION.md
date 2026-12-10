@@ -363,7 +363,8 @@ events               (encounterId, sessionId, actorUserId, type, payload{},
 - Los tokens subidos y las imágenes de campaña solo se entregan a miembros de esa campaña: la URL del archivo solo la devuelve una query que comprueba la pertenencia. Las URLs de archivos de Convex no caducan pero no se pueden adivinar; para un proyecto personal es aceptable. Si un token se reemplaza, el archivo anterior se borra. No se comprueba quién subió un archivo al asignarlo como token, porque su identificador no se puede adivinar. Los archivos subidos que nunca se asignan se limpian con una tarea periódica en la fase 2.
 - Los metadatos EXIF se eliminan al procesar la imagen.
 - No se piden datos personales más allá del correo y el nombre visible.
-- El usuario puede borrar su cuenta y todo su contenido desde Ajustes.
+- El usuario puede borrar su cuenta y todo su contenido desde Ajustes. Los eventos que ese usuario dejó en campañas de otros Masters se conservan como historial de la campaña.
+- El correo del enlace de acceso lo envía Resend. Mientras la librería no permita cambiar su texto, llega en inglés; el remitente y un dominio verificado se deciden antes de publicar la app.
 - Los permisos están probados con tests automáticos (`convex-test`): un jugador **no puede** leer monstruos ocultos, PV exactos ni la CA oculta, ni modificar lo que no le corresponde, aunque llame directamente a las funciones de Convex.
 
 ---

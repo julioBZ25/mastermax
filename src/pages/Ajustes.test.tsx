@@ -1,0 +1,157 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SRD_ATTRIBUTION } from '../content/attribution';
+import { useSettingsStore } from '../store/settings';
+import { mutationMocks, queryResults, resetConvexMock } from '../test/convexMock';
+import { Ajustes } from './Ajustes';
+
+const signOut = vi.fn(async () => {});
+const navigate = vi.fn();
+vi.mock('convex/react', async () => {
+  const m = await import('../test/convexMock');
+  return { useQuery: m.useQueryMock, useMutation: m.useMutationMock };
+});
+vi.mock('@convex-dev/auth/react', () => ({ useAuthActions: () => ({ signOut }) }));
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigate,
+}));
+
+function setup() {
+  render(
+    <MemoryRouter>
+      <Ajustes />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  resetConvexMock();
+  signOut.mockClear();
+  navigate.mockClear();
+  localStorage.clear();
+  useSettingsStore.setState({ vibration: true, sound: true });
+  queryResults.set('profiles:me', { userId: 'u1', displayName: 'Ana', email: 'ana@example.com' });
+});
+
+describe('Ajustes', () => {
+  it('la atribución del SRD coincide carácter por carácter con la especificación §9.1', () => {
+    const spec = readFileSync(resolve(process.cwd(), 'docs/ESPECIFICACION.md'), 'utf8');
+    const line = spec
+      .split('\n')
+      .find((l) => l.includes('**Español** (versión principal de la app):'))!;
+    const expected = line.split('): *')[1]!.replace(/\*$/, '');
+    expect(SRD_ATTRIBUTION).toBe(expected);
+
+    setup();
+    const paragraph = screen.getByTestId('srd-attribution');
+    expect(paragraph.textContent).toBe(expected);
+    const links = within(paragraph).getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      'https://www.dndbeyond.com/srd',
+      'https://creativecommons.org/licenses/by/4.0/legalcode',
+    ]);
+  });
+
+  it('Acerca de dice "Compatible con la quinta edición" y no nombra el juego', () => {
+    setup();
+    expect(screen.getByText(/Compatible con la quinta edición/)).toBeInTheDocument();
+    const text = document.body.textContent ?? '';
+    expect(text).not.toMatch(/D&D|Dungeons/i);
+    // "Wizards" solo aparece dentro de la atribución literal.
+    const outside = text.replace(SRD_ATTRIBUTION, '');
+    expect(outside).not.toMatch(/Wizards/);
+  });
+
+  it('el idioma es solo Español y está deshabilitado', () => {
+    setup();
+    const select = screen.getByLabelText('Idioma');
+    expect(select).toBeDisabled();
+    expect(select).toHaveValue('es');
+    expect(within(select).getAllByRole('option')).toHaveLength(1);
+  });
+
+  it('Vibración y Sonido se guardan en localStorage', async () => {
+    setup();
+    const vibration = screen.getByRole('switch', { name: 'Vibración' });
+    expect(vibration).toBeChecked();
+    await userEvent.click(vibration);
+    await userEvent.click(screen.getByRole('switch', { name: 'Sonido' }));
+    expect(JSON.parse(localStorage.getItem('mastermax.settings')!).state).toEqual({
+      vibration: false,
+      sound: false,
+    });
+  });
+
+  it('cambia el nombre visible recortado y valida el largo', async () => {
+    setup();
+    const input = screen.getByLabelText('Nombre visible');
+    expect(input).toHaveValue('Ana');
+    await userEvent.clear(input);
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar nombre' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('entre 1 y 40');
+    expect(mutationMocks.get('profiles:setDisplayName')).not.toHaveBeenCalled();
+
+    await userEvent.type(input, '  Lía  ');
+    mutationMocks.get('profiles:setDisplayName')!.mockResolvedValue('Lía');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar nombre' }));
+    expect(mutationMocks.get('profiles:setDisplayName')).toHaveBeenCalledWith({
+      displayName: 'Lía',
+    });
+    expect(await screen.findByText('Nombre guardado.')).toBeInTheDocument();
+  });
+
+  it('cerrar sesión', async () => {
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    expect(signOut).toHaveBeenCalled();
+  });
+
+  describe('borrar mi cuenta', () => {
+    async function openDialog() {
+      setup();
+      await userEvent.click(screen.getByRole('button', { name: 'Borrar mi cuenta' }));
+      return screen.getByRole('dialog', { name: 'Borrar mi cuenta' });
+    }
+
+    it('el botón del diálogo solo se habilita al escribir BORRAR exacto', async () => {
+      const dialog = await openDialog();
+      const confirm = within(dialog).getByRole('button', { name: 'Borrar mi cuenta' });
+      const input = within(dialog).getByLabelText(/Escribe BORRAR/);
+      expect(confirm).toBeDisabled();
+      await userEvent.type(input, 'borrar');
+      expect(confirm).toBeDisabled();
+      await userEvent.clear(input);
+      await userEvent.type(input, 'BORRAR');
+      expect(confirm).toBeEnabled();
+    });
+
+    it('confirmar llama al servidor, cierra la sesión local y vuelve a /acceso', async () => {
+      const dialog = await openDialog();
+      await userEvent.type(within(dialog).getByLabelText(/Escribe BORRAR/), 'BORRAR');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Borrar mi cuenta' }));
+      expect(mutationMocks.get('account:deleteMyAccount')).toHaveBeenCalledWith({
+        confirmation: 'BORRAR',
+      });
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/acceso', { replace: true }));
+      expect(signOut).toHaveBeenCalled();
+    });
+
+    it('cancelar no borra nada', async () => {
+      const dialog = await openDialog();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(mutationMocks.get('account:deleteMyAccount')).not.toHaveBeenCalled();
+    });
+
+    it('sin escribir BORRAR, Enter no envía', async () => {
+      const dialog = await openDialog();
+      await userEvent.type(within(dialog).getByLabelText(/Escribe BORRAR/), 'nada{Enter}');
+      expect(mutationMocks.get('account:deleteMyAccount')).not.toHaveBeenCalled();
+    });
+  });
+});

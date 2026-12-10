@@ -1,25 +1,125 @@
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthStatusContext, type AuthStatus } from './auth/status';
 import { routes } from './routes';
+import { queryResults, resetConvexMock } from './test/convexMock';
 
-function renderAt(path: string) {
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
+vi.mock('convex/react', async () => {
+  const m = await import('./test/convexMock');
+  return { useQuery: m.useQueryMock, useMutation: m.useMutationMock };
+});
+vi.mock('./convex', () => ({ hasBackend: true }));
+vi.mock('@convex-dev/auth/react', () => ({ useAuthActions: () => ({ signOut: vi.fn() }) }));
+vi.mock('@convex-dev/auth/methods/email-magic-link/react', () => ({
+  useSendEmailMagicLink: () => ({ sendMagicLink: vi.fn(), pending: false }),
+  useSignInWithEmailMagicLink: () => ({ status: 'loading' }),
+}));
+vi.mock('@convex-dev/auth/methods/google/react', () => ({
+  useSignInWithGoogle: () => ({ signIn: vi.fn() }),
+  useOauth: () => ({ flowError: null }),
+}));
+
+const SIGNED_OUT: AuthStatus = { isLoading: false, isAuthenticated: false };
+const SIGNED_IN: AuthStatus = { isLoading: false, isAuthenticated: true };
+
+function renderAt(path: string, auth: AuthStatus) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <AuthStatusContext.Provider value={auth}>
+      <RouterProvider router={router} />
+    </AuthStatusContext.Provider>,
+  );
+  return router;
 }
 
-describe('rutas', () => {
-  it('Inicio muestra el título MasterMax y la compatibilidad', () => {
-    renderAt('/');
-    expect(screen.getByRole('heading', { level: 1, name: 'MasterMax' })).toBeInTheDocument();
-    expect(screen.getByText('Compatible con la quinta edición')).toBeInTheDocument();
-  });
+function pathOf(router: ReturnType<typeof createMemoryRouter>) {
+  return router.state.location.pathname;
+}
 
-  it('/acceso muestra la pantalla de acceso', () => {
-    renderAt('/acceso');
+beforeEach(() => {
+  resetConvexMock();
+  queryResults.set('auth:providers', { magicLink: true, google: false });
+  queryResults.set('profiles:me', { userId: 'u1', displayName: 'Ana', email: 'ana@example.com' });
+  queryResults.set('characters:listMine', []);
+  queryResults.set('campaigns:listMine', []);
+});
+
+describe('guardas de ruta', () => {
+  it('sin sesión, / lleva a /acceso', () => {
+    const router = renderAt('/', SIGNED_OUT);
+    expect(pathOf(router)).toBe('/acceso');
     expect(screen.getByRole('heading', { name: 'Acceso' })).toBeInTheDocument();
   });
 
+  it.each(['/ajustes', '/unirse'])('sin sesión, %s lleva a /acceso', (path) => {
+    const router = renderAt(path, SIGNED_OUT);
+    expect(pathOf(router)).toBe('/acceso');
+  });
+
+  it('con sesión, /acceso lleva a /', () => {
+    const router = renderAt('/acceso', SIGNED_IN);
+    expect(pathOf(router)).toBe('/');
+    expect(screen.getByRole('heading', { level: 1, name: 'MasterMax' })).toBeInTheDocument();
+  });
+
+  it('mientras carga la sesión no redirige', () => {
+    const router = renderAt('/ajustes', { isLoading: true, isAuthenticated: false });
+    expect(pathOf(router)).toBe('/ajustes');
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando');
+  });
+
+  it('la página del enlace del correo es accesible sin sesión', () => {
+    const router = renderAt('/acceso/enlace?code=abc', SIGNED_OUT);
+    expect(pathOf(router)).toBe('/acceso/enlace');
+    expect(screen.getByRole('status')).toHaveTextContent('Entrando');
+  });
+
+  it('el enlace sin código muestra un error y ofrece pedir otro', () => {
+    renderAt('/acceso/enlace', SIGNED_OUT);
+    expect(screen.getByRole('alert')).toHaveTextContent('Falta el código');
+    expect(screen.getByRole('link', { name: 'Pedir otro enlace' })).toHaveAttribute(
+      'href',
+      '/acceso',
+    );
+  });
+});
+
+describe('Inicio', () => {
+  it('muestra secciones vacías, Ajustes y "Unirse a una sesión"', () => {
+    renderAt('/', SIGNED_IN);
+    expect(screen.getByRole('heading', { level: 2, name: 'Mis personajes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Mis campañas' })).toBeInTheDocument();
+    expect(screen.getByText(/Aún no tienes personajes/)).toBeInTheDocument();
+    expect(screen.getByText(/Aún no estás en ninguna campaña/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes');
+    expect(screen.getByText('Compatible con la quinta edición')).toBeInTheDocument();
+    expect(screen.getByText('Hola, Ana.')).toBeInTheDocument();
+  });
+
+  it('lista personajes y campañas reales', () => {
+    queryResults.set('characters:listMine', [
+      { _id: 'c1', name: 'Thorek', species: 'Enano', level: 3 },
+    ]);
+    queryResults.set('campaigns:listMine', [{ _id: 'k1', name: 'La Mesa', role: 'master' }]);
+    renderAt('/', SIGNED_IN);
+    expect(screen.getByText('Thorek')).toBeInTheDocument();
+    expect(screen.getByText('Enano · Nivel 3')).toBeInTheDocument();
+    expect(screen.getByText('La Mesa')).toBeInTheDocument();
+    expect(screen.getByText('Master')).toBeInTheDocument();
+  });
+
+  it('"Unirse a una sesión" lleva a la página "Disponible pronto"', async () => {
+    const router = renderAt('/', SIGNED_IN);
+    screen.getByRole('link', { name: 'Unirse a una sesión' }).click();
+    await screen.findByText('Disponible pronto');
+    expect(pathOf(router)).toBe('/unirse');
+  });
+});
+
+describe('rutas', () => {
   it('una ruta desconocida muestra la página 404', () => {
-    renderAt('/no-existe');
+    renderAt('/no-existe', SIGNED_OUT);
     expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/');
   });
