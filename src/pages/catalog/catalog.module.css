@@ -1,0 +1,331 @@
+/* Catálogo de reglas (DISENO.md §1, §2, §8, §9). Fluido de 360 a 1440 px. */
+
+.wide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.back {
+  align-self: flex-start;
+  min-height: var(--tap-min);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--bronze-hi);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+/* Control segmentado: pista stone-2, activo con barra de bronce de 2 px */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--stone-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+}
+
+.tab {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font: 600 15px/1.2 var(--font-ui);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.tab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--bronze-hi);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+}
+
+.filters > * {
+  min-width: 0;
+}
+
+.searchRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.searchRow .grow {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.count {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--tap-min);
+  padding: var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.row:hover {
+  background: var(--stone-3);
+}
+
+.rowMain {
+  min-width: 0;
+}
+
+.rowName {
+  display: block;
+  font-size: var(--fs-name);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.rowMeta {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.rowSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  font-family: var(--font-num);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--bronze-hi);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Etiqueta de origen: "SRD 5.2.1" / "Propio" (§9.1, §9.2) */
+.origin {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--stone-3);
+  color: var(--text-2);
+  font: 600 var(--fs-meta) / 1.5 var(--font-ui);
+  white-space: nowrap;
+}
+
+.originOwn {
+  border-color: var(--bronze-lo);
+  color: var(--bronze-hi);
+  background: transparent;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 2px var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--stone-2);
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.chipMana {
+  border-color: rgba(59, 123, 255, 0.55);
+  color: var(--mana-hi);
+}
+
+.empty {
+  padding: var(--space-4);
+  text-align: center;
+}
+
+/* Ficha */
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.fact dt {
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.fact dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.prose p {
+  margin: 0 0 var(--space-3);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.prose p:last-child {
+  margin-bottom: 0;
+}
+
+.prose strong {
+  color: var(--text);
+}
+
+.bigStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: var(--space-3);
+}
+
+.bigStat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bigStat small {
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.bigStat span {
+  font-family: var(--font-num);
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1.1;
+  color: var(--bronze-hi);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.abilities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (min-width: 520px) {
+  .abilities {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.ability {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ability small {
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.ability strong {
+  font-family: var(--font-num);
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.ability span {
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+
+.feature {
+  margin: 0 0 var(--space-3);
+}
+
+.feature h4 {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Formulario del conjuro propio */
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+}
+
+.grid2 > * {
+  min-width: 0;
+}
+
+.textarea {
+  min-height: 120px;
+  resize: vertical;
+  font-family: var(--font-ui);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--bronze);
+}

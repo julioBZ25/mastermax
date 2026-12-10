@@ -1,0 +1,29 @@
+{
+ "source": "SRD 5.2.1 (CC-BY-4.0), edición oficial en español; la inglesa solo da nameEn y srdKey",
+ "counts": {
+  "conditions": 15,
+  "spells": 339,
+  "monsters": 235,
+  "animals": 95
+ },
+ "matching": {
+  "conditions": {
+   "auto": 11,
+   "override": 4,
+   "unresolved": 0,
+   "unmatchedEn": 0
+  },
+  "spells": {
+   "auto": 339,
+   "override": 0,
+   "unresolved": 0,
+   "unmatchedEn": 0
+  },
+  "monsters": {
+   "auto": 330,
+   "override": 0,
+   "unresolved": 0,
+   "unmatchedEn": 0
+  }
+ }
+}

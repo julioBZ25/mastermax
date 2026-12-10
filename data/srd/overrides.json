@@ -1,0 +1,21 @@
+{
+  "_comment": "Pares ES -> EN que la firma automática no puede decidir (descripciones casi idénticas en estructura). Verificados leyendo el texto de cada entrada en los dos PDF.",
+  "conditions": {
+    "Cegado": "Blinded",
+    "Ensordecido": "Deafened",
+    "Envenenado": "Poisoned",
+    "Hechizado": "Charmed"
+  },
+  "spells": {},
+  "monsters": {},
+  "spellsNotInClassLists": [
+    "Fuerza fantasmal"
+  ],
+  "_comment2": "spellsNotInClassLists: conjuros que el SRD describe pero no aparecen en ninguna lista de conjuros por clase (Fuerza fantasmal / Phantasmal Force). Se aceptan en la comprobacion de totales.",
+  "xpExceptions": {
+    "archmage": 8000,
+    "seahorse": 0,
+    "shrieker-fungus": 0
+  },
+  "_comment_xpExceptions": "PX impresos en el PDF que no coinciden con la tabla estándar por VD (revisado a mano en el PDF): Archimago 8000 (tabla: 8400); Caballito de mar y Hongo chillón VD 0 con 0 PX (tabla: 10)."
+}

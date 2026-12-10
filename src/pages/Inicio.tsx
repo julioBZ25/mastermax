@@ -22,6 +22,9 @@ export function Inicio() {
         <Link to="/unirse" className={`${styles.btn} ${styles.primary} ${styles.block}`}>
           Unirse a una sesión
         </Link>
+        <Link to="/catalogo" className={`${styles.btn} ${styles.block}`}>
+          Catálogo de reglas
+        </Link>
 
         <section className={styles.frame} aria-labelledby="mis-personajes">
           <h2 id="mis-personajes" className={styles.sectionTitle}>

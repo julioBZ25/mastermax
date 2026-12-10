@@ -1,0 +1,79 @@
+15s i0 c0| {B}Aboleth
+9s i0 c0| {I}Aberración Grande, legal malvada
+9s i0 c0| {B}CA:{} 17{B} Iniciativa:{} +7 (17)
+9s i0 c0| {B}PG:{} 150 (20d10 + 40)
+9s i0 c0| {B}Velocidad:{} 3 m, nadar 12 m
+6s i38.9 c0| {}MOD. SALV. MOD. SALV. MOD. SALV.
+9.8s i2.7 c0| {B}Fue{} 21 +5 +5{B} Des{} 9 −1 +3{B} Con{} 15 +2 +6
+9.8s i2.7 c0| {B}Int{} 18 +4 +8{B} sab{} 15 +2 +6{B} Car{} 18 +4 +4
+9s i0 c0| {B}Habilidades:{} Historia +12, Percepción +10
+9s i0 c0| {B}Sentidos:{} visión en la oscuridad 36 m; Percepción
+9s i7 c0| {}pasiva 20
+9s i0 c0| {B}Idiomas:{} habla de las profundidades; telepatía 36 m
+9s i0 c0| {B}VD:{} 10 (5900 PX o 7200 en la guarida; BC +4)
+12s i0 c0| {}Atributos
+9.5s i0 c0| {BI}Anfibio.{} El aboleth puede respirar tanto dentro como
+9.5s i0 c0| {}fuera del agua.
+9.5s i0 c0| {BI}Nube mucosa.{} Mientras permanezca bajo el agua,
+9.5s i0 c0| {}el aboleth estará rodeado por una mucosa.{I} Tirada de
+9.5s i0 c0| {I}salvación de Constitución:{} CD 14, todas las criaturas en
+9.5s i0 c0| {}una emanación de 1,5 m que se origina en el aboleth
+9.5s i0 c0| {}al final de su turno.{I} Fallo:{} el objetivo estará maldito.
+9.5s i0 c0| {}Hasta que la maldición termine, la piel del objetivo se
+9.5s i0 c0| {}volverá viscosa, el objetivo podrá respirar tanto dentro
+9.5s i0 c0| {}como fuera del agua y no podrá recuperar puntos de
+9.5s i0 c0| {}golpe excepto si está bajo el agua.
+9.5s i7 c0| {}Mientras la criatura maldita esté fuera de una masa
+9.5s i0 c0| {}de agua, recibirá 6 (1d12) de daño de ácido al final de
+9.5s i0 c0| {}cada periodo de 10 minutos, a menos que se le aplique
+9.5s i0 c0| {}humedad a su piel antes de que transcurra este tiempo.
+9.5s i0 c0| {BI}Recuperación sobrenatural.{} Si es destruido, el aboleth
+9.5s i0 c0| {}obtiene un nuevo cuerpo tras 5d10 días y revive con
+9.5s i0 c0| {}todos sus puntos de golpe en el Reino Lejano o en otro
+9.5s i0 c0| {}lugar a elección de cada GM.
+9.5s i0 c0| {BI}Resistencia legendaria (3/día o 4/día en la guarida).
+9.5s i0 c0| {}El aboleth puede elegir tener éxito en una tirada de sal-
+9.5s i0 c0| {}vación que haya fallado.
+9.5s i0 c0| {BI}Telepatía inquisitiva.{} Si una criatura a la que el aboleth
+9.5s i0 c0| {}pueda ver se comunica telepáticamente con este, el
+9.5s i0 c0| {}aboleth descubrirá cuáles son los deseos más intensos
+9.5s i0 c0| {}de la criatura.
+12s i0 c0| {}Acciones
+9.5s i0 c0| {BI}Ataque múltiple.{} El aboleth realiza dos ataques con sus
+9.5s i0 c0| {}tentáculos y usa o bien su acción de consumir recuer-
+9.5s i0 c0| {}dos o bien la de dominar la mente si está disponible.
+9.5s i0 c1| {BI}Tentáculo.{I} Tirada de ataque cuerpo a cuerpo:{} +9,
+9.5s i0 c1| {}alcance 4,5 m.{I} Acierto:{} 12 (2d6 + 5) de daño con-
+9.5s i0 c1| {}tundente. Si el objetivo es una criatura Grande o más
+9.5s i0 c1| {}pequeña, tendrá el estado de agarrada (CD 14 para es-
+9.5s i0 c1| {}capar) por uno de los cuatro tentáculos.
+9.5s i0 c1| {BI}Consumir recuerdos.{I} Tirada de salvación de Inteli-
+9.5s i0 c1| {I}gencia:{} CD 16, una criatura a 9 m o menos que esté
+9.5s i0 c1| {}agarrada o hechizada por el aboleth.{I} Fallo:{} 10 (3d6) de
+9.5s i0 c1| {}daño psíquico.{I} Éxito:{} la mitad del daño.{I} Fallo o éxito:
+9.5s i0 c1| {}el aboleth obtendrá los recuerdos del objetivo si este
+9.5s i0 c1| {}es un humanoide y sus puntos de golpe se reducen a 0
+9.5s i0 c1| {}por esta acción.
+9.5s i0 c1| {BI}Dominar la mente (2/día).{I} Tirada de salvación de Sabi-
+9.5s i0 c1| {I}duría:{} CD 16, una criatura que el aboleth pueda ver a
+9.5s i0 c1| {}9 m o menos.{I} Fallo:{} el objetivo tendrá el estado de he-
+9.5s i0 c1| {}chizado hasta que el aboleth muera o esté en un plano
+9.5s i0 c1| {}de existencia diferente al del objetivo. Mientras esté
+9.5s i0 c1| {}hechizado, el objetivo actuará como aliado del aboleth
+9.5s i0 c1| {}y estará bajo su control si se encuentra a 18 m o menos
+9.5s i0 c1| {}de él. Además, el aboleth y el objetivo se podrán co-
+9.5s i0 c1| {}municar telepáticamente entre sí a cualquier distancia.
+9.5s i7 c1| {}El objetivo repetirá la tirada de salvación siempre que
+9.5s i0 c1| {}reciba daño y tras cada 24 horas que pase a al menos
+9.5s i0 c1| {}1,5 km de distancia del aboleth; si la supera, se librará
+9.5s i0 c1| {}del efecto.
+12s i0 c1| {}Acciones legendarias
+9s i0 c1| {I}Usos de acciones legendarias: 3 (4 en la guarida). Justo
+9s i0 c1| {I}después del turno de otra criatura, el aboleth puede
+9s i0 c1| {I}emplear un uso para llevar a cabo una de las siguientes
+9s i0 c1| {I}acciones. El aboleth recupera todos los usos al principio
+9s i0 c1| {I}de cada uno de sus turnos.
+9.5s i0 c1| {BI}Drenaje psíquico.{} Si el aboleth tiene al menos a una
+9.5s i0 c1| {}criatura agarrada o hechizada, usa su acción de consu-
+9.5s i0 c1| {}mir recuerdos y recupera 5 (1d10) puntos de golpe.
+9.5s i0 c1| {BI}Latigazo.{} El aboleth realiza un ataque con un tentáculo.

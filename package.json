@@ -11,7 +11,10 @@
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
     "format": "prettier --write .",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "srd:extract": "node scripts/srd/extract.mjs srd-fuente/SRD_CC_v5.2.1_ES.pdf srd-fuente/SRD_CC_v5.2.1_EN.pdf",
+    "srd:check": "node scripts/srd/check.mjs",
+    "srd:import": "node scripts/srd/import.mjs"
   },
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
@@ -38,6 +41,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "jsdom": "^29.1.1",
+    "pdfjs-dist": "^6.5.438",
     "prettier": "^3.10.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",

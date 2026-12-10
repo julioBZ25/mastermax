@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 import { mutation } from './_generated/server';
 import { fail, requireUser } from './lib/access';
 import { MAX_MONSTERS_PER_OWNER } from './lib/limits';
+import { buildSearchText } from './lib/text';
 import { assertValidUploadedToken } from './lib/tokens';
 
 /** Crea un monstruo propio en el bestiario del usuario (máximo 200, §15). */
@@ -39,6 +40,7 @@ export const create = mutation({
       immune: [],
       condImmune: [],
       actions: [],
+      searchText: buildSearchText(args.name),
     });
   },
 });

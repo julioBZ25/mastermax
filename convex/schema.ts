@@ -35,13 +35,32 @@ const spellFields = {
   components: v.string(),
   duration: v.string(),
   concentration: v.boolean(),
-  resolution: v.string(),
+  // "attack" | "save" | "auto" | "none". Opcional: en el SRD queda vacío cuando el texto es ambiguo.
+  resolution: v.optional(v.string()),
   saveAbility: v.optional(v.string()),
   damage: v.optional(v.string()),
   damageType: v.optional(v.string()),
   scaling: v.optional(v.string()),
   description: v.string(),
+  // Añadidos en T04 (no cambian los nombres de §11):
+  ritual: v.optional(v.boolean()),
+  material: v.optional(v.string()),
+  classes: v.optional(v.array(v.string())),
+  // Nombres en minúsculas y sin acentos (ES + EN) para buscar.
+  searchText: v.optional(v.string()),
 };
+
+// Acción/rasgo de un monstruo. `description` es el texto (§11); los demás campos
+// son una lectura best-effort del ataque (T04).
+const monsterFeature = v.object({
+  name: v.string(),
+  description: v.string(),
+  attackType: v.optional(v.string()),
+  bonus: v.optional(v.number()),
+  damage: v.optional(v.string()),
+  damageType: v.optional(v.string()),
+  extraDamage: v.optional(v.array(v.object({ damage: v.string(), damageType: v.string() }))),
+});
 
 export default defineSchema({
   users: defineTable({
@@ -93,9 +112,23 @@ export default defineSchema({
     spellId: v.optional(v.id('spellsSrd')),
     customSpellId: v.optional(v.id('spellsCustom')),
     prepared: v.boolean(),
-  }).index('by_character', ['characterId']),
+  })
+    .index('by_character', ['characterId'])
+    .index('by_custom_spell', ['customSpellId']),
 
-  spellsSrd: defineTable(spellFields).index('by_level', ['level']),
+  spellsSrd: defineTable({ ...spellFields, srdKey: v.optional(v.string()) })
+    .index('by_level', ['level'])
+    .index('by_srdKey', ['srdKey']),
+
+  // Estados del SRD (T04; añadido a §11). `hasLevels`: Cansancio.
+  conditionsSrd: defineTable({
+    srdKey: v.string(),
+    nameEs: v.string(),
+    nameEn: v.string(),
+    description: v.string(),
+    hasLevels: v.boolean(),
+    searchText: v.string(),
+  }).index('by_srdKey', ['srdKey']),
 
   spellsCustom: defineTable({
     ownerId: v.id('users'),
@@ -119,11 +152,35 @@ export default defineSchema({
     vuln: v.array(v.string()),
     immune: v.array(v.string()),
     condImmune: v.array(v.string()),
-    actions: v.array(v.object({ name: v.string(), description: v.string() })),
+    actions: v.array(monsterFeature),
     token: v.optional(tokenValidator),
+    // Añadidos en T04 (SRD): todos opcionales para no romper el contenido propio.
+    srdKey: v.optional(v.string()),
+    nameEn: v.optional(v.string()),
+    category: v.optional(v.string()), // "monster" | "animal" (apéndice de animales)
+    size: v.optional(v.string()),
+    alignment: v.optional(v.string()),
+    tags: v.optional(v.string()),
+    acNote: v.optional(v.string()),
+    initiative: v.optional(v.number()),
+    hpFormula: v.optional(v.string()),
+    saves: v.optional(v.record(v.string(), v.number())),
+    skills: v.optional(v.string()),
+    gear: v.optional(v.string()),
+    senses: v.optional(v.string()),
+    languages: v.optional(v.string()),
+    xp: v.optional(v.number()),
+    xpLair: v.optional(v.number()),
+    traits: v.optional(v.array(monsterFeature)),
+    bonusActions: v.optional(v.array(monsterFeature)),
+    reactions: v.optional(v.array(monsterFeature)),
+    legendaryActions: v.optional(v.array(monsterFeature)),
+    legendaryIntro: v.optional(v.string()),
+    searchText: v.optional(v.string()),
   })
     .index('by_owner', ['ownerId'])
-    .index('by_source', ['source']),
+    .index('by_source', ['source'])
+    .index('by_srdKey', ['srdKey']),
 
   campaigns: defineTable({
     masterId: v.id('users'),

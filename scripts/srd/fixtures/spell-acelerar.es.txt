@@ -1,0 +1,19 @@
+12s i0 c0| {B}Acelerar
+10f i0 c0| {I}Transmutación de nivel 3 (hechicero, mago)
+9.5s i0 c0| {B}Tiempo de lanzamiento:{} Acción
+9.5s i0 c0| {B}Alcance:{} 9 m
+9.5s i0 c0| {B}Componentes:{} V, S, M (un viruta de raíz de regaliz)
+9.5s i0 c0| {B}Duración:{} Concentración, hasta 1 minuto
+10f i0 c0| {}Elige a una criatura voluntaria que puedas ver
+10f i0 c0| {}dentro del alcance. Hasta que el conjuro termine,
+10f i0 c0| {}la velocidad del objetivo se duplica, gana un boni‑
+10f i0 c0| {}ficador de +2 a su clase de armadura, tiene ventaja
+10f i0 c0| {}en tiradas de salvación de Destreza y consigue
+10f i0 c0| {}una segunda acción en cada uno de sus turnos.
+10f i0 c0| {}Solo puede utilizar esta acción para llevar a cabo
+10f i0 c0| {}una acción de atacar (solo un ataque), correr,
+10f i0 c0| {}destrabarse, esconderse o utilizar.
+10f i8 c0| {}Cuando el conjuro termine, el objetivo tendrá
+10f i0 c0| {}el estado de incapacitado y una velocidad de 0 hasta
+10f i0 c0| {}el final de su siguiente turno, debido a una ola de
+10f i0 c0| {}somnolencia que lo afecta.

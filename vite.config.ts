@@ -35,6 +35,10 @@ export default defineConfig({
   test: {
     projects: [
       {
+        // Extracción del SRD (scripts/srd): Node puro.
+        test: { name: 'srd', include: ['scripts/**/*.test.mjs'], environment: 'node' },
+      },
+      {
         // Interfaz: React + jsdom.
         extends: true,
         test: {

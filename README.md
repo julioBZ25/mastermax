@@ -54,6 +54,27 @@ npm run dev                                      # terminal 2
 
 Prueba automática del camino real contra el despliegue local (con `npx convex dev` en marcha): `node scripts/smoke-auth.mjs`. Pide el enlace por el cliente HTTP, lo lee de los logs, entra, comprueba que `requireUser` resuelve al usuario por la sesión verdadera, cierra sesión y borra la cuenta. Los tests `convex/auth.session.test.ts` hacen lo mismo con `convex-test` y los ayudantes públicos de `@convex-dev/auth/test`.
 
+## Contenido SRD 5.2.1 (conjuros, monstruos, estados)
+
+Los datos viven en `data/srd/*.json` (versión comprobada en el repositorio, sin PDFs). Los PDFs fuente (`srd-fuente/`, ES y EN) **no se suben** (están en `.gitignore`).
+
+| Comando               | Qué hace                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run srd:extract` | Regenera `data/srd/` desde los dos PDFs (necesita `srd-fuente/`). Falla si algo no empareja.                                                            |
+| `npm run srd:check`   | Valida los JSON contra los recuentos esperados (derivados del PDF). Con los dos PDFs como argumentos también comprueba que la reextracción es idéntica. |
+| `npm run srd:import`  | Sube los JSON a Convex con mutations internas idempotentes (por lotes).                                                                                 |
+
+### Probar la importación y el catálogo
+
+```bash
+CONVEX_AGENT_MODE=anonymous npx convex dev --once     # sube el esquema al despliegue local
+CONVEX_AGENT_MODE=anonymous npm run srd:import        # 1.ª vez: inserta 15 estados, 339 conjuros, 330 monstruos
+CONVEX_AGENT_MODE=anonymous npm run srd:import        # 2.ª vez: todo "unchanged" (idempotente)
+CONVEX_AGENT_MODE=anonymous npx convex run srd:counts # recuentos por tabla
+```
+
+Contra producción: `npm run srd:import -- --prod`. Después entra (ver "Probar el acceso en local") y abre `/catalogo`, o el enlace "Catálogo de reglas" de Inicio: busca "bola de fuego" o "fireball", filtra por nivel/escuela/clase, abre un monstruo (p. ej. "goblin") y crea un conjuro propio con "Nuevo conjuro" (dados como `2d6` o `1d10+3`).
+
 ## Comandos
 
 | Comando             | Qué hace                                        |

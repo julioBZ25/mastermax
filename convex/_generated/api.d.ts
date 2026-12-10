@@ -11,6 +11,7 @@
 import type * as account from "../account.js";
 import type * as auth from "../auth.js";
 import type * as campaigns from "../campaigns.js";
+import type * as catalog from "../catalog.js";
 import type * as characters from "../characters.js";
 import type * as combat from "../combat.js";
 import type * as devEmail from "../devEmail.js";
@@ -20,9 +21,13 @@ import type * as lib_events from "../lib/events.js";
 import type * as lib_limits from "../lib/limits.js";
 import type * as lib_profiles from "../lib/profiles.js";
 import type * as lib_purge from "../lib/purge.js";
+import type * as lib_spells from "../lib/spells.js";
+import type * as lib_text from "../lib/text.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as monsters from "../monsters.js";
 import type * as profiles from "../profiles.js";
+import type * as spells from "../spells.js";
+import type * as srd from "../srd.js";
 import type * as users from "../users.js";
 
 import type {
@@ -35,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   account: typeof account;
   auth: typeof auth;
   campaigns: typeof campaigns;
+  catalog: typeof catalog;
   characters: typeof characters;
   combat: typeof combat;
   devEmail: typeof devEmail;
@@ -44,9 +50,13 @@ declare const fullApi: ApiFromModules<{
   "lib/limits": typeof lib_limits;
   "lib/profiles": typeof lib_profiles;
   "lib/purge": typeof lib_purge;
+  "lib/spells": typeof lib_spells;
+  "lib/text": typeof lib_text;
   "lib/tokens": typeof lib_tokens;
   monsters: typeof monsters;
   profiles: typeof profiles;
+  spells: typeof spells;
+  srd: typeof srd;
   users: typeof users;
 }>;
 

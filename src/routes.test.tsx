@@ -52,10 +52,13 @@ describe('guardas de ruta', () => {
     expect(screen.getByRole('heading', { name: 'Acceso' })).toBeInTheDocument();
   });
 
-  it.each(['/ajustes', '/unirse'])('sin sesión, %s lleva a /acceso', (path) => {
-    const router = renderAt(path, SIGNED_OUT);
-    expect(pathOf(router)).toBe('/acceso');
-  });
+  it.each(['/ajustes', '/unirse', '/catalogo', '/catalogo/conjuros/nuevo'])(
+    'sin sesión, %s lleva a /acceso',
+    (path) => {
+      const router = renderAt(path, SIGNED_OUT);
+      expect(pathOf(router)).toBe('/acceso');
+    },
+  );
 
   it('con sesión, /acceso lleva a /', () => {
     const router = renderAt('/acceso', SIGNED_IN);

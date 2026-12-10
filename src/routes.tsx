@@ -6,6 +6,11 @@ import { EnlaceAcceso } from './pages/EnlaceAcceso';
 import { Inicio } from './pages/Inicio';
 import { NoEncontrada } from './pages/NoEncontrada';
 import { Unirse } from './pages/Unirse';
+import { Catalogo } from './pages/catalog/Catalogo';
+import { ConditionDetail } from './pages/catalog/ConditionDetail';
+import { MonsterDetail } from './pages/catalog/MonsterDetail';
+import { SpellDetail } from './pages/catalog/SpellDetail';
+import { SpellFormPage } from './pages/catalog/SpellForm';
 
 export const routes: RouteObject[] = [
   {
@@ -14,6 +19,12 @@ export const routes: RouteObject[] = [
       { path: '/', element: <Inicio /> },
       { path: '/ajustes', element: <Ajustes /> },
       { path: '/unirse', element: <Unirse /> },
+      { path: '/catalogo', element: <Catalogo /> },
+      { path: '/catalogo/conjuros/nuevo', element: <SpellFormPage /> },
+      { path: '/catalogo/conjuros/propio/:id/editar', element: <SpellFormPage /> },
+      { path: '/catalogo/conjuros/:source/:id', element: <SpellDetail /> },
+      { path: '/catalogo/monstruos/:id', element: <MonsterDetail /> },
+      { path: '/catalogo/estados/:id', element: <ConditionDetail /> },
     ],
   },
   {

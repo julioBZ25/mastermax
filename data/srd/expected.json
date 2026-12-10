@@ -1,0 +1,60 @@
+{
+ "spells": {
+  "classListUniqueEs": 338,
+  "classListUniqueEn": 338,
+  "notInClassListsEs": [
+   "Fuerza fantasmal"
+  ],
+  "notInClassListsEn": [
+   "Phantasmal Force"
+  ],
+  "classListNotParsedEs": [],
+  "classListNotParsedEn": []
+ },
+ "monstersEs": {
+  "total": 330,
+  "animals": 95
+ },
+ "monstersEn": {
+  "total": 330,
+  "animals": 95
+ },
+ "conditions": {
+  "listedEs": [
+   "Agarrado",
+   "Cegado",
+   "Incapacitado",
+   "Apresado",
+   "Derribado",
+   "Inconsciente",
+   "Asustado",
+   "Ensordecido",
+   "Invisible",
+   "Aturdido",
+   "Envenenado",
+   "Paralizado",
+   "Cansancio",
+   "Hechizado",
+   "Petrificado"
+  ],
+  "listedEn": [
+   "Blinded",
+   "Grappled",
+   "Poisoned",
+   "Charmed",
+   "Incapacitated",
+   "Prone",
+   "Deafened",
+   "Invisible",
+   "Restrained",
+   "Exhaustion",
+   "Paralyzed",
+   "Stunned",
+   "Frightened",
+   "Petrified",
+   "Unconscious"
+  ]
+ },
+ "parseProblems": [],
+ "tocNamesFound": 330
+}

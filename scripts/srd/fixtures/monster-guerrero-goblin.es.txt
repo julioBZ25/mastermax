@@ -1,0 +1,25 @@
+15s i0 c0| {B}Guerrero goblin
+9s i0 c0| {I}Feérico Pequeño (trasgo), caótico neutral
+9s i0 c0| {B}CA:{} 15{B} Iniciativa:{} +2 (12)
+9s i0 c0| {B}PG:{} 10 (3d6)
+9s i0 c0| {B}Velocidad:{} 9 m
+6s i38.9 c0| {}MOD. SALV. MOD. SALV. MOD. SALV.
+9.8s i2.7 c0| {B}Fue{} 8 −1 −1{B} Des{} 15 +2 +2{B} Con{} 10 +0 +0
+9.8s i2.7 c0| {B}Int{} 10 +0 +0{B} sab{} 8 −1 −1{B} Car{} 8 −1 −1
+9s i0 c0| {B}Habilidades:{} Sigilo +6
+9s i0 c0| {B}Equipo:{} arco corto, armadura de cuero, cimitarra, escudo
+9s i0 c0| {B}Sentidos:{} visión en la oscuridad 18 m; Percepción pasiva 9
+9s i0 c0| {B}Idiomas:{} común, goblin
+9s i0 c0| {B}VD:{} 1/4 (50 PX; BC +2)
+12s i0 c0| {}Acciones
+9.5s i0 c0| {BI}Cimitarra.{I} Tirada de ataque cuerpo a cuerpo:{} +4, al-
+9.5s i0 c0| {}cance 1,5 m.{I} Acierto:{} 5 (1d6 + 2) de daño cortante más
+9.5s i0 c0| {}2 (1d4) de daño cortante si la tirada de ataque tenía
+9.5s i0 c0| {}ventaja.
+9.5s i0 c0| {BI}Arco corto.{I} Tirada de ataque a distancia:{} +4, alcance
+9.5s i0 c0| {}24/96 m.{I} Acierto:{} 5 (1d6 + 2) de daño perforante más
+9.5s i0 c0| {}2 (1d4) de daño perforante si la tirada de ataque tenía
+9.5s i0 c0| {}ventaja.
+12s i0 c0| {}Acciones adicionales
+9.5s i0 c0| {BI}Huida veloz.{} El goblin realiza las acciones de destra-
+9.5s i0 c0| {}barse o esconderse.
