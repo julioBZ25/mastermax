@@ -29,7 +29,7 @@ Tareas en orden. Cada una se entrega en su propia rama y se revisa antes de empe
 
 ## T05 · Personajes y tokens
 - Editor por pasos (§4.2), ataques y conjuros del personaje.
-- Tokens (§8, D§15): galería de 12 héroes para jugadores, 20 retratos para el Master, colores, y subida con recorte a 256 px, sin EXIF, en el almacenamiento de archivos de Convex (§12).
+- Tokens (§8, D§15): galería de 12 héroes para jugadores, 20 retratos para el Master, colores, y subida con recorte circular a 512×512 (§8), sin EXIF, en el almacenamiento de archivos de Convex (§12).
 - **Acepta:** un jugador crea un personaje completo con token subido y otro con token de galería; el jugador no ve retratos de monstruos.
 
 ## T06 · Campañas, sesiones y lobby
