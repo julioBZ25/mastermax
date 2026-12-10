@@ -355,6 +355,8 @@ events               (encounterId, sessionId, actorUserId, type, payload{},
 ```
 
 - `token{}` es `{ kind: "pool", key, color }` o `{ kind: "upload", storageId }` (§8).
+- `characters` lleva además `status: "draft" | "complete"` y `editorStep` (1–8, el paso donde se reanuda el editor). La velocidad es un número en metros.
+- Al editar totales (espacios de conjuro, dados de golpe), los usados se conservan, limitados al nuevo total.
 - La conexión de un jugador se deriva de `sessionPlayers.lastSeen` (latido cada 20 s); no hay un campo `connected`.
 
 ---

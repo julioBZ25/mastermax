@@ -95,6 +95,10 @@ export default defineSchema({
     slots: v.record(v.string(), v.object({ total: v.number(), used: v.number() })),
     features: v.string(),
     token: v.optional(tokenValidator),
+    // Añadidos en T05 (aprobados para §11): el editor se guarda a medias.
+    // `editorStep`: paso del editor (1-8) donde se retoma.
+    status: v.union(v.literal('draft'), v.literal('complete')),
+    editorStep: v.number(),
   }).index('by_owner', ['ownerId']),
 
   characterAttacks: defineTable({

@@ -1,0 +1,299 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthStatusContext } from '../../auth/status';
+import { routes } from '../../routes';
+import { mutationMocks, queryResults, resetConvexMock } from '../../test/convexMock';
+
+vi.mock('convex/react', async () => {
+  const m = await import('../../test/convexMock');
+  return { useQuery: m.useQueryMock, useMutation: m.useMutationMock };
+});
+vi.mock('../../convex', () => ({ hasBackend: true }));
+vi.mock('@convex-dev/auth/react', () => ({ useAuthActions: () => ({ signOut: vi.fn() }) }));
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <AuthStatusContext.Provider value={{ isLoading: false, isAuthenticated: true }}>
+      <RouterProvider router={router} />
+    </AuthStatusContext.Provider>,
+  );
+  return router;
+}
+
+const character = (over: Record<string, unknown> = {}) => ({
+  _id: 'c1',
+  name: 'Thorek',
+  species: 'Enano',
+  classes: [{ name: 'Guerrero', level: 5 }],
+  level: 5,
+  abilities: { str: 16, dex: 14, con: 15, int: 8, wis: 12, cha: 10 },
+  saveProfs: ['str', 'con'],
+  skillProfs: { atletismo: 2, percepcion: 1 },
+  hpMax: 44,
+  hp: 30,
+  hpTemp: 0,
+  ac: 18,
+  speed: 9,
+  initMod: 2,
+  hitDice: { d10: { total: 5, used: 1 } },
+  deathSaves: { successes: 0, failures: 0 },
+  spellAbility: null,
+  slots: {},
+  features: 'Estilo de combate.',
+  status: 'draft',
+  editorStep: 3,
+  token: { kind: 'pool', key: 'fighter', color: 'azul' },
+  attacks: [{ name: 'Hacha', bonus: 6, damage: '1d12+3', damageType: 'cortante', note: null }],
+  spells: [],
+  ...over,
+});
+
+beforeEach(() => {
+  resetConvexMock();
+  queryResults.set('profiles:me', { userId: 'u1', displayName: 'Ana', email: 'a@b.c' });
+  queryResults.set('campaigns:listMine', []);
+});
+
+describe('Inicio: mis personajes', () => {
+  it('muestra tarjetas con token, clases, nivel y la insignia Borrador', async () => {
+    queryResults.set('characters:listMine', [
+      {
+        _id: 'c1',
+        name: 'Thorek',
+        species: 'Enano',
+        classes: [{ name: 'Guerrero', level: 5 }],
+        level: 5,
+        status: 'draft',
+        token: { kind: 'pool', key: 'fighter', color: 'azul' },
+      },
+      {
+        _id: 'c2',
+        name: 'Lyra',
+        species: null,
+        classes: [{ name: 'Mago', level: 3 }],
+        level: 3,
+        status: 'complete',
+        token: null,
+      },
+    ]);
+    const router = renderAt('/');
+    const thorek = screen.getByRole('link', { name: /Thorek/ });
+    expect(thorek).toHaveTextContent('Enano · Guerrero · Nivel 5');
+    expect(within(thorek).getByText('Borrador')).toBeInTheDocument();
+    const lyra = screen.getByRole('link', { name: /Lyra/ });
+    expect(within(lyra).queryByText('Borrador')).not.toBeInTheDocument();
+    // Un borrador se retoma en el editor; uno terminado abre la hoja.
+    expect(thorek).toHaveAttribute('href', '/personajes/c1/editar');
+    expect(lyra).toHaveAttribute('href', '/personajes/c2');
+    await userEvent.click(screen.getByRole('link', { name: 'Nuevo personaje' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/personajes/nuevo'));
+    expect(await screen.findByRole('heading', { name: 'Identidad' })).toBeInTheDocument();
+  });
+});
+
+describe('editor: pasos', () => {
+  it('retoma en el paso guardado y muestra el indicador', async () => {
+    queryResults.set('characters:get', character({ editorStep: 3 }));
+    renderAt('/personajes/c1/editar');
+    expect(await screen.findByText('Paso 3 de 8: Combate')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Combate' })).toBeInTheDocument();
+    // Bono de competencia derivado del nivel 5.
+    expect(screen.getByLabelText('Bono de competencia')).toHaveTextContent('+3');
+  });
+
+  it('"Guardar y seguir" guarda el paso y avanza; "Atrás" vuelve', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ editorStep: 2 }));
+    const router = renderAt('/personajes/c1/editar');
+    await screen.findByText('Paso 2 de 8: Características');
+
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?paso=3'));
+    expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith({
+      characterId: 'c1',
+      data: {
+        step: 2,
+        abilities: { str: 16, dex: 14, con: 15, int: 8, wis: 12, cha: 10 },
+      },
+    });
+    expect(await screen.findByText('Paso 3 de 8: Combate')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Atrás' }));
+    expect(await screen.findByText('Paso 2 de 8: Características')).toBeInTheDocument();
+  });
+
+  it('se puede saltar a cualquier paso con el selector', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character());
+    renderAt('/personajes/c1/editar');
+    await screen.findByText('Paso 3 de 8: Combate');
+    await user.selectOptions(screen.getByLabelText('Ir al paso'), '8');
+    expect(await screen.findByText('Paso 8 de 8: Dados de golpe')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Terminar' })).toBeInTheDocument();
+  });
+
+  it('Terminar guarda los dados, marca el personaje completo y abre la hoja', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character());
+    const router = renderAt('/personajes/c1/editar?paso=8');
+    await user.click(await screen.findByRole('button', { name: 'Terminar' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/personajes/c1'));
+    expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith({
+      characterId: 'c1',
+      data: { step: 8, hitDice: { d10: 5 } },
+    });
+    expect(mutationMocks.get('characters:complete')).toHaveBeenCalledWith({ characterId: 'c1' });
+  });
+
+  it('un error de validación local se muestra y no guarda', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ editorStep: 5 }));
+    renderAt('/personajes/c1/editar');
+    await screen.findByText('Paso 5 de 8: Ataques');
+    const damage = screen.getByLabelText('Daño 1');
+    await user.clear(damage);
+    await user.type(damage, 'mucho');
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('el daño debe ser como 1d8+3 o 2d6');
+    expect(mutationMocks.get('characters:saveStep')).not.toHaveBeenCalled();
+  });
+
+  it('paso 1 nuevo: crea el borrador con la identidad y el token de galería', async () => {
+    const user = userEvent.setup();
+    mutationMocks.set(
+      'characters:create',
+      vi.fn(async () => 'nuevo1'),
+    );
+    const router = renderAt('/personajes/nuevo');
+    await user.type(await screen.findByLabelText('Nombre'), 'Mira');
+    await user.type(screen.getByLabelText('Especie'), 'Mediano');
+    await user.type(screen.getByLabelText('Clase 1'), 'Pícaro');
+    await user.clear(screen.getByLabelText('Nivel 1'));
+    await user.type(screen.getByLabelText('Nivel 1'), '4');
+    await user.click(screen.getByRole('button', { name: 'Pícaro' }));
+    await user.click(screen.getByRole('button', { name: 'Verde' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/personajes/nuevo1/editar'));
+    expect(mutationMocks.get('characters:create')).toHaveBeenCalledWith({
+      name: 'Mira',
+      species: 'Mediano',
+      classes: [{ name: 'Pícaro', level: 4 }],
+    });
+    expect(mutationMocks.get('characters:setToken')).toHaveBeenCalledWith({
+      characterId: 'nuevo1',
+      token: { kind: 'pool', key: 'rogue', color: 'verde' },
+    });
+    expect(router.state.location.search).toBe('?paso=2');
+  });
+
+  it('paso 1: el selector de token del jugador no ofrece monstruos', async () => {
+    renderAt('/personajes/nuevo');
+    await screen.findByLabelText('Nombre');
+    expect(screen.queryByRole('button', { name: 'Goblin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Dragón' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Paladín' })).toBeInTheDocument();
+  });
+
+  it('característica: el modificador se calcula al escribir', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ editorStep: 2 }));
+    renderAt('/personajes/c1/editar');
+    const str = await screen.findByLabelText('Fuerza', { selector: 'input' });
+    await user.clear(str);
+    await user.type(str, '8');
+    expect(screen.getByLabelText('Modificador de Fuerza')).toHaveTextContent('−1');
+  });
+
+  it('paso 4: el bono de la habilidad cambia con competencia y pericia', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ editorStep: 4 }));
+    renderAt('/personajes/c1/editar');
+    await screen.findByText('Paso 4 de 8: Salvaciones y habilidades');
+    // FUE +3, bono de competencia +3 (nivel 5): pericia en Atletismo = +9.
+    expect(screen.getByLabelText('Bono de Atletismo')).toHaveTextContent('+9');
+    await user.click(screen.getByRole('radio', { name: 'Atletismo: competente' }));
+    expect(screen.getByLabelText('Bono de Atletismo')).toHaveTextContent('+6');
+    await user.click(screen.getByRole('radio', { name: 'Atletismo: sin competencia' }));
+    expect(screen.getByLabelText('Bono de Atletismo')).toHaveTextContent('+3');
+    expect(screen.getByLabelText('Bono de salvación de Fuerza')).toHaveTextContent('+6');
+  });
+
+  it('paso 6: calcula el bono de ataque y la CD de conjuros', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ editorStep: 6 }));
+    queryResults.set('catalog:listSpells', { total: 0, items: [] });
+    renderAt('/personajes/c1/editar');
+    await screen.findByText('Paso 6 de 8: Conjuros');
+    await user.selectOptions(screen.getByLabelText('Característica de lanzamiento'), 'wis');
+    expect(screen.getByLabelText('Bono de ataque de conjuros')).toHaveTextContent('+4');
+    expect(screen.getByLabelText('CD de conjuros')).toHaveTextContent('12');
+  });
+
+  it('paso 6: añade un conjuro del catálogo y lo guarda como preparado', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ editorStep: 6 }));
+    queryResults.set('catalog:listSpells', {
+      total: 1,
+      items: [{ id: 's1', source: 'srd', nameEs: 'Bola de fuego', level: 3 }],
+    });
+    renderAt('/personajes/c1/editar');
+    await screen.findByText('Paso 6 de 8: Conjuros');
+    await user.click(screen.getByRole('button', { name: /Añadir conjuro/ }));
+    await user.click(screen.getByRole('button', { name: 'Añadir Bola de fuego' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Bola de fuego: preparado' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await waitFor(() =>
+      expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith({
+        characterId: 'c1',
+        data: expect.objectContaining({
+          step: 6,
+          spells: [{ source: 'srd', id: 's1', prepared: true }],
+        }),
+      }),
+    );
+  });
+});
+
+describe('hoja de solo lectura', () => {
+  it('muestra cabecera, bonos calculados y botones Editar / Borrar', async () => {
+    queryResults.set('characters:get', character({ status: 'complete' }));
+    renderAt('/personajes/c1');
+    expect(await screen.findByRole('heading', { name: 'Thorek', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Puntos de golpe: 30 de 44/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Editar/ })).toHaveAttribute(
+      'href',
+      '/personajes/c1/editar',
+    );
+    expect(screen.getByText('Hacha')).toBeInTheDocument();
+    // Percepción pasiva: 10 + SAB +1 + competencia +3.
+    expect(screen.getByText(/Percepción pasiva 14/)).toBeInTheDocument();
+  });
+
+  it('Borrar pide confirmación y borra al confirmar', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ status: 'complete' }));
+    const router = renderAt('/personajes/c1');
+    await user.click(await screen.findByRole('button', { name: 'Borrar' }));
+    const dialog = screen.getByRole('dialog');
+    expect(mutationMocks.get('characters:remove')).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Borrar' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Borrar personaje' }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(mutationMocks.get('characters:remove')).toHaveBeenCalledWith({ characterId: 'c1' });
+  });
+
+  it('un personaje inexistente o ajeno muestra un aviso', async () => {
+    queryResults.set('characters:get', null);
+    renderAt('/personajes/zzz');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos este personaje.');
+  });
+});

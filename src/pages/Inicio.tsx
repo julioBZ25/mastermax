@@ -1,7 +1,9 @@
 import { useQuery } from 'convex/react';
 import { Link } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
+import { Token } from '../tokens/Token';
 import styles from '../ui/ui.module.css';
+import cards from './personajes/personajes.module.css';
 
 export function Inicio() {
   const me = useQuery(api.profiles.me);
@@ -35,19 +37,43 @@ export function Inicio() {
               Cargando…
             </p>
           ) : characters.length === 0 ? (
-            <p className={styles.text}>Aún no tienes personajes. Pronto podrás crear el primero.</p>
+            <p className={styles.text}>Aún no tienes personajes. Crea el primero.</p>
           ) : (
-            <ul className={styles.list}>
+            <ul className={cards.cards}>
               {characters.map((c) => (
-                <li key={c._id} className={styles.listItem}>
-                  <span>{c.name}</span>
-                  <span className={styles.meta}>
-                    {[c.species, `Nivel ${c.level}`].filter(Boolean).join(' · ')}
-                  </span>
+                <li key={c._id}>
+                  <Link
+                    to={
+                      c.status === 'draft' ? `/personajes/${c._id}/editar` : `/personajes/${c._id}`
+                    }
+                    className={cards.card}
+                  >
+                    <Token token={c.token} size={48} />
+                    <span className={cards.cardText}>
+                      <span className={cards.cardName}>{c.name}</span>
+                      <span className={styles.meta}>
+                        {[
+                          c.species,
+                          c.classes.length > 0 ? c.classes.map((k) => k.name).join(' / ') : null,
+                          `Nivel ${c.level}`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
+                    {c.status === 'draft' ? <span className={cards.badge}>Borrador</span> : null}
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
+          <Link
+            to="/personajes/nuevo"
+            className={`${styles.btn} ${styles.primary} ${styles.block}`}
+            style={{ marginTop: 'var(--space-3)' }}
+          >
+            Nuevo personaje
+          </Link>
         </section>
 
         <section className={styles.frame} aria-labelledby="mis-campanas">

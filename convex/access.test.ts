@@ -352,14 +352,20 @@ describe('límites (§15)', () => {
       ctx.storage.store(new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: 'image/png' })),
     );
     await expect(
-      owner.as.mutation(api.characters.attachUploadedToken, { characterId, storageId: big }),
+      owner.as.mutation(api.characters.setToken, {
+        characterId,
+        token: { kind: 'upload', storageId: big },
+      }),
     ).rejects.toThrow('más de 5 MB');
     expect((await t.run((ctx) => ctx.db.get('characters', characterId)))?.token).toBeUndefined();
 
     const ok: Id<'_storage'> = await t.run((ctx) =>
       ctx.storage.store(new Blob([new Uint8Array(5 * 1024 * 1024)], { type: 'image/png' })),
     );
-    await owner.as.mutation(api.characters.attachUploadedToken, { characterId, storageId: ok });
+    await owner.as.mutation(api.characters.setToken, {
+      characterId,
+      token: { kind: 'upload', storageId: ok },
+    });
     expect((await t.run((ctx) => ctx.db.get('characters', characterId)))?.token).toEqual({
       kind: 'upload',
       storageId: ok,
@@ -369,7 +375,10 @@ describe('límites (§15)', () => {
       ctx.storage.store(new Blob(['hola'], { type: 'text/plain' })),
     );
     await expect(
-      owner.as.mutation(api.characters.attachUploadedToken, { characterId, storageId: notImage }),
+      owner.as.mutation(api.characters.setToken, {
+        characterId,
+        token: { kind: 'upload', storageId: notImage },
+      }),
     ).rejects.toThrow('imagen');
   });
 });

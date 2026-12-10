@@ -94,6 +94,10 @@ describe('Inicio', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Mis personajes' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Mis campañas' })).toBeInTheDocument();
     expect(screen.getByText(/Aún no tienes personajes/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Nuevo personaje' })).toHaveAttribute(
+      'href',
+      '/personajes/nuevo',
+    );
     expect(screen.getByText(/Aún no estás en ninguna campaña/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes');
     expect(screen.getByText('Compatible con la quinta edición')).toBeInTheDocument();
@@ -102,12 +106,20 @@ describe('Inicio', () => {
 
   it('lista personajes y campañas reales', () => {
     queryResults.set('characters:listMine', [
-      { _id: 'c1', name: 'Thorek', species: 'Enano', level: 3 },
+      {
+        _id: 'c1',
+        name: 'Thorek',
+        species: 'Enano',
+        classes: [{ name: 'Guerrero', level: 3 }],
+        level: 3,
+        status: 'complete',
+        token: null,
+      },
     ]);
     queryResults.set('campaigns:listMine', [{ _id: 'k1', name: 'La Mesa', role: 'master' }]);
     renderAt('/', SIGNED_IN);
     expect(screen.getByText('Thorek')).toBeInTheDocument();
-    expect(screen.getByText('Enano · Nivel 3')).toBeInTheDocument();
+    expect(screen.getByText('Enano · Guerrero · Nivel 3')).toBeInTheDocument();
     expect(screen.getByText('La Mesa')).toBeInTheDocument();
     expect(screen.getByText('Master')).toBeInTheDocument();
   });

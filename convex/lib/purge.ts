@@ -63,6 +63,84 @@ async function deleteUploadedToken(ctx: MutationCtx, token: Doc<'characters'>['t
   if (token?.kind === 'upload') await deleteStorageIfExists(ctx, token.storageId);
 }
 
+async function purgeCombatantData(
+  ctx: MutationCtx,
+  b: Budget,
+  combatant: Doc<'combatants'>,
+): Promise<boolean> {
+  const db = ctx.db;
+  // Si era el combatiente en turno, el encuentro se queda sin turno actual.
+  const encounter = await db.get('encounters', combatant.encounterId);
+  if (encounter?.currentCombatantId === combatant._id) {
+    await db.patch('encounters', encounter._id, { currentCombatantId: undefined });
+  }
+  return await drain(ctx, b, 'combatantConditions', (n) =>
+    db
+      .query('combatantConditions')
+      .withIndex('by_combatant', (q) => q.eq('combatantId', combatant._id))
+      .take(n),
+  );
+}
+
+/**
+ * Borra todo lo que cuelga de un personaje (ataques, conjuros, vínculos a
+ * campañas, jugadores de sesión, combatientes y su archivo de token), pero no el
+ * personaje. Devuelve `false` si el presupuesto se agotó (hay que repetir).
+ */
+export async function purgeCharacterData(
+  ctx: MutationCtx,
+  b: Budget,
+  character: Doc<'characters'>,
+): Promise<boolean> {
+  const db = ctx.db;
+  const steps: (() => Promise<boolean>)[] = [
+    () =>
+      drain(ctx, b, 'characterAttacks', (n) =>
+        db
+          .query('characterAttacks')
+          .withIndex('by_character', (q) => q.eq('characterId', character._id))
+          .take(n),
+      ),
+    () =>
+      drain(ctx, b, 'characterSpells', (n) =>
+        db
+          .query('characterSpells')
+          .withIndex('by_character', (q) => q.eq('characterId', character._id))
+          .take(n),
+      ),
+    () =>
+      drain(ctx, b, 'campaignCharacters', (n) =>
+        db
+          .query('campaignCharacters')
+          .withIndex('by_character', (q) => q.eq('characterId', character._id))
+          .take(n),
+      ),
+    () =>
+      drain(ctx, b, 'sessionPlayers', (n) =>
+        db
+          .query('sessionPlayers')
+          .withIndex('by_user', (q) => q.eq('userId', character.ownerId))
+          .filter((q) => q.eq(q.field('characterId'), character._id))
+          .take(n),
+      ),
+    () =>
+      drain(
+        ctx,
+        b,
+        'combatants',
+        (n) =>
+          db
+            .query('combatants')
+            .withIndex('by_character', (q) => q.eq('characterId', character._id))
+            .take(n),
+        (combatant) => purgeCombatantData(ctx, b, combatant),
+      ),
+  ];
+  for (const step of steps) if (!(await step())) return false;
+  await deleteUploadedToken(ctx, character.token);
+  return true;
+}
+
 export async function purgeUserData(
   ctx: MutationCtx,
   userId: Id<'users'>,
@@ -70,19 +148,7 @@ export async function purgeUserData(
 ): Promise<boolean> {
   const db = ctx.db;
 
-  const purgeCombatant: Children<'combatants'> = async (combatant) => {
-    // Si era el combatiente en turno, el encuentro se queda sin turno actual.
-    const encounter = await db.get('encounters', combatant.encounterId);
-    if (encounter?.currentCombatantId === combatant._id) {
-      await db.patch('encounters', encounter._id, { currentCombatantId: undefined });
-    }
-    return await drain(ctx, b, 'combatantConditions', (n) =>
-      db
-        .query('combatantConditions')
-        .withIndex('by_combatant', (q) => q.eq('combatantId', combatant._id))
-        .take(n),
-    );
-  };
+  const purgeCombatant = (combatant: Doc<'combatants'>) => purgeCombatantData(ctx, b, combatant);
 
   const purgeEncounter: Children<'encounters'> = async (encounter) => {
     const combatantsDone = await drain(
@@ -157,46 +223,8 @@ export async function purgeUserData(
     return true;
   };
 
-  const purgeCharacter: Children<'characters'> = async (character) => {
-    const steps: (() => Promise<boolean>)[] = [
-      () =>
-        drain(ctx, b, 'characterAttacks', (n) =>
-          db
-            .query('characterAttacks')
-            .withIndex('by_character', (q) => q.eq('characterId', character._id))
-            .take(n),
-        ),
-      () =>
-        drain(ctx, b, 'characterSpells', (n) =>
-          db
-            .query('characterSpells')
-            .withIndex('by_character', (q) => q.eq('characterId', character._id))
-            .take(n),
-        ),
-      () =>
-        drain(ctx, b, 'campaignCharacters', (n) =>
-          db
-            .query('campaignCharacters')
-            .withIndex('by_character', (q) => q.eq('characterId', character._id))
-            .take(n),
-        ),
-      () =>
-        drain(
-          ctx,
-          b,
-          'combatants',
-          (n) =>
-            db
-              .query('combatants')
-              .withIndex('by_character', (q) => q.eq('characterId', character._id))
-              .take(n),
-          purgeCombatant,
-        ),
-    ];
-    for (const step of steps) if (!(await step())) return false;
-    await deleteUploadedToken(ctx, character.token);
-    return true;
-  };
+  const purgeCharacter: Children<'characters'> = (character) =>
+    purgeCharacterData(ctx, b, character);
 
   const stages: (() => Promise<boolean>)[] = [
     () =>

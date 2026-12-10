@@ -25,6 +25,19 @@ export const routes: RouteObject[] = [
       { path: '/catalogo/conjuros/:source/:id', element: <SpellDetail /> },
       { path: '/catalogo/monstruos/:id', element: <MonsterDetail /> },
       { path: '/catalogo/estados/:id', element: <ConditionDetail /> },
+      // El editor y la hoja se cargan bajo demanda para no engordar el paquete inicial.
+      {
+        path: '/personajes/nuevo',
+        lazy: async () => ({ Component: (await import('./pages/personajes/Editor')).Editor }),
+      },
+      {
+        path: '/personajes/:id/editar',
+        lazy: async () => ({ Component: (await import('./pages/personajes/Editor')).Editor }),
+      },
+      {
+        path: '/personajes/:id',
+        lazy: async () => ({ Component: (await import('./pages/personajes/Ficha')).Ficha }),
+      },
     ],
   },
   {
