@@ -5,8 +5,8 @@ coverage
 .env
 .env.*
 !.env.example
-supabase/.temp
-supabase/.branches
+.env.local
+.convex/
 .DS_Store
 *.log
 *.tsbuildinfo

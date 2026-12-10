@@ -33,9 +33,30 @@ export default defineConfig({
     }),
   ],
   test: {
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: ['./src/test/setup.ts'],
-    css: false,
+    projects: [
+      {
+        // Interfaz: React + jsdom.
+        extends: true,
+        test: {
+          name: 'src',
+          include: ['src/**/*.test.{ts,tsx}'],
+          environment: 'jsdom',
+          globals: true,
+          setupFiles: ['./src/test/setup.ts'],
+          css: false,
+        },
+      },
+      {
+        // Funciones de Convex: convex-test necesita el entorno edge-runtime.
+        test: {
+          name: 'convex',
+          include: ['convex/**/*.test.ts'],
+          environment: 'edge-runtime',
+          globals: true,
+          setupFiles: ['./convex/test.mock.ts'],
+          server: { deps: { inline: ['convex-test', '@convex-dev/auth'] } },
+        },
+      },
+    ],
   },
 });

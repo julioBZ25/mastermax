@@ -2,7 +2,8 @@ node_modules
 dist
 dev-dist
 docs
-supabase
+convex/_generated
+.convex
 package-lock.json
 public
 CLAUDE.md

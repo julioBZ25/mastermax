@@ -47,6 +47,8 @@
 | Deshacer | ✅ cualquier evento | ✅ solo su último evento, si nadie actuó después | ❌ |
 | Repartir botín | ✅ | ❌ | ❌ |
 
+El Master de una campaña no puede ser además jugador en ella. Para jugar, otra persona hace de Master en otra campaña.
+
 Las reglas se aplican **en el servidor** (§10), no solo en la interfaz.
 
 ---
@@ -232,11 +234,12 @@ Base: SRD 5.2.1 (reglas de 2024). Toda regla automática debe poder **anularse a
 | Dato | Master | Jugadores |
 |---|---|---|
 | Monstruo oculto | ✅, atenuado con insignia | ❌ no existe en su vista ni en el registro |
-| PV de un monstruo | exactos | cualitativos: **Ileso** (100%), **Herido** (>50%), **Ensangrentado** (≤50%), **Derrotado** (0), con la barra cuantizada |
+| PV de un monstruo | exactos | cualitativos: **Ileso** (100%), **Herido** (>50%), **Ensangrentado** (≤50%), **Derrotado** (0), con la barra cuantizada a 100 / 75 / 25 / 0 % |
 | CA de un monstruo | ✅ | ❌ por defecto. Un ajuste de campaña ("Mostrar CA de monstruos") la muestra siempre, y el Master también puede revelarla monstruo por monstruo (fase 1). |
+| Estados de un monstruo visible | ✅ | ✅ (en la mesa se anuncian igual) |
 | Ataques y rasgos de un monstruo | ✅ | ❌ (fase 2: el Master puede revelar campos sueltos) |
 | Turno de un monstruo oculto | nombre real | "Turno de los enemigos" |
-| Eventos en el registro | texto completo | versión pública: sin PV exactos de monstruos y sin eventos de ocultos |
+| Eventos en el registro | texto completo | versión pública: sin PV exactos de monstruos y sin eventos de ocultos. Un evento ocurrido mientras su combatiente estaba oculto **no aparece nunca**, ni siquiera después de revelarlo: la función que lo escribe no le pone texto público. |
 
 Esto **se aplica en el servidor**: los datos ocultos nunca llegan al dispositivo del jugador (§10.3).
 
@@ -357,7 +360,7 @@ events               (encounterId, sessionId, actorUserId, type, payload{},
 ---
 
 ## 12. Privacidad y seguridad
-- Los tokens subidos y las imágenes de campaña solo se entregan a miembros de esa campaña: la URL del archivo solo la devuelve una query que comprueba la pertenencia. Las URLs de archivos de Convex no caducan pero no se pueden adivinar; para un proyecto personal es aceptable. Si un token se reemplaza, el archivo anterior se borra.
+- Los tokens subidos y las imágenes de campaña solo se entregan a miembros de esa campaña: la URL del archivo solo la devuelve una query que comprueba la pertenencia. Las URLs de archivos de Convex no caducan pero no se pueden adivinar; para un proyecto personal es aceptable. Si un token se reemplaza, el archivo anterior se borra. No se comprueba quién subió un archivo al asignarlo como token, porque su identificador no se puede adivinar. Los archivos subidos que nunca se asignan se limpian con una tarea periódica en la fase 2.
 - Los metadatos EXIF se eliminan al procesar la imagen.
 - No se piden datos personales más allá del correo y el nombre visible.
 - El usuario puede borrar su cuenta y todo su contenido desde Ajustes.

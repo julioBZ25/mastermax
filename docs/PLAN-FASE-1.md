@@ -19,7 +19,8 @@ Tareas en orden. Cada una se entrega en su propia rama y se revisa antes de empe
 
 ## T03 · Acceso y perfil
 - Convex Auth con enlace mágico y Google (§10.2); Apple queda para la fase 3. Pantallas Acceso, Inicio y Ajustes (§13 1, 2, 10), con la atribución del SRD en "Acerca de" y borrar la cuenta (§12).
-- **Acepta:** registro, entrada, salida y borrado de cuenta funcionan; borrar elimina todo su contenido.
+- Los tests de T02 sustituyen `getAuthUserId` con un mock (`convex/test.mock.ts`). En T03, añadir al menos un test o prueba manual documentada del camino real: iniciar sesión, que `requireUser` resuelva el usuario por la sesión verdadera y cerrar sesión.
+- **Acepta:** registro, entrada, salida y borrado de cuenta funcionan; borrar elimina todo su contenido; el camino real de sesión está probado.
 
 ## T04 · Contenido SRD
 - Importador (script local que llama a una mutation interna, o una action) del SRD 5.2.1 en español: estados, conjuros y monstruos, a `spellsSrd` y `monsters` con `source: "srd"` (§9).
@@ -42,7 +43,7 @@ Tareas en orden. Cada una se entrega en su propia rama y se revisa antes de empe
 ## T08 · Motor de combate en el servidor
 - Reglas puras en `convex/rules/` (sin base de datos): daño con resistencias, vulnerabilidades e inmunidades, PV temporales, curación, crítico, iniciativa y desempates, duraciones de estados, concentración (CD máx(10, daño/2) con tope 30), 0 PV, salvaciones contra muerte, daño masivo, espacios de conjuro. Reglas §6.1 a §6.7 y §6.9.
 - Mutations de §10.3 que las usan: iniciativa, `nextTurn` (con el combatiente esperado), `applyDamage`, `heal`, `setTempHp`, `addCondition`, `removeCondition`, `castSpell`, `roll` (§10.4), `undo`. Cada una escribe su `event` con texto público, privado e inverso, en la misma transacción.
-- **Acepta:** tests unitarios de cada regla de §6 en `convex/rules/` y tests con `convex-test` de cada mutation, incluido deshacer cada tipo de evento y el doble toque de `nextTurn`.
+- **Acepta:** tests unitarios de cada regla de §6 en `convex/rules/` y tests con `convex-test` de cada mutation, incluido deshacer cada tipo de evento, el doble toque de `nextTurn`, y que un evento escrito mientras su combatiente estaba oculto no aparece en `playerLog` ni antes ni después de revelarlo (§7).
 
 ## T09 · Tiempo real, presencia y reconexión
 - Las vistas usan `useQuery` de Convex; actualizaciones optimistas solo en acciones propias.
