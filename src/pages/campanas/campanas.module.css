@@ -1,0 +1,218 @@
+/* Campañas, invitaciones, unirse y lobby (DISENO §9, §11). Fluido de 360 a 1440 px. */
+
+.wide {
+  max-width: 760px;
+}
+
+/* ---------- Inicio: tarjetas de campaña ---------- */
+.thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-3) center / cover no-repeat;
+  color: var(--bronze-lo);
+  overflow: hidden;
+}
+
+.thumbLarge {
+  width: 72px;
+  height: 72px;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* ---------- Campaña ---------- */
+.hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.banner {
+  width: 100%;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .span {
+    grid-column: 1 / -1;
+  }
+}
+
+.codeBox {
+  padding: var(--space-3);
+  border: 1px dashed var(--bronze-lo);
+  border-radius: var(--radius-sm);
+  background: var(--stone-1);
+  font-family: var(--font-num);
+  font-size: 28px;
+  letter-spacing: 0.18em;
+  color: var(--bronze-hi);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.person:hover {
+  background: var(--stone-3);
+}
+
+.personText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.personName {
+  font-size: var(--fs-name);
+  overflow-wrap: anywhere;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.soon {
+  opacity: 0.7;
+}
+
+/* ---------- Imagen de campaña ---------- */
+.imageField {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+/* ---------- Unirse ---------- */
+.codeInput {
+  text-align: center;
+  font-family: var(--font-num);
+  font-size: 28px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice:hover:not(:disabled) {
+  background: var(--stone-3);
+}
+
+.choice:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.choiceOn {
+  border-color: var(--bronze);
+  box-shadow: inset 0 0 0 1px var(--bronze-lo);
+}
+
+/* ---------- Lobby ---------- */
+.lobbyTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  text-align: center;
+}
+
+.bigCode {
+  margin: 0;
+  font-family: var(--font-num);
+  font-size: clamp(44px, 14vw, 72px);
+  line-height: 1;
+  letter-spacing: 0.14em;
+  color: var(--bronze-hi);
+  /* La última letra compensa el espacio añadido tras ella. */
+  padding-left: 0.14em;
+  overflow-wrap: anywhere;
+}
+
+.dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-3);
+  box-shadow: 0 0 0 2px var(--stone-1);
+}
+
+.dotOn {
+  background: var(--heal);
+  box-shadow:
+    0 0 0 2px var(--stone-1),
+    0 0 8px rgba(63, 191, 127, 0.7);
+}
+
+.waiting {
+  text-align: center;
+  color: var(--bronze-hi);
+  font-size: var(--fs-name);
+}

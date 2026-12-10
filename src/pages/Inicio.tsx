@@ -2,6 +2,8 @@ import { useQuery } from 'convex/react';
 import { Link } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
 import { Token } from '../tokens/Token';
+import { Thumb } from './campanas/Thumb';
+import campaignStyles from './campanas/campanas.module.css';
 import styles from '../ui/ui.module.css';
 import cards from './personajes/personajes.module.css';
 
@@ -86,18 +88,39 @@ export function Inicio() {
             </p>
           ) : campaigns.length === 0 ? (
             <p className={styles.text}>
-              Aún no estás en ninguna campaña. Pronto podrás crear una o unirte a la de tu Master.
+              Aún no estás en ninguna campaña. Crea una o únete con el enlace de tu Master.
             </p>
           ) : (
-            <ul className={styles.list}>
+            <ul className={cards.cards}>
               {campaigns.map((c) => (
-                <li key={c._id} className={styles.listItem}>
-                  <span>{c.name}</span>
-                  <span className={styles.meta}>{c.role === 'master' ? 'Master' : 'Jugador'}</span>
+                <li key={c._id}>
+                  <Link to={`/campanas/${c._id}`} className={cards.card}>
+                    <Thumb url={c.imageUrl} />
+                    <span className={cards.cardText}>
+                      <span className={cards.cardName}>{c.name}</span>
+                    </span>
+                    <span className={campaignStyles.badges}>
+                      {c.hasOpenSession ? (
+                        <span className={`${styles.badge} ${styles.badgeLive}`}>
+                          Sesión abierta
+                        </span>
+                      ) : null}
+                      <span className={styles.badge}>
+                        {c.role === 'master' ? 'Master' : 'Jugador'}
+                      </span>
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
+          <Link
+            to="/campanas/nueva"
+            className={`${styles.btn} ${styles.primary} ${styles.block}`}
+            style={{ marginTop: 'var(--space-3)' }}
+          >
+            Nueva campaña
+          </Link>
         </section>
 
         <p className={styles.meta}>Compatible con la quinta edición</p>

@@ -15,9 +15,11 @@ async function world() {
   await master.as.mutation(api.campaigns.addPlayer, { campaignId, userId: player.userId });
   const characterId = await player.as.mutation(api.characters.create, {
     name: 'Ana la Bardo',
+    classes: [{ name: 'Bardo', level: 1 }],
     hpMax: 20,
     ac: 14,
   });
+  await player.as.mutation(api.characters.complete, { characterId });
   await player.as.mutation(api.campaigns.linkCharacter, { campaignId, characterId });
 
   const encounterId = await master.as.mutation(api.encounters.create, {

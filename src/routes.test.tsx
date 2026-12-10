@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthStatusContext, type AuthStatus } from './auth/status';
@@ -52,13 +52,23 @@ describe('guardas de ruta', () => {
     expect(screen.getByRole('heading', { name: 'Acceso' })).toBeInTheDocument();
   });
 
-  it.each(['/ajustes', '/unirse', '/catalogo', '/catalogo/conjuros/nuevo'])(
-    'sin sesión, %s lleva a /acceso',
-    (path) => {
-      const router = renderAt(path, SIGNED_OUT);
-      expect(pathOf(router)).toBe('/acceso');
-    },
-  );
+  it.each([
+    '/ajustes',
+    '/unirse',
+    '/unirse/campana/ABCD2345',
+    '/campanas/nueva',
+    '/campanas/k1',
+    '/catalogo',
+    '/catalogo/conjuros/nuevo',
+  ])('sin sesión, %s lleva a /acceso', (path) => {
+    const router = renderAt(path, SIGNED_OUT);
+    expect(pathOf(router)).toBe('/acceso');
+  });
+
+  it('sin sesión, /sesion/:id (carga bajo demanda) lleva a /acceso', async () => {
+    const router = renderAt('/sesion/s1', SIGNED_OUT);
+    await waitFor(() => expect(pathOf(router)).toBe('/acceso'));
+  });
 
   it('con sesión, /acceso lleva a /', () => {
     const router = renderAt('/acceso', SIGNED_IN);
@@ -116,7 +126,9 @@ describe('Inicio', () => {
         token: null,
       },
     ]);
-    queryResults.set('campaigns:listMine', [{ _id: 'k1', name: 'La Mesa', role: 'master' }]);
+    queryResults.set('campaigns:listMine', [
+      { _id: 'k1', name: 'La Mesa', role: 'master', imageUrl: null, hasOpenSession: false },
+    ]);
     renderAt('/', SIGNED_IN);
     expect(screen.getByText('Thorek')).toBeInTheDocument();
     expect(screen.getByText('Enano · Guerrero · Nivel 3')).toBeInTheDocument();
@@ -124,10 +136,10 @@ describe('Inicio', () => {
     expect(screen.getByText('Master')).toBeInTheDocument();
   });
 
-  it('"Unirse a una sesión" lleva a la página "Disponible pronto"', async () => {
+  it('"Unirse a una sesión" lleva a la pantalla del código', async () => {
     const router = renderAt('/', SIGNED_IN);
     screen.getByRole('link', { name: 'Unirse a una sesión' }).click();
-    await screen.findByText('Disponible pronto');
+    await screen.findByLabelText(/Escribe el código/);
     expect(pathOf(router)).toBe('/unirse');
   });
 });

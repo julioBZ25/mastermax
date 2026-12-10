@@ -8,11 +8,15 @@ import { MAX_TOKEN_BYTES } from './limits';
  * como máximo, y debe ser una imagen). Si no cumple, lanza: la mutation que
  * lo adjunta no cambia nada.
  */
-export async function assertValidUploadedToken(ctx: MutationCtx, storageId: Id<'_storage'>) {
+export async function assertValidUploadedToken(
+  ctx: MutationCtx,
+  storageId: Id<'_storage'>,
+  what = 'token',
+) {
   const meta = await ctx.db.system.get('_storage', storageId);
-  if (meta === null) return fail('El archivo del token no existe.');
-  if (meta.size > MAX_TOKEN_BYTES) return fail('El token pesa más de 5 MB.');
-  if (!meta.contentType?.startsWith('image/')) return fail('El token debe ser una imagen.');
+  if (meta === null) return fail(`El archivo del ${what} no existe.`);
+  if (meta.size > MAX_TOKEN_BYTES) return fail(`El ${what} pesa más de 5 MB.`);
+  if (!meta.contentType?.startsWith('image/')) return fail(`El ${what} debe ser una imagen.`);
 }
 
 /** Token tal como lo recibe el cliente: el archivo subido se entrega como URL. */

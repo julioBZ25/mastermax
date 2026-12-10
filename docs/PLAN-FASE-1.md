@@ -47,7 +47,7 @@ Tareas en orden. Cada una se entrega en su propia rama y se revisa antes de empe
 
 ## T09 · Tiempo real, presencia y reconexión
 - Las vistas usan `useQuery` de Convex; actualizaciones optimistas solo en acciones propias.
-- Presencia: latido de `sessionPlayers.lastSeen` cada 20 s; conectado = visto hace menos de 45 s.
+- Presencia: ya hecha en T06 (latido cada 20 s, ventana de 45 s). Aquí falta el aviso de "Sin conexión, reintentando" y la recuperación al reconectar.
 - Si el servidor no responde al abrir la app, no quedarse en "Cargando…": a los 5 s mostrar "Sin conexión, reintentando" con un botón Reintentar (hoy el cliente de acceso puede esperar ~20 s por su reintento).
 - **Acepta:** pasar turno se ve en otro dispositivo en < 500 ms; cortar la red y volver muestra el estado correcto sin recargar; la presencia del lobby refleja a quien cierra la app en menos de 1 minuto.
 

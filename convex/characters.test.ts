@@ -477,6 +477,11 @@ describe('borrado', () => {
     const master = await makeUser('Master');
     const campaignId = await master.as.mutation(api.campaigns.create, { name: 'Mesa' });
     await master.as.mutation(api.campaigns.addPlayer, { campaignId, userId: ana.userId });
+    await ana.as.mutation(api.characters.saveStep, {
+      characterId,
+      data: { step: 1, name: 'Thorek', classes: [{ name: 'Guerrero', level: 1 }] },
+    });
+    await ana.as.mutation(api.characters.complete, { characterId });
     await ana.as.mutation(api.campaigns.linkCharacter, { campaignId, characterId });
     const encounterId = await master.as.mutation(api.encounters.create, {
       campaignId,

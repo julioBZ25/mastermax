@@ -50,7 +50,7 @@ export function Editor() {
       </main>
     );
   }
-  if (!isNew && character === null) {
+  if (!isNew && (character === null || character?.isOwner === false)) {
     return (
       <main className={ui.shell}>
         <div className={ui.column}>

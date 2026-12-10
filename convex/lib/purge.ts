@@ -141,87 +141,101 @@ export async function purgeCharacterData(
   return true;
 }
 
+/** Borra los combatientes (con sus estados) y los eventos de un encuentro, no el encuentro. */
+async function purgeEncounterData(
+  ctx: MutationCtx,
+  b: Budget,
+  encounter: Doc<'encounters'>,
+): Promise<boolean> {
+  const db = ctx.db;
+  const combatantsDone = await drain(
+    ctx,
+    b,
+    'combatants',
+    (n) =>
+      db
+        .query('combatants')
+        .withIndex('by_encounter', (q) => q.eq('encounterId', encounter._id))
+        .take(n),
+    (combatant) => purgeCombatantData(ctx, b, combatant),
+  );
+  if (!combatantsDone) return false;
+  return await drain(ctx, b, 'events', (n) =>
+    db
+      .query('events')
+      .withIndex('by_encounter', (q) => q.eq('encounterId', encounter._id))
+      .take(n),
+  );
+}
+
+/**
+ * Borra todo lo que cuelga de una campaña (encuentros, sesiones y sus jugadores,
+ * miembros, vínculos de personajes e imagen), pero no la campaña. Los personajes
+ * de los jugadores se quedan. Devuelve `false` si el presupuesto se agotó.
+ */
+export async function purgeCampaignData(
+  ctx: MutationCtx,
+  b: Budget,
+  campaign: Doc<'campaigns'>,
+): Promise<boolean> {
+  const db = ctx.db;
+  const steps: (() => Promise<boolean>)[] = [
+    () =>
+      drain(
+        ctx,
+        b,
+        'encounters',
+        (n) =>
+          db
+            .query('encounters')
+            .withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
+            .take(n),
+        (encounter) => purgeEncounterData(ctx, b, encounter),
+      ),
+    () =>
+      drain(
+        ctx,
+        b,
+        'sessions',
+        (n) =>
+          db
+            .query('sessions')
+            .withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
+            .take(n),
+        (session) =>
+          drain(ctx, b, 'sessionPlayers', (n) =>
+            db
+              .query('sessionPlayers')
+              .withIndex('by_session', (q) => q.eq('sessionId', session._id))
+              .take(n),
+          ),
+      ),
+    () =>
+      drain(ctx, b, 'campaignMembers', (n) =>
+        db
+          .query('campaignMembers')
+          .withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
+          .take(n),
+      ),
+    () =>
+      drain(ctx, b, 'campaignCharacters', (n) =>
+        db
+          .query('campaignCharacters')
+          .withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
+          .take(n),
+      ),
+  ];
+  for (const step of steps) if (!(await step())) return false;
+  if (campaign.image !== undefined) await deleteStorageIfExists(ctx, campaign.image);
+  return true;
+}
+
 export async function purgeUserData(
   ctx: MutationCtx,
   userId: Id<'users'>,
   b: Budget,
 ): Promise<boolean> {
   const db = ctx.db;
-
-  const purgeCombatant = (combatant: Doc<'combatants'>) => purgeCombatantData(ctx, b, combatant);
-
-  const purgeEncounter: Children<'encounters'> = async (encounter) => {
-    const combatantsDone = await drain(
-      ctx,
-      b,
-      'combatants',
-      (n) =>
-        db
-          .query('combatants')
-          .withIndex('by_encounter', (q) => q.eq('encounterId', encounter._id))
-          .take(n),
-      purgeCombatant,
-    );
-    if (!combatantsDone) return false;
-    return await drain(ctx, b, 'events', (n) =>
-      db
-        .query('events')
-        .withIndex('by_encounter', (q) => q.eq('encounterId', encounter._id))
-        .take(n),
-    );
-  };
-
-  const purgeCampaign: Children<'campaigns'> = async (campaign) => {
-    const steps: (() => Promise<boolean>)[] = [
-      () =>
-        drain(
-          ctx,
-          b,
-          'encounters',
-          (n) =>
-            db
-              .query('encounters')
-              .withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
-              .take(n),
-          purgeEncounter,
-        ),
-      () =>
-        drain(
-          ctx,
-          b,
-          'sessions',
-          (n) =>
-            db
-              .query('sessions')
-              .withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
-              .take(n),
-          (session) =>
-            drain(ctx, b, 'sessionPlayers', (n) =>
-              db
-                .query('sessionPlayers')
-                .withIndex('by_session', (q) => q.eq('sessionId', session._id))
-                .take(n),
-            ),
-        ),
-      () =>
-        drain(ctx, b, 'campaignMembers', (n) =>
-          db
-            .query('campaignMembers')
-            .withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
-            .take(n),
-        ),
-      () =>
-        drain(ctx, b, 'campaignCharacters', (n) =>
-          db
-            .query('campaignCharacters')
-            .withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
-            .take(n),
-        ),
-    ];
-    for (const step of steps) if (!(await step())) return false;
-    if (campaign.image !== undefined) await deleteStorageIfExists(ctx, campaign.image);
-    return true;
-  };
 
   const purgeCharacter: Children<'characters'> = (character) =>
     purgeCharacterData(ctx, b, character);
@@ -237,7 +251,7 @@ export async function purgeUserData(
             .query('campaigns')
             .withIndex('by_master', (q) => q.eq('masterId', userId))
             .take(n),
-        purgeCampaign,
+        (campaign) => purgeCampaignData(ctx, b, campaign),
       ),
     () =>
       drain(

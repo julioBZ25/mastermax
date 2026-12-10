@@ -6,6 +6,9 @@ import { EnlaceAcceso } from './pages/EnlaceAcceso';
 import { Inicio } from './pages/Inicio';
 import { NoEncontrada } from './pages/NoEncontrada';
 import { Unirse } from './pages/Unirse';
+import { Campana } from './pages/campanas/Campana';
+import { NuevaCampana } from './pages/campanas/NuevaCampana';
+import { UnirseCampana } from './pages/campanas/UnirseCampana';
 import { Catalogo } from './pages/catalog/Catalogo';
 import { ConditionDetail } from './pages/catalog/ConditionDetail';
 import { MonsterDetail } from './pages/catalog/MonsterDetail';
@@ -19,6 +22,14 @@ export const routes: RouteObject[] = [
       { path: '/', element: <Inicio /> },
       { path: '/ajustes', element: <Ajustes /> },
       { path: '/unirse', element: <Unirse /> },
+      { path: '/unirse/campana/:codigo', element: <UnirseCampana /> },
+      { path: '/campanas/nueva', element: <NuevaCampana /> },
+      { path: '/campanas/:id', element: <Campana /> },
+      // El lobby arrastra el generador de QR (se carga aparte): también bajo demanda.
+      {
+        path: '/sesion/:id',
+        lazy: async () => ({ Component: (await import('./pages/sesion/Lobby')).Lobby }),
+      },
       { path: '/catalogo', element: <Catalogo /> },
       { path: '/catalogo/conjuros/nuevo', element: <SpellFormPage /> },
       { path: '/catalogo/conjuros/propio/:id/editar', element: <SpellFormPage /> },

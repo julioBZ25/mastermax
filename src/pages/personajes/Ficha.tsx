@@ -83,9 +83,15 @@ export function Ficha() {
   return (
     <main className={ui.shell}>
       <div className={`${ui.column} ${styles.wide}`}>
-        <Link to="/" className={styles.back}>
-          ← Inicio
-        </Link>
+        {c.isOwner ? (
+          <Link to="/" className={styles.back}>
+            ← Inicio
+          </Link>
+        ) : (
+          <button type="button" className={`${ui.btn} ${styles.back}`} onClick={() => navigate(-1)}>
+            ← Volver
+          </button>
+        )}
 
         <section className={ui.frame} aria-label="Resumen">
           <div className={styles.hero}>
@@ -128,18 +134,25 @@ export function Ficha() {
               <small>Velocidad</small>
             </div>
           </div>
-          <div className={`${ui.row} ${styles.actions}`} style={{ marginTop: 'var(--space-4)' }}>
-            <Link to={`/personajes/${c._id}/editar`} className={`${ui.btn} ${ui.primary}`}>
-              <Icon name="pencil" size={18} /> {c.status === 'draft' ? 'Seguir editando' : 'Editar'}
-            </Link>
-            <button
-              type="button"
-              className={`${ui.btn} ${ui.danger}`}
-              onClick={() => setConfirming(true)}
-            >
-              Borrar
-            </button>
-          </div>
+          {c.isOwner ? (
+            <div className={`${ui.row} ${styles.actions}`} style={{ marginTop: 'var(--space-4)' }}>
+              <Link to={`/personajes/${c._id}/editar`} className={`${ui.btn} ${ui.primary}`}>
+                <Icon name="pencil" size={18} />{' '}
+                {c.status === 'draft' ? 'Seguir editando' : 'Editar'}
+              </Link>
+              <button
+                type="button"
+                className={`${ui.btn} ${ui.danger}`}
+                onClick={() => setConfirming(true)}
+              >
+                Borrar
+              </button>
+            </div>
+          ) : (
+            <p className={ui.meta} style={{ marginTop: 'var(--space-4)' }}>
+              Solo lectura: esta hoja es de otro jugador de tu campaña.
+            </p>
+          )}
         </section>
 
         <div className={styles.sheetGrid}>

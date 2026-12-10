@@ -295,3 +295,39 @@
   color: var(--bronze-hi);
   overflow-wrap: anywhere;
 }
+
+/* QR (fondo blanco: los lectores necesitan contraste) */
+.qr {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+
+/* Etiquetas pequeñas (rol, estado) */
+.badge {
+  flex: none;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--bronze-lo);
+  border-radius: var(--radius-sm);
+  color: var(--bronze-hi);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badgeLive {
+  border-color: rgba(63, 191, 127, 0.5);
+  color: var(--heal);
+}
+
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  color: var(--bronze-hi);
+  text-decoration: none;
+}

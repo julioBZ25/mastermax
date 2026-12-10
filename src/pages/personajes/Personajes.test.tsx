@@ -25,6 +25,7 @@ function renderAt(path: string) {
 
 const character = (over: Record<string, unknown> = {}) => ({
   _id: 'c1',
+  isOwner: true,
   name: 'Thorek',
   species: 'Enano',
   classes: [{ name: 'Guerrero', level: 5 }],

@@ -8,10 +8,20 @@ type Props = {
   onConfirm: () => Promise<void>;
   onCancel: () => void;
   error?: string | null;
+  /** Texto del botón mientras trabaja (por defecto, "Borrando…"). */
+  busyLabel?: string;
 };
 
 /** Confirmación sencilla para acciones destructivas (Cancelar / confirmar). */
-export function ConfirmDialog({ title, text, confirmLabel, onConfirm, onCancel, error }: Props) {
+export function ConfirmDialog({
+  title,
+  text,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+  error,
+  busyLabel = 'Borrando…',
+}: Props) {
   const [busy, setBusy] = useState(false);
   const titleId = useId();
 
@@ -66,7 +76,7 @@ export function ConfirmDialog({ title, text, confirmLabel, onConfirm, onCancel, 
               onClick={confirm}
               disabled={busy}
             >
-              {busy ? 'Borrando…' : confirmLabel}
+              {busy ? busyLabel : confirmLabel}
             </button>
           </div>
         </div>

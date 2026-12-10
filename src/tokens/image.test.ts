@@ -45,3 +45,13 @@ describe('recorte', () => {
     expect(clamped.cy).toBe(300);
   });
 });
+
+describe('imagen de campaña (T06)', () => {
+  it('reduce a 1200 px de ancho conservando la proporción y no agranda', async () => {
+    const { fitWidth } = await import('./image');
+    expect(fitWidth(2400, 1200, 1200)).toEqual({ width: 1200, height: 600 });
+    expect(fitWidth(4000, 3000, 1200)).toEqual({ width: 1200, height: 900 });
+    expect(fitWidth(800, 600, 1200)).toEqual({ width: 800, height: 600 });
+    expect(fitWidth(10000, 1, 1200)).toEqual({ width: 1200, height: 1 });
+  });
+});

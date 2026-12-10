@@ -57,7 +57,9 @@ describe('sesión real con enlace mágico', () => {
     // `requireUser` (mutations con permisos) resuelve por la sesión verdadera.
     const campaignId = await session.as.mutation(api.campaigns.create, { name: 'Mesa real' });
     const mine = await session.as.query(api.campaigns.listMine, {});
-    expect(mine).toEqual([{ _id: campaignId, name: 'Mesa real', role: 'master' }]);
+    expect(mine).toEqual([
+      { _id: campaignId, name: 'Mesa real', role: 'master', imageUrl: null, hasOpenSession: false },
+    ]);
     await session.as.mutation(api.profiles.setDisplayName, { displayName: 'Lía' });
     expect((await session.as.query(api.profiles.me, {}))?.displayName).toBe('Lía');
 

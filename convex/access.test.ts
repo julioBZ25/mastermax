@@ -16,9 +16,11 @@ async function world() {
 
   const characterId = await p1.as.mutation(api.characters.create, {
     name: 'Ana la Bardo',
+    classes: [{ name: 'Bardo', level: 1 }],
     hpMax: 20,
     ac: 14,
   });
+  await p1.as.mutation(api.characters.complete, { characterId });
   await p1.as.mutation(api.campaigns.linkCharacter, { campaignId, characterId });
 
   const encounterId = await master.as.mutation(api.encounters.create, {
@@ -211,9 +213,8 @@ describe('permisos (§2)', () => {
     await expect(w.outsider.as.query(api.combat.playerLog, args)).rejects.toThrow(
       'No tienes acceso',
     );
-    await expect(
-      w.outsider.as.query(api.campaigns.get, { campaignId: w.campaignId }),
-    ).rejects.toThrow();
+    // T06: la campaña ajena se ve como "no encontrada" (null), sin revelar que existe.
+    expect(await w.outsider.as.query(api.campaigns.get, { campaignId: w.campaignId })).toBeNull();
   });
 
   test('sin sesión se rechaza', async () => {

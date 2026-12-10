@@ -191,7 +191,11 @@ export default defineSchema({
     name: v.string(),
     image: v.optional(v.id('_storage')),
     showMonsterAc: v.boolean(),
-  }).index('by_master', ['masterId']),
+    // Añadido en T06: código de invitación de 8 caracteres (único).
+    inviteCode: v.string(),
+  })
+    .index('by_master', ['masterId'])
+    .index('by_inviteCode', ['inviteCode']),
 
   campaignMembers: defineTable({
     campaignId: v.id('campaigns'),
@@ -215,8 +219,11 @@ export default defineSchema({
     status: v.union(v.literal('open'), v.literal('closed')),
     openedAt: v.number(),
     closedAt: v.optional(v.number()),
+    // Añadido en T06: último latido del Master en el lobby (presencia).
+    masterLastSeen: v.optional(v.number()),
   })
     .index('by_campaign', ['campaignId'])
+    .index('by_campaign_status', ['campaignId', 'status'])
     .index('by_code', ['code']),
 
   sessionPlayers: defineTable({

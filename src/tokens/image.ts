@@ -131,3 +131,34 @@ export async function uploadBlob(uploadUrl: string, blob: Blob): Promise<string>
   const { storageId } = (await res.json()) as { storageId: string };
   return storageId;
 }
+
+/** Ancho máximo de la imagen de una campaña (T06). */
+export const CAMPAIGN_IMAGE_MAX_WIDTH = 1200;
+
+/** Medidas de salida: el ancho no pasa de `maxWidth` y se mantiene la proporción. */
+export function fitWidth(width: number, height: number, maxWidth: number) {
+  if (width <= maxWidth) return { width, height };
+  return { width: maxWidth, height: Math.max(1, Math.round((height * maxWidth) / width)) };
+}
+
+/**
+ * Reduce la imagen a `maxWidth` de ancho (sin recortar) y la exporta como WEBP
+ * (JPEG si el navegador no sabe). Quita los metadatos EXIF (§12).
+ */
+export async function renderResized(
+  image: LoadedImage,
+  maxWidth = CAMPAIGN_IMAGE_MAX_WIDTH,
+): Promise<Blob> {
+  const { width, height } = fitWidth(image.width, image.height, maxWidth);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error(IMAGE_ERRORS.decode);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image.el, 0, 0, width, height);
+  let blob = await toBlob(canvas, 'image/webp', 0.85);
+  if (!blob || blob.type !== 'image/webp') blob = await toBlob(canvas, 'image/jpeg', 0.85);
+  if (!blob) throw new Error(IMAGE_ERRORS.decode);
+  return blob;
+}

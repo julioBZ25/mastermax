@@ -46,6 +46,7 @@
 | Cambiar el token | ✅ solo monstruos | ✅ solo el suyo; galería de héroes o imagen subida | ❌ |
 | Deshacer | ✅ cualquier evento | ✅ solo su último evento, si nadie actuó después | ❌ |
 | Repartir botín | ✅ | ❌ | ❌ |
+| Ver la hoja de un personaje vinculado a la campaña | ✅ completa, solo lectura | ✅ la suya, editable | solo nombre, token, especie, clase y nivel |
 
 El Master de una campaña no puede ser además jugador en ella. Para jugar, otra persona hace de Master en otra campaña.
 
@@ -91,12 +92,12 @@ En v1 el editor no aplica las reglas de creación de personaje; el jugador escri
 
 ### 4.3 Campaña e invitación (Master)
 1. Crea la campaña (nombre e imagen opcional).
-2. Invita con un enlace o un código de campaña.
+2. Invita con un enlace o un código de campaña de 8 caracteres sin caracteres ambiguos. El Master puede generar un código nuevo, y el anterior deja de funcionar.
 3. El jugador acepta y **vincula uno o más personajes** a la campaña.
 
 ### 4.4 Sesión
 1. El Master pulsa "Abrir sesión". Se genera un **código de 6 caracteres** sin letras ni números ambiguos (sin 0/O ni 1/I) y un QR.
-2. El jugador entra con el código o el QR y **elige con qué personaje juega**, entre los que tiene vinculados a esa campaña.
+2. El jugador entra con el código o el QR. Si aún no es miembro de la campaña, la app le ofrece unirse en ese momento. Luego **elige con qué personaje juega** entre sus personajes terminados; si no estaba vinculado a la campaña, se vincula solo. Cada jugador usa un personaje por sesión, y un personaje no lo pueden usar dos jugadores.
 3. El lobby muestra quién está conectado (punto verde) y con qué personaje.
 4. La sesión sigue abierta hasta que el Master la cierra. Si alguien se desconecta, al volver recupera el estado completo.
 
@@ -357,7 +358,8 @@ events               (encounterId, sessionId, actorUserId, type, payload{},
 - `token{}` es `{ kind: "pool", key, color }` o `{ kind: "upload", storageId }` (§8).
 - `characters` lleva además `status: "draft" | "complete"` y `editorStep` (1–8, el paso donde se reanuda el editor). La velocidad es un número en metros.
 - Al editar totales (espacios de conjuro, dados de golpe), los usados se conservan, limitados al nuevo total.
-- La conexión de un jugador se deriva de `sessionPlayers.lastSeen` (latido cada 20 s); no hay un campo `connected`.
+- La conexión de un jugador se deriva de `sessionPlayers.lastSeen` (latido cada 20 s; conectado si se vio hace menos de 45 s, calculado en el cliente); no hay un campo `connected`. La del Master, de `sessions.masterLastSeen`.
+- `campaigns.inviteCode` (8 caracteres, único) guarda el código de invitación.
 
 ---
 
@@ -376,8 +378,9 @@ events               (encounterId, sessionId, actorUserId, type, payload{},
 2. **Inicio:** mis personajes, mis campañas y un botón "Unirse a una sesión" con código o QR.
 3. **Editor de personaje:** por pasos (§4.2).
 4. **Campaña:**
-   - Master: miembros, bestiario, encuentros preparados y un botón "Abrir sesión".
-   - Jugador: sus personajes vinculados.
+   - Master: invitación (código, copiar enlace, generar código nuevo), miembros (con "Quitar"), personajes vinculados, bestiario, encuentros preparados, "Abrir sesión" o "Ir a la sesión", y ajustes (nombre, imagen, "Mostrar CA de monstruos", borrar campaña).
+   - Jugador: sus personajes vinculados (vincular y desvincular), los personajes de los demás (información pública), "Entrar a la sesión" si hay una abierta y "Salir de la campaña".
+   - Al quitar a un miembro, o si se va, se desvinculan sus personajes y sale de la sesión abierta; el historial de sesiones cerradas se conserva.
 5. **Lobby de sesión:** código, QR y quién está conectado.
 6. **Combate, vista Master:** como el prototipo, más la ventaja o desventaja, los PV temporales, las salvaciones contra muerte, el reordenado por arrastre y "Terminar combate".
 7. **Combate, vista jugador:** como el prototipo, más la pestaña Hoja y el panel de salvaciones contra muerte.

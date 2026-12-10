@@ -1,6 +1,6 @@
 import { v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, query, type MutationCtx } from './_generated/server';
+import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { fail, requireCharacterOwner, requireUser } from './lib/access';
 import {
   validateAbilities,
@@ -346,7 +346,28 @@ export const listMine = query({
   },
 });
 
-/** Ficha completa para su dueño. Para otros (o si no existe) devuelve `null`. */
+/**
+ * El Master de una campaña a la que el personaje está vinculado puede leer su
+ * hoja completa (solo lectura, T06). Los demás jugadores no: ven la información
+ * pública a través de `campaigns.get`.
+ */
+async function isMasterOfLinkedCampaign(
+  ctx: QueryCtx,
+  userId: Id<'users'>,
+  characterId: Id<'characters'>,
+): Promise<boolean> {
+  const links = await ctx.db
+    .query('campaignCharacters')
+    .withIndex('by_character', (q) => q.eq('characterId', characterId))
+    .take(50);
+  for (const link of links) {
+    const campaign = await ctx.db.get('campaigns', link.campaignId);
+    if (campaign?.masterId === userId) return true;
+  }
+  return false;
+}
+
+/** Ficha completa para su dueño o para el Master de una campaña donde está vinculado. Para otros (o si no existe) devuelve `null`. */
 export const get = query({
   // Texto y no `v.id`: un enlace con un id mal escrito no debe romper la pantalla.
   args: { characterId: v.string() },
@@ -354,7 +375,9 @@ export const get = query({
     const userId = await requireUser(ctx);
     const characterId = ctx.db.normalizeId('characters', rawId);
     const c = characterId === null ? null : await ctx.db.get('characters', characterId);
-    if (characterId === null || c === null || c.ownerId !== userId) return null;
+    if (characterId === null || c === null) return null;
+    const isOwner = c.ownerId === userId;
+    if (!isOwner && !(await isMasterOfLinkedCampaign(ctx, userId, characterId))) return null;
 
     const attacks = await ctx.db
       .query('characterAttacks')
@@ -391,6 +414,7 @@ export const get = query({
 
     return {
       _id: c._id,
+      isOwner,
       name: c.name,
       species: c.species ?? null,
       classes: c.classes,
