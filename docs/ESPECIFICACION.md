@@ -1,6 +1,6 @@
-# MasterMax: especificación del producto v1.2
+# MasterMax: especificación del producto v1.3
 
-**Estado:** v1.2 lista para implementar · 5 de diciembre de 2026
+**Estado:** v1.3 lista para implementar, con backend Convex · 10 de diciembre de 2026
 **Roles:** el diseño y las reglas los define el responsable de diseño (Opus). La implementación la hace un agente (Sonnet), fase por fase. Ninguna regla de este documento se cambia sin acordarlo antes.
 **Documentos relacionados:**
 - `DISENO.md`, el sistema visual v4 (HUD de RPG) y el addendum de tokens v4.1.
@@ -286,30 +286,32 @@ Se aplica tal como está en `DISENO.md` §15:
 - Debe funcionar en **Safari iOS 17+, Chrome Android 12+** y en los navegadores de escritorio actuales.
 - Fase 3: app nativa empaquetando la PWA con **Capacitor** para iOS y Android, con notificaciones push de "Tu turno".
 
-### 10.2 Backend: Supabase
-- **Auth:** enlace mágico, Google y Apple.
-- **Postgres** como fuente de verdad, con **Row Level Security** en todas las tablas.
-- **Realtime:** un canal por sesión.
-- **Storage:** un bucket privado para los tokens, con URLs firmadas.
-- **Edge Functions** para las tiradas y la importación del SRD.
+### 10.2 Backend: Convex
+- **Convex** es la base de datos y el servidor: tablas tipadas (`convex/schema.ts`) y funciones en TypeScript que se ejecutan en el servidor.
+  - **Queries:** solo leen. Son reactivas: el cliente se suscribe con `useQuery` y recibe los cambios en vivo, sin canales ni reconexión manual.
+  - **Mutations:** escriben. Cada una es **una transacción** serializable; si falla, no cambia nada.
+  - **Actions:** solo para lo que sale de Convex (enviar el correo del enlace mágico, importar el SRD desde un archivo).
+- **Auth:** Convex Auth con enlace mágico (correo) y Google. Apple se añade en la fase 3, con la app nativa.
+- **Archivos:** el almacenamiento de archivos de Convex para los tokens subidos (§12).
+- **Entornos:** desarrollo con `npx convex dev` (despliegue local o de desarrollo) y un despliegue de producción aparte.
 
 ### 10.3 Modelo de sincronización
-- **El servidor manda.** Cada acción es una llamada RPC a una función de Postgres (por ejemplo `apply_damage`, `next_turn`, `add_condition`, `cast_spell`, `undo_event`). Cada función:
-  1. valida los permisos (§2) y las reglas (§6);
-  2. actualiza las tablas en **una transacción**;
-  3. escribe un `event`, con su versión pública y su inverso;
+- **El servidor manda.** Cada acción de juego es una **mutation** de Convex (por ejemplo `combat.applyDamage`, `combat.nextTurn`, `combat.addCondition`, `combat.castSpell`, `combat.undo`). Cada una:
+  1. comprueba quién llama (`ctx.auth`) y sus permisos (§2);
+  2. aplica las reglas (§6) con funciones puras del módulo `convex/rules/`, que no tocan la base de datos y se prueban aparte;
+  3. escribe los cambios y un `event` con su texto público, su texto privado y su **inverso** (para Deshacer), todo en la misma transacción;
   4. incrementa `encounter.version`.
-- Los clientes se suscriben a los cambios por Realtime. La interfaz es optimista solo en acciones locales del propio usuario, y se revierte si el servidor rechaza.
-- **Vistas por rol:**
-  - Los jugadores leen los combatientes y eventos a través de **vistas filtradas** (`player_combatants`, `player_events`) que ya excluyen ocultos y PV exactos de monstruos.
-  - El Master lee las tablas completas.
-  - La RLS lo garantiza.
-- **Reconexión:** al volver, el cliente pide una instantánea (`get_encounter_state`) y reanuda la suscripción. Si recibe un evento con una versión que no es la siguiente, pide una instantánea nueva.
-- **Concurrencia:** `next_turn` exige la `version` esperada, para evitar que dos toques casi simultáneos pasen el turno dos veces.
+- **Lo que ve cada uno se decide en el servidor:**
+  - El jugador usa queries propias (`combat.playerView`, `combat.playerLog`) que devuelven solo lo que puede ver (§7): sin monstruos ocultos, sin PV exactos ni CA oculta de monstruos, y con el texto público de los eventos.
+  - El Master usa `combat.masterView`, que comprueba que es el Master de la campaña.
+  - **Ninguna query devuelve documentos crudos de la base de datos a un jugador.** Cada respuesta se construye campo a campo. Así se garantiza la información oculta, y tiene sus propios tests.
+- **Tiempo real y reconexión:** los resuelven las queries reactivas de Convex. Al reconectar, el cliente recibe el estado actual sin hacer nada.
+- **Interfaz optimista:** solo en acciones propias, con las actualizaciones optimistas de Convex; si la mutation falla, se revierte.
+- **Concurrencia:** `combat.nextTurn` recibe el combatiente que el cliente cree que está en su turno. Si ya no lo está, no hace nada. Así dos toques casi simultáneos no pasan el turno dos veces.
 
 ### 10.4 Tiradas
-- `roll_dice(expression, mode, context)` genera los valores en el servidor (`gen_random_bytes`) y devuelve el detalle.
-- Las tiradas físicas se registran con `source='physical'` y el valor que escribió el usuario.
+- Las tiradas digitales las genera el servidor, dentro de la mutation que las usa, con el generador aleatorio del entorno de Convex. El cliente nunca genera una tirada digital.
+- Las tiradas físicas se registran con `source: "physical"` y el valor que escribió el usuario.
 
 ### 10.5 Rendimiento
 - Pasar turno o aplicar daño se ve en los demás dispositivos en **menos de 500 ms (p95)** con la red de un hogar.
@@ -319,45 +321,47 @@ Se aplica tal como está en `DISENO.md` §15:
 
 ## 11. Modelo de datos (resumen)
 
+Tablas de Convex (`convex/schema.ts`). Cada documento tiene `_id` y `_creationTime`; las referencias son `Id<"tabla">`. Cada consulta frecuente tiene su índice (por ejemplo `combatants.by_encounter`, `events.by_encounter`, `campaignMembers.by_user`).
+
 ```
-profiles(id, display_name, created_at)
-characters(id, owner_id, name, species, classes jsonb, level, abilities jsonb,
-           save_profs text[], skill_profs jsonb, hp_max, hp, hp_temp, ac, speed,
-           init_mod, hit_dice jsonb, death_saves jsonb, spell_ability, slots jsonb,
-           features text, token jsonb, updated_at)
-character_attacks(id, character_id, name, bonus, damage, damage_type, note, sort)
-character_spells(id, character_id, spell_id null, custom_spell_id null, prepared bool)
-spells_srd(id, name_es, name_en, level, school, time, range, components, duration,
-           concentration, resolution, save_ability, damage, damage_type, scaling, description)
-spells_custom(id, owner_id, ...mismos campos..., shared_campaign_id null)
-monsters(id, owner_id null, source 'srd'|'custom', name, type, cr, ac, hp, speed,
-         abilities jsonb, resist text[], vuln text[], immune text[], cond_immune text[],
-         actions jsonb, token jsonb)
-campaigns(id, master_id, name, image)
-campaign_members(campaign_id, user_id, role 'master'|'player')
-campaign_characters(campaign_id, character_id)
-sessions(id, campaign_id, code, status 'open'|'closed', opened_at, closed_at)
-session_players(session_id, user_id, character_id, connected bool, last_seen)
-encounters(id, session_id null, campaign_id, name, status 'prepared'|'active'|'ended',
-           round, current_combatant_id, version)
-combatants(id, encounter_id, kind 'pc'|'monster', character_id null, monster_id null,
-           name, initiative, init_mod, hp, hp_max, hp_temp, ac, hidden bool, defeated bool,
-           concentration jsonb null, death_saves jsonb, token jsonb, sort_override int null)
-combatant_conditions(id, combatant_id, condition_key, custom jsonb null, level int null,
-           duration jsonb, source_combatant_id null, created_event_id)
-events(id, encounter_id, session_id, actor_user_id, type, payload jsonb,
-       public_text text null, private_text text, inverse jsonb, undone_by uuid null,
-       version, created_at)
+users                (lo gestiona Convex Auth) + profiles(userId, displayName)
+characters           (ownerId, name, species, classes[], level, abilities{}, saveProfs[],
+                      skillProfs{}, hpMax, hp, hpTemp, ac, speed, initMod, hitDice{},
+                      deathSaves{}, spellAbility, slots{}, features, token{})
+characterAttacks     (characterId, name, bonus, damage, damageType, note, sort)
+characterSpells      (characterId, spellId?, customSpellId?, prepared)
+spellsSrd            (nameEs, nameEn, level, school, time, range, components, duration,
+                      concentration, resolution, saveAbility?, damage?, damageType?, scaling?, description)
+spellsCustom         (ownerId, ...mismos campos..., sharedCampaignId?)
+monsters             (ownerId?, source: "srd"|"custom", name, type, cr, ac, hp, speed,
+                      abilities{}, resist[], vuln[], immune[], condImmune[], actions[], token{})
+campaigns            (masterId, name, image?, showMonsterAc: boolean)
+campaignMembers      (campaignId, userId, role: "master"|"player")
+campaignCharacters   (campaignId, characterId)
+sessions             (campaignId, code, status: "open"|"closed", openedAt, closedAt?)
+sessionPlayers       (sessionId, userId, characterId, lastSeen)
+encounters           (campaignId, sessionId?, name, status: "prepared"|"active"|"ended",
+                      round, currentCombatantId?, version)
+combatants           (encounterId, kind: "pc"|"monster", characterId?, monsterId?, name,
+                      initiative, initMod, hp, hpMax, hpTemp, ac, acRevealed, hidden, defeated,
+                      concentration?, deathSaves{}, token{}, sortOverride?)
+combatantConditions  (combatantId, conditionKey, custom?, level?, duration{},
+                      sourceCombatantId?, createdEventId)
+events               (encounterId, sessionId, actorUserId, type, payload{},
+                      publicText?, privateText, inverse{}, undoneBy?, version)
 ```
+
+- `token{}` es `{ kind: "pool", key, color }` o `{ kind: "upload", storageId }` (§8).
+- La conexión de un jugador se deriva de `sessionPlayers.lastSeen` (latido cada 20 s); no hay un campo `connected`.
 
 ---
 
 ## 12. Privacidad y seguridad
-- Los tokens subidos y las imágenes de campaña solo los ven los miembros de esa campaña. Bucket privado, URLs firmadas de 1 hora.
+- Los tokens subidos y las imágenes de campaña solo se entregan a miembros de esa campaña: la URL del archivo solo la devuelve una query que comprueba la pertenencia. Las URLs de archivos de Convex no caducan pero no se pueden adivinar; para un proyecto personal es aceptable. Si un token se reemplaza, el archivo anterior se borra.
 - Los metadatos EXIF se eliminan al procesar la imagen.
 - No se piden datos personales más allá del correo y el nombre visible.
 - El usuario puede borrar su cuenta y todo su contenido desde Ajustes.
-- La RLS está probada con tests automáticos: un jugador **no puede** leer monstruos ocultos ni PV exactos aunque llame directamente a la API.
+- Los permisos están probados con tests automáticos (`convex-test`): un jugador **no puede** leer monstruos ocultos, PV exactos ni la CA oculta, ni modificar lo que no le corresponde, aunque llame directamente a las funciones de Convex.
 
 ---
 
@@ -399,7 +403,7 @@ Incluye:
   - una concentración se rompe por daño;
   - Deshacer revierte un daño mal aplicado.
 - Si un jugador cierra la app y vuelve, ve el estado correcto.
-- Hay tests automáticos de las reglas de §6 (unitarios en las funciones SQL o en la capa de dominio) y de las políticas RLS.
+- Hay tests automáticos de las reglas de §6 (unitarios en `convex/rules/`) y de los permisos e información oculta (con `convex-test`).
 
 ### Fase 2: "toda la sesión"
 - Inventario y botín: el Master crea objetos y los reparte; el jugador ve su inventario.
@@ -426,6 +430,7 @@ Incluye:
 
    Se validan en el servidor, y la interfaz avisa antes de llegar al límite.
 5. **CA de los monstruos:** **oculta por defecto**. Hay un ajuste de campaña para mostrarla siempre, y el Master puede revelarla monstruo por monstruo. Entra en la fase 1.
+6. **Backend (10 de diciembre de 2026):** **Convex** en lugar de Supabase. Motivo: el motor de combate y los permisos quedan en TypeScript, más fáciles de escribir, probar y revisar; el tiempo real viene incluido; no hace falta Docker. Ambos tienen plan gratuito suficiente.
 
 ## 16. Forma de trabajo
 - **Responsable de diseño (Opus):**
@@ -441,4 +446,4 @@ Incluye:
   - no se desborda en horizontal entre 360 y 1440 px;
   - no hay errores en consola;
   - los tests están en verde;
-  - se respetan los permisos de §2 y la información oculta de §7, comprobado contra la API, no solo en la interfaz.
+  - se respetan los permisos de §2 y la información oculta de §7, comprobado contra las funciones de Convex, no solo en la interfaz.

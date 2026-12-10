@@ -19,12 +19,11 @@ Proyecto personal y gratuito. Interfaz en español.
 
 ## Stack (ver §10 de la especificación)
 - React 19 + TypeScript + Vite como PWA; React Router; Zustand para estado local; CSS Modules con los tokens de `DISENO.md`.
-- Supabase: Auth, Postgres con RLS en todas las tablas, Realtime (un canal por sesión), Storage privado, Edge Functions.
-- **El servidor manda:** toda acción de juego es una función RPC de Postgres que valida permisos y reglas, escribe un `event` con su inverso (para Deshacer) e incrementa `encounter.version`.
-- Desarrollo local con la CLI de Supabase (`supabase start`); migraciones SQL versionadas en `supabase/migrations/`.
+- **Convex** (carpeta `convex/`): esquema tipado, queries reactivas, mutations transaccionales, Convex Auth y almacenamiento de archivos. Desarrollo con `npx convex dev`; no hace falta Docker.
+- **El servidor manda:** toda acción de juego es una mutation que comprueba permisos (`convex/lib/access.ts`), aplica las reglas puras de `convex/rules/`, escribe un `event` con su inverso (para Deshacer) e incrementa `encounter.version`, todo en una transacción.
 
 ## Reglas que no se negocian
-- Información oculta (§7) se filtra **en el servidor** (vistas `player_*` + RLS). Un jugador nunca recibe monstruos ocultos, PV exactos de monstruos ni la CA oculta, ni siquiera inspeccionando la red.
+- Información oculta (§7) se filtra **en el servidor**: las queries del jugador construyen la respuesta campo a campo y nunca devuelven documentos crudos. Un jugador nunca recibe monstruos ocultos, PV exactos de monstruos ni la CA oculta, ni siquiera inspeccionando la red.
 - Límites (§15): 6 jugadores por campaña, 25 combatientes por encuentro, 200 monstruos en el bestiario, tokens de 5 MB. Se validan en el servidor.
 - Marca: nunca uses "D&D", "Dungeons & Dragons" ni el nombre de Wizards fuera de la atribución del SRD (§9.1). Solo "compatible con la quinta edición" o "compatible con la 5E".
 - Contenido de reglas: solo el SRD 5.2.1 en español (CC-BY-4.0) con su atribución literal, o contenido creado por el usuario.
@@ -32,5 +31,5 @@ Proyecto personal y gratuito. Interfaz en español.
 ## Hecho significa
 - Cumple los criterios de aceptación de la tarea.
 - Sin desbordamiento horizontal entre 360 y 1440 px; sin errores en consola.
-- Tests en verde (reglas de §6 y políticas RLS incluidas).
-- Permisos (§2) e información oculta (§7) comprobados contra la API, no solo en la interfaz.
+- Tests en verde (reglas de §6 y permisos con `convex-test` incluidos).
+- Permisos (§2) e información oculta (§7) comprobados contra las funciones de Convex, no solo en la interfaz.
