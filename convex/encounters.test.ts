@@ -68,7 +68,7 @@ describe('dados', () => {
     expect(diceRange('2d8 - 1')).toEqual({ min: 1, max: 15 });
     expect(diceRange('xx')).toBeNull();
     expect(rollDice('2d6+3', () => 0)).toBe(5);
-    expect(rollDice('2d6+3', () => 0.999)).toBe(15);
+    expect(rollDice('2d6+3', (max) => max - 1)).toBe(15);
     expect(rollDice('nada')).toBeNull();
   });
 });

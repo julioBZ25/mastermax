@@ -85,7 +85,7 @@ describe('información oculta (§7)', () => {
     expect(log.map((e) => e.text).join('\n')).not.toContain('Sombra');
     await w.master.as.mutation(api.encounters.setHidden, { combatantId: id, hidden: false });
     const log2 = await w.p1.as.query(api.combat.playerLog, { encounterId: w.encounterId });
-    expect(log2.map((e) => e.text).join('\n')).toContain('Sombra aparece.');
+    expect(log2.map((e) => e.text).join('\n')).toContain('Aparece Sombra.');
   });
 
   test('el jugador ve el estado cualitativo del monstruo, nunca los PV exactos', async () => {

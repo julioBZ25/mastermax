@@ -25,6 +25,28 @@ const abilities = v.object({
 
 const deathSaves = v.object({ successes: v.number(), failures: v.number() });
 
+// §6.4 y §6.10: cómo termina un estado. `rounds.n` son las rondas que le quedan.
+export const durationValidator = v.union(
+  v.object({ kind: v.literal('none') }),
+  v.object({ kind: v.literal('rounds'), n: v.number() }),
+  v.object({ kind: v.literal('untilStartOfTurn'), combatantId: v.id('combatants') }),
+  v.object({ kind: v.literal('untilEndOfTurn'), combatantId: v.id('combatants') }),
+  v.object({ kind: v.literal('untilSave'), ability: v.string(), dc: v.number() }),
+);
+
+// §6.10: tiradas pendientes de un combatiente. Como mucho una de concentración y una de
+// muerte, y una por cada estado "hasta que pase una salvación".
+export const pendingValidator = v.union(
+  v.object({ kind: v.literal('concentration'), dc: v.number(), spell: v.optional(v.string()) }),
+  v.object({ kind: v.literal('death') }),
+  v.object({
+    kind: v.literal('condition'),
+    conditionId: v.id('combatantConditions'),
+    ability: v.string(),
+    dc: v.number(),
+  }),
+);
+
 const spellFields = {
   nameEs: v.string(),
   nameEn: v.optional(v.string()),
@@ -258,7 +280,8 @@ export default defineSchema({
     characterId: v.optional(v.id('characters')),
     monsterId: v.optional(v.id('monsters')),
     name: v.string(),
-    initiative: v.number(),
+    // T08: sin valor hasta que se tira (§6.10).
+    initiative: v.optional(v.number()),
     initMod: v.number(),
     hp: v.number(),
     hpMax: v.number(),
@@ -271,6 +294,11 @@ export default defineSchema({
     deathSaves,
     token: v.optional(tokenValidator),
     sortOverride: v.optional(v.number()),
+    // T08 (§6.10). Un `undefined` en estos tres booleanos equivale a `false`.
+    retired: v.optional(v.boolean()),
+    stable: v.optional(v.boolean()),
+    dead: v.optional(v.boolean()),
+    pending: v.optional(v.array(pendingValidator)),
   })
     .index('by_encounter', ['encounterId'])
     .index('by_character', ['characterId'])
@@ -283,12 +311,15 @@ export default defineSchema({
     conditionKey: v.string(),
     custom: v.optional(v.object({ name: v.string(), description: v.string(), color: v.string() })),
     level: v.optional(v.number()),
-    duration: v.object({
-      kind: v.union(v.literal('rounds'), v.literal('untilEndOfTurn'), v.literal('manual')),
-      rounds: v.optional(v.number()),
-    }),
+    duration: durationValidator,
     sourceCombatantId: v.optional(v.id('combatants')),
     createdEventId: v.optional(v.id('events')),
+    // T08: quitado (no se borra, para que Deshacer conserve los ids). Ver `lib/combat/tx.ts`.
+    removed: v.optional(v.boolean()),
+    // T08 (§6.7): depende de la concentración de `sourceCombatantId`; `orphaned` = esa
+    // concentración terminó y el Master decide si lo quita.
+    fromConcentration: v.optional(v.boolean()),
+    orphaned: v.optional(v.boolean()),
   }).index('by_combatant', ['combatantId']),
 
   events: defineTable({

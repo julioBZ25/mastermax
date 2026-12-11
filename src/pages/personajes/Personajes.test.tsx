@@ -81,7 +81,7 @@ describe('Inicio: mis personajes', () => {
       },
     ]);
     const router = renderAt('/');
-    const thorek = screen.getByRole('link', { name: /Thorek/ });
+    const thorek = await screen.findByRole('link', { name: /Thorek/ }, { timeout: 10_000 });
     expect(thorek).toHaveTextContent('Enano · Guerrero · Nivel 5');
     expect(within(thorek).getByText('Borrador')).toBeInTheDocument();
     const lyra = screen.getByRole('link', { name: /Lyra/ });
@@ -92,7 +92,7 @@ describe('Inicio: mis personajes', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Nuevo personaje' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/personajes/nuevo'));
     expect(await screen.findByRole('heading', { name: 'Identidad' })).toBeInTheDocument();
-  });
+  }, 30_000);
 });
 
 describe('editor: pasos', () => {

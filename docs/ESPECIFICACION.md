@@ -37,7 +37,7 @@
 | Ver la vida exacta y los estados de los personajes | ✅ | ✅ | ✅ |
 | Ver la vida exacta de los monstruos | ✅ | ❌, solo el estado cualitativo (§7) | ❌ |
 | Ver monstruos ocultos | ✅ | ❌ | ❌ |
-| Aplicar daño o curación a un personaje | ✅ | ✅ | ❌ |
+| Aplicar daño o curación a un personaje | ✅ | ✅ | ✅ (curar a un aliado, daño en área) |
 | Aplicar daño o curación a un monstruo | ✅ | ✅, solo desde el diálogo de una tirada propia | n/a |
 | Añadir o quitar estados | ✅ a cualquiera | ❌ (los pide al Master) | ❌ |
 | Gastar o recuperar espacios de conjuro y recursos | ✅ | ✅ | ❌ |
@@ -229,6 +229,60 @@ Base: SRD 5.2.1 (reglas de 2024). Toda regla automática debe poder **anularse a
 - Cada evento guarda su **inverso**. Deshacer aplica el inverso y registra "deshecho por X".
 - El Master puede deshacer cualquier evento en orden inverso.
 - El jugador solo puede deshacer su último evento si nadie actuó después.
+- Se deshace siempre el **último evento no deshecho** del encuentro; el Master puede repetir para ir más atrás. Deshacer no se deshace: se vuelve a hacer la acción.
+- El inverso guarda los **valores anteriores** de cada campo que cambió, los documentos creados (para borrarlos) y los borrados (para recrearlos). Una acción que cambia varias cosas (pasar turno con estados que vencen, daño que rompe la concentración) es **un solo evento** y se deshace entera.
+
+### 6.10 Motor de combate: decisiones de implementación
+**Fases del encuentro:**
+- `prepared` → `startCombat` (Master): pasa a `active` con la ronda 0 (fase de iniciativa). Exige una sesión abierta de la campaña y que no haya otro encuentro activo en ella; guarda `sessionId`.
+- Al iniciar se añaden los PJ de la sesión conectados (latido de hace menos de 45 s). Cada PJ guarda una copia de PV, PV temporales, CA, modificador de iniciativa, salvaciones contra muerte y token de su personaje.
+- Los monstruos tiran iniciativa solos al iniciar. Con `groupMonsters`, una sola tirada por monstruo del bestiario (todos los goblins comparten total).
+- Los jugadores tiran su iniciativa (dado de la app o físico). El Master puede escribir la de cualquiera.
+- `beginRounds` (Master) exige que todos los combatientes activos tengan iniciativa; pone la ronda 1 y el turno en el primero.
+- `endCombat` (Master): pasa a `ended`, quita los estados con duración en rondas o ligada a turnos y copia al personaje los PV, PV temporales y salvaciones contra muerte. Los espacios de conjuro se gastan directamente en el personaje.
+
+**Quién puede qué en el servidor** (§2):
+- Un jugador actúa solo con su combatiente.
+- Puede aplicar daño o curación a su PJ, a otros PJ y a monstruos visibles; a un monstruo solo con el `rollEventId` de una tirada de daño suya.
+- No puede tocar estados ni orden.
+- `nextTurn` lo puede llamar un jugador solo si el turno es de su PJ.
+
+**Tiradas pendientes:**
+- La concentración (§6.7) y las salvaciones contra muerte (§6.6) se guardan como una tirada pendiente en el combatiente (`pending`).
+- Las resuelve el jugador de ese PJ o el Master (para monstruos o en lugar del jugador) con una tirada de app o física.
+- Mientras haya una salvación contra muerte pendiente, el PJ no puede hacer otra cosa en su turno.
+
+**Estados:**
+- Se procesan dentro de `nextTurn`.
+  - Al **final** del turno del combatiente que termina: restar rondas a sus estados de duración `rounds` y quitar los que llegan a 0; quitar los "hasta el final del próximo turno de X" cuando X es él; marcar como pendiente la salvación de los estados "hasta que pase una salvación".
+  - Al **inicio** del turno del siguiente: quitar los "hasta el inicio del próximo turno de X" cuando X es él; si es un PJ con 0 PV, ni estable ni muerto, crear la salvación contra muerte pendiente.
+- Cansancio usa `level` (1–6); añadirlo a quien ya lo tiene cambia el nivel en lugar de duplicarlo.
+- Inconsciente, Paralizado, Petrificado y Aturdido incluyen Incapacitado: al recibirlos se rompe la concentración.
+
+**Registro e información oculta (§7):**
+- El texto público nunca nombra a un combatiente oculto.
+- Si el sujeto del evento está oculto al escribirlo, no hay texto público.
+- Si solo el origen está oculto (un monstruo oculto daña a un PJ), el texto público omite el origen: "Lyra recibe 7 de daño".
+- Las tiradas de monstruos son privadas (solo el Master); el resultado que importa al jugador llega con el daño aplicado.
+- Revelar un monstruo en combate escribe "Aparece Ogro A". Ocultarlo no tiene texto público.
+
+**Ajustes manuales del Master** (§6, "toda regla automática se puede anular"):
+- Fijar PV, PV temporales, salvaciones contra muerte, estable o muerto, e iniciativa.
+- Reordenar (`sortOverride`).
+- Añadir o retirar combatientes a mitad de combate.
+- Mostrar u ocultar, y revelar la CA.
+- Cada ajuste es un evento que se puede deshacer.
+
+**Detalles resueltos en T08:**
+- Un combatiente puede tener varias tiradas pendientes a la vez (concentración, muerte, salvaciones de estados). Si llega más daño antes de resolver la concentración, queda la CD más alta.
+- Los estados quitados se marcan como quitados en lugar de borrarse, para que Deshacer los recupere. Al terminar la concentración, los estados ligados a ella quedan marcados para que el Master decida.
+- Un PJ estable con 0 PV no se salta en el orden y no tira salvaciones. Si el Master pasa el turno con una salvación contra muerte sin tirar, se descarta.
+- Las salvaciones de concentración y de estado usan el bono de la hoja o la ficha, que calcula el servidor; solo el Master puede dar otro. Las salvaciones contra muerte no usan ventaja ni desventaja.
+- Fijar o tirar una iniciativa quita el orden manual. Iniciar y terminar el combate también se pueden deshacer.
+- Lanzar a nivel superior gasta el espacio elegido; el daño escalado lo calcula quien tira, a partir del texto del conjuro.
+- Un jugador no puede curar monstruos. Su tirada de daño sirve una vez por objetivo.
+
+**Aleatoriedad:** las tiradas digitales usan `crypto.getRandomValues` del entorno de Convex con rechazo para evitar sesgo (§10.4). Los tests inyectan un generador fijo.
 
 ---
 

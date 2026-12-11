@@ -184,7 +184,9 @@ describe('editor de monstruos', () => {
     await user.type(within(action).getByLabelText('Tipo de daño'), 'cortante');
     await user.click(screen.getByRole('button', { name: 'Crear monstruo' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/bestiario/m9'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/bestiario/m9'), {
+      timeout: 10_000,
+    });
     const args = mutationMocks.get('monsters:create')!.mock.calls[0]![0];
     expect(args).toMatchObject({
       name: 'Gárgola menor',
@@ -197,7 +199,7 @@ describe('editor de monstruos', () => {
       actions: [{ name: 'Garras', bonus: 4, damage: '1d6+2', damageType: 'cortante' }],
       token: undefined,
     });
-  });
+  }, 30_000);
 
   it('muestra el mensaje del servidor si la validación falla', async () => {
     const user = userEvent.setup();

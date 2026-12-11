@@ -64,12 +64,12 @@ async function world() {
     await ctx.db.insert('combatantConditions', {
       combatantId: orcId,
       conditionKey: 'prone',
-      duration: { kind: 'manual' },
+      duration: { kind: 'none' },
     });
     await ctx.db.insert('combatantConditions', {
       combatantId: pcCombatantId,
       conditionKey: 'poisoned',
-      duration: { kind: 'manual' },
+      duration: { kind: 'none' },
     });
     await ctx.db.insert('characterAttacks', {
       characterId,

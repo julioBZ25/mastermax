@@ -2,7 +2,8 @@ import { v } from 'convex/values';
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { MSG, fail, requireEncounterMaster, requireMaster } from './lib/access';
-import { logEvent } from './lib/events';
+import { snapshotFor } from './lib/combatants';
+import { addCombatantAction, setAcRevealedAction, setHiddenAction } from './lib/combat/setup';
 import { MAX_COMBATANTS_PER_ENCOUNTER } from './lib/limits';
 import { assertRoomInBestiary, copySrdMonster, ownedMonsters } from './lib/monster';
 import { purgeEncounterData } from './lib/purge';
@@ -43,7 +44,10 @@ export const create = mutation({
   },
 });
 
-/** Añade un combatiente (máximo 25 por encuentro, §15). Solo el Master. */
+/**
+ * Añade un combatiente (máximo 25 por encuentro, §15). Solo el Master. En preparación no deja
+ * rastro en el registro (§7); con el combate activo es `combat.addCombatant` (tira iniciativa).
+ */
 export const addCombatant = mutation({
   args: {
     encounterId: v.id('encounters'),
@@ -59,6 +63,10 @@ export const addCombatant = mutation({
   },
   handler: async (ctx, args) => {
     const { userId, encounter } = await requireEncounterMaster(ctx, args.encounterId);
+    if (encounter.status !== 'prepared') {
+      const added = await addCombatantAction(ctx, args);
+      return added.combatantId;
+    }
     const current = await ctx.db
       .query('combatants')
       .withIndex('by_encounter', (q) => q.eq('encounterId', args.encounterId))
@@ -68,95 +76,25 @@ export const addCombatant = mutation({
         `El encuentro ya tiene el máximo de ${MAX_COMBATANTS_PER_ENCOUNTER} combatientes.`,
       );
     }
-
-    let base: {
-      name: string;
-      hp: number;
-      hpMax: number;
-      hpTemp: number;
-      ac: number;
-      initMod: number;
-      token?: (typeof current)[number]['token'];
-    };
-    if (args.kind === 'pc') {
-      if (args.characterId === undefined) return fail('Falta el personaje.');
-      const linked = await ctx.db
-        .query('campaignCharacters')
-        .withIndex('by_campaign', (q) => q.eq('campaignId', encounter.campaignId))
-        .collect();
-      if (!linked.some((l) => l.characterId === args.characterId)) {
-        return fail('Ese personaje no pertenece a la campaña.');
-      }
-      const character = await ctx.db.get('characters', args.characterId);
-      if (character === null) return fail(MSG.characterNotFound);
-      base = {
-        name: character.name,
-        hp: character.hp,
-        hpMax: character.hpMax,
-        hpTemp: character.hpTemp,
-        ac: character.ac,
-        initMod: character.initMod,
-        token: character.token,
-      };
-    } else if (args.monsterId !== undefined) {
-      const monster = await ctx.db.get('monsters', args.monsterId);
-      if (monster === null || (monster.source === 'custom' && monster.ownerId !== userId)) {
-        return fail('Monstruo no encontrado.');
-      }
-      base = {
-        name: args.name?.trim() || monster.name,
-        hp: monster.hp,
-        hpMax: monster.hp,
-        hpTemp: 0,
-        ac: monster.ac,
-        initMod: 0,
-        token: monster.token,
-      };
-    } else {
-      if (!args.name?.trim() || args.hp === undefined || args.ac === undefined) {
-        return fail('Faltan el nombre, los PV o la CA del monstruo.');
-      }
-      if (args.hp < 1) return fail('Los PV deben ser al menos 1.');
-      base = {
-        name: args.name.trim(),
-        hp: args.hp,
-        hpMax: args.hp,
-        hpTemp: 0,
-        ac: args.ac,
-        initMod: 0,
-      };
-    }
-
-    const hidden = args.kind === 'monster' && args.hidden === true;
-    const combatantId = await ctx.db.insert('combatants', {
+    const base = await snapshotFor(ctx, userId, encounter.campaignId, args);
+    return await ctx.db.insert('combatants', {
       encounterId: args.encounterId,
       kind: args.kind,
       characterId: args.kind === 'pc' ? args.characterId : undefined,
       monsterId: args.kind === 'monster' ? args.monsterId : undefined,
       name: base.name,
-      initiative: args.initiative ?? 0,
+      initiative: args.initiative,
       initMod: base.initMod,
       hp: base.hp,
       hpMax: base.hpMax,
       hpTemp: base.hpTemp,
       ac: base.ac,
       acRevealed: false,
-      hidden,
+      hidden: args.kind === 'monster' && args.hidden === true,
       defeated: false,
-      deathSaves: { successes: 0, failures: 0 },
+      deathSaves: base.deathSaves ?? { successes: 0, failures: 0 },
       token: base.token,
     });
-    // Preparar un encuentro no deja rastro en el registro: los jugadores no deben enterarse (§7).
-    if (encounter.status !== 'prepared')
-      await logEvent(ctx, encounter, userId, {
-        type: 'combatant_added',
-        subjectCombatantId: combatantId,
-        payload: { combatantId },
-        publicText: hidden ? undefined : `${base.name} se une al combate.`,
-        privateText: `${base.name} se une al combate${hidden ? ' (oculto)' : ''}.`,
-        inverse: { op: 'remove_combatant', combatantId },
-      });
-    return combatantId;
   },
 });
 
@@ -167,25 +105,21 @@ async function loadCombatantAsMaster(ctx: MutationCtx, combatantId: Id<'combatan
   return { combatant, ...ctxInfo };
 }
 
-/** Oculta o muestra un monstruo (§7). Solo el Master. */
+/**
+ * Oculta o muestra un monstruo (§7). Solo el Master. En preparación no escribe eventos; con el
+ * combate activo es la misma acción que `combat.setHidden` (con su evento y su inverso).
+ */
 export const setHidden = mutation({
   args: { combatantId: v.id('combatants'), hidden: v.boolean() },
-  handler: async (ctx, { combatantId, hidden }) => {
-    const { combatant, userId, encounter } = await loadCombatantAsMaster(ctx, combatantId);
+  handler: async (ctx, args) => {
+    const { combatant, encounter } = await loadCombatantAsMaster(ctx, args.combatantId);
+    if (encounter.status !== 'prepared') {
+      await setHiddenAction(ctx, args);
+      return;
+    }
     if (combatant.kind !== 'monster') return fail('Solo se pueden ocultar monstruos.');
-    if (combatant.hidden === hidden) return;
-    await ctx.db.patch('combatants', combatantId, { hidden });
-    if (encounter.status !== 'prepared')
-      await logEvent(ctx, encounter, userId, {
-        type: hidden ? 'combatant_hidden' : 'combatant_revealed',
-        subjectCombatantId: combatantId,
-        payload: { combatantId, hidden },
-        publicText: hidden ? undefined : `${combatant.name} aparece.`,
-        privateText: hidden
-          ? `${combatant.name} pasa a estar oculto.`
-          : `${combatant.name} se revela.`,
-        inverse: { op: 'set_hidden', combatantId, hidden: combatant.hidden },
-      });
+    if (combatant.hidden === args.hidden) return;
+    await ctx.db.patch('combatants', args.combatantId, { hidden: args.hidden });
   },
 });
 
@@ -193,20 +127,14 @@ export const setHidden = mutation({
 export const revealAc = mutation({
   args: { combatantId: v.id('combatants'), revealed: v.boolean() },
   handler: async (ctx, { combatantId, revealed }) => {
-    const { combatant, userId, encounter } = await loadCombatantAsMaster(ctx, combatantId);
+    const { combatant, encounter } = await loadCombatantAsMaster(ctx, combatantId);
+    if (encounter.status !== 'prepared') {
+      await setAcRevealedAction(ctx, { combatantId, revealed });
+      return;
+    }
     if (combatant.kind !== 'monster') return fail('Solo los monstruos tienen la CA oculta.');
     if (combatant.acRevealed === revealed) return;
     await ctx.db.patch('combatants', combatantId, { acRevealed: revealed });
-    if (encounter.status !== 'prepared')
-      await logEvent(ctx, encounter, userId, {
-        type: 'ac_reveal',
-        subjectCombatantId: combatantId,
-        payload: { combatantId, revealed },
-        publicText:
-          revealed && !combatant.hidden ? `Se revela la CA de ${combatant.name}.` : undefined,
-        privateText: `${revealed ? 'Revela' : 'Oculta'} la CA de ${combatant.name} (${combatant.ac}).`,
-        inverse: { op: 'reveal_ac', combatantId, revealed: combatant.acRevealed },
-      });
   },
 });
 
@@ -323,7 +251,6 @@ export const duplicate = mutation({
         kind: 'monster',
         monsterId: c.monsterId,
         name: c.name,
-        initiative: 0,
         initMod: c.initMod,
         hp: c.hpMax,
         hpMax: c.hpMax,
@@ -420,7 +347,6 @@ export const addMonsters = mutation({
           kind: 'monster',
           monsterId: monster._id,
           name,
-          initiative: 0,
           initMod,
           hp: monster.hp,
           hpMax: monster.hp,
