@@ -45,6 +45,28 @@ export const routes: RouteObject[] = [
         path: '/personajes/:id/editar',
         lazy: async () => ({ Component: (await import('./pages/personajes/Editor')).Editor }),
       },
+      // Bestiario y encuentros (T07): también bajo demanda, salvo la ficha, que reutiliza el catálogo.
+      {
+        path: '/bestiario',
+        lazy: async () => ({ Component: (await import('./pages/bestiario/Bestiario')).Bestiario }),
+      },
+      {
+        path: '/bestiario/nuevo',
+        lazy: async () => ({
+          Component: (await import('./pages/bestiario/MonsterEditor')).MonsterEditor,
+        }),
+      },
+      { path: '/bestiario/:id', element: <MonsterDetail /> },
+      {
+        path: '/bestiario/:id/editar',
+        lazy: async () => ({
+          Component: (await import('./pages/bestiario/MonsterEditor')).MonsterEditor,
+        }),
+      },
+      {
+        path: '/campanas/:id/encuentros/:encId',
+        lazy: async () => ({ Component: (await import('./pages/encuentros/Encuentro')).Encuentro }),
+      },
       {
         path: '/personajes/:id',
         lazy: async () => ({ Component: (await import('./pages/personajes/Ficha')).Ficha }),

@@ -26,6 +26,8 @@ async function world() {
     campaignId,
     name: 'Emboscada',
   });
+  // Preparar no escribe eventos (T07): se simula un combate en marcha para tenerlos.
+  await t.run((ctx) => ctx.db.patch('encounters', encounterId, { status: 'active' }));
   const pcCombatantId = await master.as.mutation(api.encounters.addCombatant, {
     encounterId,
     kind: 'pc',

@@ -364,16 +364,39 @@ describe('Campaña', () => {
       'sessions:open',
       vi.fn(async () => 's9'),
     );
+    queryResults.set('bestiary:count', { total: 12, max: 200 });
+    queryResults.set('encounters:listForCampaign', [
+      {
+        _id: 'e1',
+        name: 'Emboscada en la mina',
+        status: 'prepared',
+        monsterCount: 5,
+        hiddenCount: 1,
+        combatantCount: 5,
+      },
+    ]);
     const router = renderAt('/campanas/k1');
     expect(await screen.findByRole('heading', { name: 'La Mina Perdida' })).toBeInTheDocument();
     expect(screen.getByLabelText('Código de invitación')).toHaveTextContent('ABCD2345');
     expect(screen.getByText(/\/unirse\/campana\/ABCD2345/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Jugadores (1/6)' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Thorek/ })).toHaveAttribute('href', '/personajes/c1');
-    for (const name of ['Bestiario', 'Encuentros']) {
-      const section = screen.getByRole('heading', { name }).closest('section')!;
-      expect(within(section).getByText('Disponible pronto')).toBeInTheDocument();
-    }
+    // T07: el bestiario y los encuentros ya no son marcadores de posición.
+    const bestiary = screen.getByRole('heading', { name: 'Bestiario' }).closest('section')!;
+    expect(
+      within(bestiary).getByText('12 de 200 monstruos. Sirve en todas tus campañas.'),
+    ).toBeInTheDocument();
+    expect(within(bestiary).getByRole('link', { name: 'Abrir el bestiario' })).toHaveAttribute(
+      'href',
+      '/bestiario',
+    );
+    const encounters = screen.getByRole('heading', { name: 'Encuentros' }).closest('section')!;
+    expect(within(encounters).getByRole('link', { name: /Emboscada en la mina/ })).toHaveAttribute(
+      'href',
+      '/campanas/k1/encuentros/e1',
+    );
+    expect(within(encounters).getByText('Preparado')).toBeInTheDocument();
+    expect(within(encounters).getByText('5 monstruos · 1 oculto')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Abrir sesión' }));
     expect(mutationMocks.get('sessions:open')).toHaveBeenCalledWith({ campaignId: 'k1' });
     await waitFor(() => expect(router.state.location.pathname).toBe('/sesion/s9'));

@@ -10,6 +10,7 @@
 
 import type * as account from "../account.js";
 import type * as auth from "../auth.js";
+import type * as bestiary from "../bestiary.js";
 import type * as campaigns from "../campaigns.js";
 import type * as catalog from "../catalog.js";
 import type * as characters from "../characters.js";
@@ -22,14 +23,20 @@ import type * as lib_campaignName from "../lib/campaignName.js";
 import type * as lib_character from "../lib/character.js";
 import type * as lib_events from "../lib/events.js";
 import type * as lib_limits from "../lib/limits.js";
+import type * as lib_monster from "../lib/monster.js";
 import type * as lib_profiles from "../lib/profiles.js";
 import type * as lib_purge from "../lib/purge.js";
 import type * as lib_spells from "../lib/spells.js";
 import type * as lib_text from "../lib/text.js";
+import type * as lib_tokenFiles from "../lib/tokenFiles.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as monsters from "../monsters.js";
 import type * as profiles from "../profiles.js";
 import type * as rules_codes from "../rules/codes.js";
+import type * as rules_dice from "../rules/dice.js";
+import type * as rules_encounterNames from "../rules/encounterNames.js";
+import type * as rules_monsterToken from "../rules/monsterToken.js";
+import type * as rules_monsters from "../rules/monsters.js";
 import type * as rules_sheet from "../rules/sheet.js";
 import type * as rules_tokens from "../rules/tokens.js";
 import type * as sessions from "../sessions.js";
@@ -46,6 +53,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   account: typeof account;
   auth: typeof auth;
+  bestiary: typeof bestiary;
   campaigns: typeof campaigns;
   catalog: typeof catalog;
   characters: typeof characters;
@@ -58,14 +66,20 @@ declare const fullApi: ApiFromModules<{
   "lib/character": typeof lib_character;
   "lib/events": typeof lib_events;
   "lib/limits": typeof lib_limits;
+  "lib/monster": typeof lib_monster;
   "lib/profiles": typeof lib_profiles;
   "lib/purge": typeof lib_purge;
   "lib/spells": typeof lib_spells;
   "lib/text": typeof lib_text;
+  "lib/tokenFiles": typeof lib_tokenFiles;
   "lib/tokens": typeof lib_tokens;
   monsters: typeof monsters;
   profiles: typeof profiles;
   "rules/codes": typeof rules_codes;
+  "rules/dice": typeof rules_dice;
+  "rules/encounterNames": typeof rules_encounterNames;
+  "rules/monsterToken": typeof rules_monsterToken;
+  "rules/monsters": typeof rules_monsters;
   "rules/sheet": typeof rules_sheet;
   "rules/tokens": typeof rules_tokens;
   sessions: typeof sessions;

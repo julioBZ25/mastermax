@@ -1,0 +1,304 @@
+/* Bestiario, editor de monstruos y constructor de encuentros (T07). Fluido de 360 a 1440 px. */
+
+.wide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.back {
+  align-self: flex-start;
+  min-height: var(--tap-min);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--bronze-hi);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.filters > * {
+  min-width: 0;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 760px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cardText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.cardName {
+  font-size: var(--fs-name);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-family: var(--font-num);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--bronze-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cardActions > * {
+  flex: 1 1 auto;
+}
+
+.tag {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--stone-3);
+  color: var(--text-2);
+  font: 600 var(--fs-meta) / 1.5 var(--font-ui);
+}
+
+.tagOwn {
+  border-color: var(--bronze-lo);
+  color: var(--bronze-hi);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.srdRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+}
+
+.srdRow .btn {
+  white-space: normal;
+}
+
+@media (max-width: 520px) {
+  .srdRow {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .srdRow > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scroll {
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+
+/* ---------- Editor ---------- */
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.grid2 > * {
+  min-width: 0;
+}
+
+.abilityGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (min-width: 560px) {
+  .abilityGrid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.abilityGrid > * {
+  min-width: 0;
+}
+
+.textarea {
+  min-height: 84px;
+  resize: vertical;
+  font-family: var(--font-ui);
+}
+
+.feature {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+}
+
+.feature .input {
+  background: var(--stone-1);
+}
+
+.tokenRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* ---------- Constructor de encuentros ---------- */
+.warn {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(214, 160, 60, 0.55);
+  border-radius: var(--radius-sm);
+  background: rgba(214, 160, 60, 0.12);
+  color: #f0c878;
+  overflow-wrap: anywhere;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: var(--fs-name);
+  overflow-wrap: anywhere;
+}
+
+.inst {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+}
+
+.instHidden {
+  background: var(--stone-1);
+  border-style: dashed;
+}
+
+.instFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px auto;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.instFields > * {
+  min-width: 0;
+}
+
+/* En pantallas estrechas el nombre ocupa su propia fila. */
+@media (max-width: 560px) {
+  .instFields {
+    grid-template-columns: 96px auto;
+  }
+  .instFields > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.instTools {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.iconBtn {
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+}
+
+.on {
+  border-color: var(--bronze);
+  color: var(--bronze-hi);
+  background: var(--stone-3);
+}
+
+.qty {
+  width: 96px;
+}

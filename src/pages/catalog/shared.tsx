@@ -18,7 +18,13 @@ export function Origin({ source }: { source: Source }) {
 }
 
 /** Vuelve a la lista anterior (con sus filtros) o, si se entró directo, al catálogo. */
-export function BackLink({ fallback = '/catalogo' }: { fallback?: string }) {
+export function BackLink({
+  fallback = '/catalogo',
+  label = 'Catálogo',
+}: {
+  fallback?: string;
+  label?: string;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   return (
@@ -32,7 +38,7 @@ export function BackLink({ fallback = '/catalogo' }: { fallback?: string }) {
         }
       }}
     >
-      ← Catálogo
+      ← {label}
     </Link>
   );
 }

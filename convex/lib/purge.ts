@@ -1,5 +1,6 @@
 import type { Doc, Id, TableNames } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
+import { releaseMonsterTokenFile } from './tokenFiles';
 
 /**
  * Borrado de todo lo que posee un usuario (ESPECIFICACION §12), por lotes.
@@ -69,6 +70,10 @@ async function purgeCombatantData(
   combatant: Doc<'combatants'>,
 ): Promise<boolean> {
   const db = ctx.db;
+  // Una instantánea de monstruo con imagen subida: el archivo se borra si nadie más lo usa.
+  if (combatant.kind === 'monster' && combatant.token?.kind === 'upload') {
+    await releaseMonsterTokenFile(ctx, combatant.token.storageId, { combatantId: combatant._id });
+  }
   // Si era el combatiente en turno, el encuentro se queda sin turno actual.
   const encounter = await db.get('encounters', combatant.encounterId);
   if (encounter?.currentCombatantId === combatant._id) {
@@ -142,7 +147,7 @@ export async function purgeCharacterData(
 }
 
 /** Borra los combatientes (con sus estados) y los eventos de un encuentro, no el encuentro. */
-async function purgeEncounterData(
+export async function purgeEncounterData(
   ctx: MutationCtx,
   b: Budget,
   encounter: Doc<'encounters'>,

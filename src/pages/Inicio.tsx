@@ -29,6 +29,9 @@ export function Inicio() {
         <Link to="/catalogo" className={`${styles.btn} ${styles.block}`}>
           Catálogo de reglas
         </Link>
+        <Link to="/bestiario" className={`${styles.btn} ${styles.block}`}>
+          Mi bestiario
+        </Link>
 
         <section className={styles.frame} aria-labelledby="mis-personajes">
           <h2 id="mis-personajes" className={styles.sectionTitle}>

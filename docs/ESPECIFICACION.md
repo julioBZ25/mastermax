@@ -103,7 +103,9 @@ En v1 el editor no aplica las reglas de creación de personaje; el jugador escri
 
 ### 4.5 Preparar un encuentro (Master)
 - Puede hacerse antes de la sesión y quedar guardado como "preparado".
-- Se añaden monstruos de la biblioteca con cantidad. Las instancias se nombran solas: "Goblin A", "Goblin B"…
+- Se añaden monstruos de la biblioteca con cantidad. Las instancias se nombran solas: "Goblin A", "Goblin B"… Toda instancia lleva letra, aunque sea la única ("Ogro A"), y las letras siguen donde quedaron si luego se añaden más.
+- Al buscar se ve a la vez el bestiario propio y el SRD; elegir uno del SRD lo copia primero al bestiario.
+- Cada instancia guarda una copia de los datos del monstruo; editar o borrar el monstruo del bestiario no cambia los encuentros ya preparados.
 - Cada monstruo puede marcarse **oculto** hasta que aparezca.
 - La biblioteca se alimenta de tres fuentes: crear desde cero, importar del SRD o duplicar y editar.
 
@@ -244,6 +246,8 @@ Base: SRD 5.2.1 (reglas de 2024). Toda regla automática debe poder **anularse a
 
 Esto **se aplica en el servidor**: los datos ocultos nunca llegan al dispositivo del jugador (§10.3).
 
+Un encuentro **preparado** es invisible para los jugadores: su vista y su registro vienen vacíos, y prepararlo no escribe eventos. Los eventos empiezan al iniciar el combate.
+
 ---
 
 ## 8. Tokens
@@ -360,6 +364,7 @@ events               (encounterId, sessionId, actorUserId, type, payload{},
 - Al editar totales (espacios de conjuro, dados de golpe), los usados se conservan, limitados al nuevo total.
 - La conexión de un jugador se deriva de `sessionPlayers.lastSeen` (latido cada 20 s; conectado si se vio hace menos de 45 s, calculado en el cliente); no hay un campo `connected`. La del Master, de `sessions.masterLastSeen`.
 - `campaigns.inviteCode` (8 caracteres, único) guarda el código de invitación.
+- `monsters.basedOnSrdKey` marca las copias de un monstruo del SRD. El bestiario es de cada usuario y sirve para todas sus campañas; las copias del SRD cuentan para el límite de 200.
 
 ---
 

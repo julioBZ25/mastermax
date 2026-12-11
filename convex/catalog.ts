@@ -2,6 +2,8 @@ import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
 import { query } from './_generated/server';
 import { requireUser } from './lib/access';
+import { monsterTokenView } from './lib/monster';
+import { crValue } from './rules/monsters';
 import { matchesSearch, normalizeText } from './lib/text';
 
 /**
@@ -18,11 +20,7 @@ const clampLimit = (n: number | undefined) =>
 const byName = (a: { sortKey: string }, b: { sortKey: string }) =>
   a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0;
 
-/** "1/8" -> 0.125, "10" -> 10. */
-export function crValue(cr: string): number {
-  const m = /^(\d+)\/(\d+)$/.exec(cr.trim());
-  return m ? Number(m[1]) / Number(m[2]) : Number(cr);
-}
+export { crValue };
 
 function spellSummary(s: Doc<'spellsSrd'> | Doc<'spellsCustom'>, source: 'srd' | 'custom') {
   return {
@@ -240,6 +238,10 @@ export const getMonster = query({
       reactions: m.reactions ?? [],
       legendaryActions: m.legendaryActions ?? [],
       legendaryIntro: m.legendaryIntro ?? null,
+      // T07: el monstruo propio puede venir de una copia del SRD y lleva su token.
+      mine: m.source === 'custom' && m.ownerId === userId,
+      basedOnSrd: m.basedOnSrdKey !== undefined,
+      token: await monsterTokenView(ctx, m),
     };
   },
 });

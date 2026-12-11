@@ -27,6 +27,8 @@ async function world() {
     campaignId,
     name: 'Emboscada',
   });
+  // Un encuentro "preparado" no se ve desde la vista de jugador (T07): estas pruebas simulan combate.
+  await t.run((ctx) => ctx.db.patch('encounters', encounterId, { status: 'active' }));
   await master.as.mutation(api.encounters.addCombatant, {
     encounterId,
     kind: 'pc',
@@ -59,6 +61,8 @@ describe('información oculta (§7)', () => {
     await addMonster(w, 'Asesino oculto', { hidden: true });
 
     const view = await w.p2.as.query(api.combat.playerView, { encounterId: w.encounterId });
+
+    if (view === null) throw new Error('la vista de jugador no debería ser nula');
     const names = view.combatants.map((c) => c.name);
     expect(names).toContain('Orco visible');
     expect(names).not.toContain('Asesino oculto');
@@ -97,6 +101,7 @@ describe('información oculta (§7)', () => {
     });
     void full;
     const view = await w.p2.as.query(api.combat.playerView, { encounterId: w.encounterId });
+    if (view === null) throw new Error('la vista de jugador no debería ser nula');
     const byName = Object.fromEntries(view.combatants.map((c) => [c.name, c]));
     expect(byName['Ileso']).toMatchObject({ hpStatus: 'ileso', hpBarPct: 100 });
     expect(byName['Herido']).toMatchObject({ hpStatus: 'herido', hpBarPct: 75 });
@@ -116,6 +121,7 @@ describe('información oculta (§7)', () => {
     await addMonster(w, 'B');
     const acOf = async (name: string) => {
       const view = await w.p2.as.query(api.combat.playerView, { encounterId: w.encounterId });
+      if (view === null) throw new Error('la vista de jugador no debería ser nula');
       const c = view.combatants.find((x) => x.name === name) as Record<string, unknown>;
       return 'ac' in c ? c.ac : undefined;
     };
@@ -144,6 +150,7 @@ describe('información oculta (§7)', () => {
       campaignId: w.campaignId,
       name: 'Solo monstruo',
     });
+    await w.t.run((ctx) => ctx.db.patch('encounters', encounterId, { status: 'active' }));
     await w.master.as.mutation(api.encounters.addCombatant, {
       encounterId,
       kind: 'monster',
@@ -160,6 +167,7 @@ describe('información oculta (§7)', () => {
       hidden: true,
     });
     const view = await w.p1.as.query(api.combat.playerView, { encounterId });
+    if (view === null) throw new Error('la vista de jugador no debería ser nula');
     const keys = new Set<string>();
     JSON.stringify(view, (k, val) => {
       keys.add(k);
@@ -188,6 +196,7 @@ describe('información oculta (§7)', () => {
     const id = await addMonster(w, 'Oculto', { hidden: true });
     await w.t.run((ctx) => ctx.db.patch('encounters', w.encounterId, { currentCombatantId: id }));
     const view = await w.p1.as.query(api.combat.playerView, { encounterId: w.encounterId });
+    if (view === null) throw new Error('la vista de jugador no debería ser nula');
     expect(view.encounter.currentCombatantId).toBeNull();
     expect(view.encounter.enemyTurn).toBe(true);
   });
@@ -195,9 +204,11 @@ describe('información oculta (§7)', () => {
   test('los PJ muestran sus PV exactos a todos los jugadores', async () => {
     const w = await world();
     const view = await w.p2.as.query(api.combat.playerView, { encounterId: w.encounterId });
+    if (view === null) throw new Error('la vista de jugador no debería ser nula');
     const pc = view.combatants.find((c) => c.kind === 'pc')!;
     expect(pc).toMatchObject({ hp: 20, hpMax: 20, ac: 14, isMine: false });
     const mine = await w.p1.as.query(api.combat.playerView, { encounterId: w.encounterId });
+    if (mine === null) throw new Error('la vista de jugador no debería ser nula');
     expect(mine.combatants.find((c) => c.kind === 'pc')).toMatchObject({ isMine: true });
   });
 });

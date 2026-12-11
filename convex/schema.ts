@@ -52,7 +52,7 @@ const spellFields = {
 
 // Acción/rasgo de un monstruo. `description` es el texto (§11); los demás campos
 // son una lectura best-effort del ataque (T04).
-const monsterFeature = v.object({
+export const monsterFeature = v.object({
   name: v.string(),
   description: v.string(),
   attackType: v.optional(v.string()),
@@ -181,10 +181,14 @@ export default defineSchema({
     legendaryActions: v.optional(v.array(monsterFeature)),
     legendaryIntro: v.optional(v.string()),
     searchText: v.optional(v.string()),
+    // Añadido en T07: clave del monstruo del SRD del que se copió (la copia es editable).
+    basedOnSrdKey: v.optional(v.string()),
   })
     .index('by_owner', ['ownerId'])
     .index('by_source', ['source'])
-    .index('by_srdKey', ['srdKey']),
+    .index('by_srdKey', ['srdKey'])
+    // Para saber si un archivo de token sigue en uso antes de borrarlo (T07).
+    .index('by_token_file', ['token.storageId']),
 
   campaigns: defineTable({
     masterId: v.id('users'),
@@ -269,7 +273,10 @@ export default defineSchema({
     sortOverride: v.optional(v.number()),
   })
     .index('by_encounter', ['encounterId'])
-    .index('by_character', ['characterId']),
+    .index('by_character', ['characterId'])
+    // T07: soltar la referencia al borrar un monstruo; saber si un archivo sigue en uso.
+    .index('by_monster', ['monsterId'])
+    .index('by_token_file', ['token.storageId']),
 
   combatantConditions: defineTable({
     combatantId: v.id('combatants'),

@@ -1,7 +1,8 @@
 import { useQuery } from 'convex/react';
-import { useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
-import { ABILITIES, modifier, signed } from '../../content/catalog';
+import { ABILITIES, SRD_LABEL, modifier, signed } from '../../content/catalog';
+import { Token } from '../../tokens/Token';
 import ui from '../../ui/ui.module.css';
 import styles from './catalog.module.css';
 import { BackLink, Loading, Origin, Paragraphs } from './shared';
@@ -45,10 +46,16 @@ function Line({ label, value }: { label: string; value: string | null }) {
 export function MonsterDetail() {
   const { id } = useParams();
   const m = useQuery(api.catalog.getMonster, id ? { id } : 'skip');
+  // Misma ficha para el catálogo (/catalogo/monstruos/:id) y para mi bestiario (/bestiario/:id).
+  const inBestiary = useLocation().pathname.startsWith('/bestiario');
   return (
     <main className={ui.shell}>
       <div className={styles.wide}>
-        <BackLink fallback="/catalogo?pestana=monstruos" />
+        {inBestiary ? (
+          <BackLink fallback="/bestiario" label="Bestiario" />
+        ) : (
+          <BackLink fallback="/catalogo?pestana=monstruos" />
+        )}
         {m === undefined ? (
           <Loading />
         ) : m === null ? (
@@ -58,7 +65,10 @@ export function MonsterDetail() {
         ) : (
           <article className={`${ui.frame} ${ui.stack}`}>
             <header className={styles.heading}>
-              <h1 className={ui.title}>{m.nameEs}</h1>
+              <div className={ui.row}>
+                {m.mine ? <Token token={m.token} size={72} label={`Token de ${m.nameEs}`} /> : null}
+                <h1 className={ui.title}>{m.nameEs}</h1>
+              </div>
               {m.nameEn ? <p className={ui.meta}>{m.nameEn}</p> : null}
               <p className={ui.text}>
                 {[m.type, m.size, m.tags ? `(${m.tags})` : null].filter(Boolean).join(' ')}
@@ -68,6 +78,7 @@ export function MonsterDetail() {
                 <li>
                   <Origin source={m.source} />
                 </li>
+                {m.basedOnSrd ? <li className={styles.chip}>Basado en {SRD_LABEL}</li> : null}
                 {m.category === 'animal' ? <li className={styles.chip}>Animal</li> : null}
               </ul>
             </header>
@@ -139,7 +150,14 @@ export function MonsterDetail() {
               items={m.legendaryActions}
               intro={m.legendaryIntro}
             />
-            {m.source === 'srd' ? (
+            {m.mine ? (
+              <div className={ui.row}>
+                <Link to={`/bestiario/${m.id}/editar`} className={`${ui.btn} ${ui.primary}`}>
+                  Editar
+                </Link>
+              </div>
+            ) : null}
+            {m.source === 'srd' || m.basedOnSrd ? (
               <p className={ui.meta}>Texto del SRD 5.2.1 (CC-BY-4.0).</p>
             ) : null}
           </article>

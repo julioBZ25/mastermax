@@ -9,6 +9,7 @@ import { Token } from '../../tokens/Token';
 import { uploadBlob } from '../../tokens/image';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import ui from '../../ui/ui.module.css';
+import { BestiarySection, EncountersSection } from '../encuentros/EncountersSection';
 import { errorMessage } from '../personajes/shared';
 import { CampaignImageField, type PickedImage } from './CampaignImageField';
 import { Thumb } from './Thumb';
@@ -169,18 +170,8 @@ function MasterView({ campaign }: { campaign: CampaignDoc }) {
           )}
         </section>
 
-        <section className={`${ui.frame} ${styles.soon}`} aria-labelledby="c-bestiario">
-          <h2 id="c-bestiario" className={ui.sectionTitle}>
-            Bestiario
-          </h2>
-          <p className={ui.text}>Disponible pronto</p>
-        </section>
-        <section className={`${ui.frame} ${styles.soon}`} aria-labelledby="c-encuentros">
-          <h2 id="c-encuentros" className={ui.sectionTitle}>
-            Encuentros
-          </h2>
-          <p className={ui.text}>Disponible pronto</p>
-        </section>
+        <BestiarySection />
+        <EncountersSection campaignId={campaignId} />
 
         <Settings campaign={campaign} />
       </div>

@@ -2,7 +2,8 @@
 import { registerCore } from '@convex-dev/auth/test';
 import { registerEmail, registerResendStub } from '@convex-dev/auth/components/email/test';
 import { registerGoogleOauth } from '@convex-dev/auth/components/google/test';
-import { api } from './_generated/api';
+import { api, internal } from './_generated/api';
+import srdMonsters from '../data/srd/monsters.json';
 import { convexTest } from 'convex-test';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
@@ -66,4 +67,62 @@ export async function campaignOf(user: TestUser, campaignId: Id<'campaigns'> | s
   const info = await user.as.query(api.campaigns.get, { campaignId });
   if (info === null) throw new Error('campaigns.get devolvió null');
   return info;
+}
+
+/** Siembra monstruos del SRD (de `data/srd/monsters.json`) por su `srdKey`. */
+export async function seedSrdMonsters(
+  t: ReturnType<typeof setupTest>['t'],
+  keys: string[] = ['goblin-warrior', 'ogre', 'wolf', 'zombie', 'ancient-red-dragon'],
+) {
+  const items = srdMonsters
+    .filter((m) => keys.includes(m.srdKey))
+    .map((m) => ({
+      srdKey: m.srdKey,
+      nameEs: m.nameEs,
+      nameEn: m.nameEn,
+      category: m.category,
+      size: m.size,
+      type: m.type,
+      tags: m.tags ?? null,
+      alignment: m.alignment,
+      ac: m.ac,
+      acNote: null,
+      initiative: m.initiative,
+      hp: m.hp,
+      hpFormula: m.hpFormula ?? null,
+      speed: m.speed,
+      abilities: m.abilities,
+      saves: m.saves as Record<string, number>,
+      skills: m.skills ?? null,
+      resist: m.resist,
+      vuln: m.vuln,
+      immune: m.immune,
+      condImmune: m.condImmune,
+      gear: m.gear ?? null,
+      senses: m.senses,
+      languages: m.languages ?? null,
+      cr: m.cr,
+      xp: m.xp,
+      traits: m.traits,
+      actions: m.actions,
+      bonusActions: m.bonusActions,
+      reactions: m.reactions,
+      legendaryActions: m.legendaryActions,
+    }));
+  await t.mutation(internal.srd.upsertMonsters, { items });
+}
+
+/** Id (en la tabla `monsters`) de un monstruo del SRD sembrado. */
+export async function srdMonsterId(t: ReturnType<typeof setupTest>['t'], srdKey: string) {
+  const id = await t.run(
+    async (ctx) =>
+      (
+        await ctx.db
+          .query('monsters')
+          .withIndex('by_srdKey', (q) => q.eq('srdKey', srdKey))
+          .first()
+      )?._id,
+  );
+  if (id === undefined) throw new Error(`monstruo SRD no sembrado: ${srdKey}`);
+  return id;
 }

@@ -78,6 +78,8 @@ export const playerView = query({
   args: { encounterId: v.id('encounters') },
   handler: async (ctx, { encounterId }) => {
     const { encounter, campaign, userId } = await requireEncounterMember(ctx, encounterId);
+    // Un encuentro en preparación es cosa del Master: para los jugadores "no hay combate" (§7).
+    if (encounter.status === 'prepared') return null;
     const all = await ctx.db
       .query('combatants')
       .withIndex('by_encounter', (q) => q.eq('encounterId', encounterId))
@@ -149,7 +151,8 @@ export const playerView = query({
 export const playerLog = query({
   args: { encounterId: v.id('encounters') },
   handler: async (ctx, { encounterId }) => {
-    await requireEncounterMember(ctx, encounterId);
+    const { encounter } = await requireEncounterMember(ctx, encounterId);
+    if (encounter.status === 'prepared') return [];
     const events = await ctx.db
       .query('events')
       .withIndex('by_encounter', (q) => q.eq('encounterId', encounterId))
