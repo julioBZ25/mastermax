@@ -1,0 +1,204 @@
+/* Diálogo de dados (DISENO §10). El marco nunca desplaza: solo `.dlgIn` lo hace. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(5, 5, 8, 0.75);
+}
+
+.dlg {
+  composes: panel corn from './panel.module.css';
+  width: min(440px, 100%);
+  padding: 0;
+}
+
+.dlgIn {
+  max-height: calc(92vh - 24px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 24px 20px 20px;
+}
+
+.meta {
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 0;
+  font: 400 26px/1.15 var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 6px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+
+.die {
+  display: block;
+  width: 140px;
+  height: 140px;
+  margin: 10px auto;
+}
+
+.dieWrap {
+  display: flex;
+  justify-content: center;
+}
+
+.roll {
+  animation: tumble 0.7s ease-out;
+}
+
+.crit {
+  filter: drop-shadow(0 0 18px rgba(229, 199, 143, 0.8));
+}
+
+@keyframes tumble {
+  from {
+    transform: rotate(-200deg) scale(0.5);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.res {
+  margin: 6px 0;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.res b {
+  font: 700 22px var(--font-num);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.crt {
+  color: var(--bronze-hi);
+  font-weight: 600;
+}
+
+.fum,
+.bad {
+  color: var(--hp-hi);
+  font-weight: 600;
+}
+
+.good {
+  color: #7fe0ae;
+  font-weight: 600;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 10px 0;
+  background: var(--stone-2);
+  border-radius: var(--radius-sm);
+}
+
+.mode {
+  min-height: var(--tap-min);
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-2);
+  font: 600 15px var(--font-ui);
+  cursor: pointer;
+}
+
+.modeOn {
+  color: var(--text);
+  border-bottom-color: var(--bronze);
+}
+
+.opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+@media (max-width: 400px) {
+  .opts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.opt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.opt p {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+
+.opt .crt {
+  color: var(--bronze-hi);
+}
+
+.opt button {
+  width: 100%;
+}
+
+.physRow {
+  display: grid;
+  gap: 8px;
+}
+
+.h4 {
+  margin: 18px 0 8px;
+  font: 600 13px var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.applyRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.applyRow select {
+  flex: 1 1 140px;
+  min-width: 0;
+  width: auto;
+}
+
+.dmgBtn {
+  border-color: rgba(201, 47, 56, 0.5);
+  color: #ff8a80;
+}
+
+.closeRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roll {
+    animation: none;
+  }
+}

@@ -32,5 +32,6 @@ export async function logEvent(
     privateText: event.privateText,
     inverse: event.inverse ?? {},
     version,
+    round: encounter.round,
   });
 }

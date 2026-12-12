@@ -25,6 +25,8 @@ export function useMutationMock(ref: FunctionReference<'mutation'>) {
   let fn = mutationMocks.get(name);
   if (!fn) {
     fn = vi.fn(async () => null);
+    // Las pantallas con interfaz optimista llaman a `withOptimisticUpdate`: en los tests no hay caché.
+    Object.assign(fn, { withOptimisticUpdate: () => fn });
     mutationMocks.set(name, fn);
   }
   return fn;

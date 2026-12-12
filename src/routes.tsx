@@ -67,6 +67,13 @@ export const routes: RouteObject[] = [
         path: '/campanas/:id/encuentros/:encId',
         lazy: async () => ({ Component: (await import('./pages/encuentros/Encuentro')).Encuentro }),
       },
+      // La pantalla de combate del Master (T10) se carga aparte: no engorda el paquete inicial.
+      {
+        path: '/campanas/:campaignId/encuentros/:encounterId/combate',
+        lazy: async () => ({
+          Component: (await import('./combat/MasterCombat')).MasterCombat,
+        }),
+      },
       {
         path: '/personajes/:id',
         lazy: async () => ({ Component: (await import('./pages/personajes/Ficha')).Ficha }),

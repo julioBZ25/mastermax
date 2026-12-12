@@ -1,0 +1,38 @@
+/* Marco de piedra con ruido y, en los paneles principales, escuadras de bronce (DISENO §2). */
+.panel {
+  position: relative;
+  min-width: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #1a1b21, #131419);
+  border: 1px solid #000;
+  border-radius: var(--radius-md);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 0 0 1px var(--edge),
+    0 0 0 2px #07080a,
+    0 0 0 3px var(--bronze-lo),
+    0 24px 48px -16px rgba(0, 0, 0, 0.7);
+}
+
+/* Las escuadras quedan dentro del panel: no hay inset negativo, así que no desbordan. */
+.corn {
+  position: relative;
+}
+
+.corn::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cg fill='none' stroke='%23b58a4c' stroke-width='2'%3E%3Cpath d='M1 13V1h12'/%3E%3Cpath d='M3 1l2 2-2 2-2-2z' fill='%23b58a4c' stroke='none'/%3E%3C/g%3E%3C/svg%3E")
+      left top / 14px 14px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cg transform='translate(14 0) scale(-1 1)' fill='none' stroke='%23b58a4c' stroke-width='2'%3E%3Cpath d='M1 13V1h12'/%3E%3Cpath d='M3 1l2 2-2 2-2-2z' fill='%23b58a4c' stroke='none'/%3E%3C/g%3E%3C/svg%3E")
+      right top / 14px 14px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cg transform='translate(0 14) scale(1 -1)' fill='none' stroke='%23b58a4c' stroke-width='2'%3E%3Cpath d='M1 13V1h12'/%3E%3Cpath d='M3 1l2 2-2 2-2-2z' fill='%23b58a4c' stroke='none'/%3E%3C/g%3E%3C/svg%3E")
+      left bottom / 14px 14px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cg transform='translate(14 14) scale(-1 -1)' fill='none' stroke='%23b58a4c' stroke-width='2'%3E%3Cpath d='M1 13V1h12'/%3E%3Cpath d='M3 1l2 2-2 2-2-2z' fill='%23b58a4c' stroke='none'/%3E%3C/g%3E%3C/svg%3E")
+      right bottom / 14px 14px no-repeat;
+}

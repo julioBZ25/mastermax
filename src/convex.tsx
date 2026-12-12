@@ -3,7 +3,7 @@ import { ConvexReactClient, useConvexAuth } from 'convex/react';
 import type { ReactNode } from 'react';
 import { api } from '../convex/_generated/api';
 import { AuthStatusContext } from './auth/status';
-import { ConnectionBanner } from './ui/ConnectionBanner';
+import { ConnectionBanner, type RetryOptions } from './ui/ConnectionBanner';
 
 const url = import.meta.env.VITE_CONVEX_URL;
 
@@ -23,9 +23,12 @@ if (!client) {
  * perdería), se recarga la página para abrir un socket nuevo.
  */
 const RELOAD_AFTER_RETRY_MS = 4000;
-function retryConnection() {
+function retryConnection({ auto = false }: RetryOptions = {}) {
   if (!client) return;
   window.dispatchEvent(new Event('online'));
+  // El reintento automático (cada 5 s con la cinta visible) solo reconecta: recargar
+  // cada pocos segundos tiraría el diálogo de dados o el texto a medias.
+  if (auto) return;
   window.setTimeout(() => {
     const state = client.connectionState();
     if (!state.isWebSocketConnected && !state.hasInflightRequests && navigator.onLine) {

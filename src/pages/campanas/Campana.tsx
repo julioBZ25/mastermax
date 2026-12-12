@@ -90,6 +90,9 @@ function MasterView({ campaign }: { campaign: CampaignDoc }) {
   const navigate = useNavigate();
   const campaignId = campaign._id;
   const openSession = useMutation(api.sessions.open);
+  // Si hay un combate en curso, la campaña ofrece volver a él.
+  const encounters = useQuery(api.encounters.listForCampaign, { campaignId });
+  const activeFight = encounters?.find((e) => e.status === 'active');
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
 
@@ -129,6 +132,14 @@ function MasterView({ campaign }: { campaign: CampaignDoc }) {
             {opening ? 'Abriendo…' : 'Abrir sesión'}
           </button>
         )}
+        {activeFight ? (
+          <Link
+            to={`/campanas/${campaignId}/encuentros/${activeFight._id}/combate`}
+            className={`${ui.btn} ${ui.primary} ${ui.block}`}
+          >
+            Ir al combate: {activeFight.name}
+          </Link>
+        ) : null}
         {error ? (
           <p role="alert" className={ui.error}>
             {error}

@@ -52,13 +52,67 @@ export function Encuentro() {
       </main>
     );
   }
+  if (data.encounter.status !== 'prepared') return <Played data={data} />;
   return <Builder data={data} />;
+}
+
+/** Un encuentro que ya empezó o terminó: no se edita; se vuelve al combate o a la campaña. */
+function Played({ data }: { data: EncounterData }) {
+  const { encounter, campaign, combatants } = data;
+  const active = encounter.status === 'active';
+  return (
+    <main className={ui.shell}>
+      <div className={styles.wide}>
+        <Link to={`/campanas/${campaign._id}`} className={styles.back}>
+          ← {campaign.name}
+        </Link>
+        <h1 className={ui.title}>{encounter.name}</h1>
+        <section className={`${ui.frame} ${ui.stack}`} aria-label="Estado del combate">
+          <div className={ui.row}>
+            <span className={`${ui.badge} ${active ? ui.badgeLive : ''}`}>
+              {active ? 'En combate' : 'Terminado'}
+            </span>
+            <span className={ui.meta}>{combatants.length} combatientes</span>
+          </div>
+          {active ? (
+            <>
+              <p className={ui.text}>
+                {encounter.round === 0
+                  ? 'El combate está en la fase de iniciativa.'
+                  : `El combate sigue en la ronda ${encounter.round}.`}
+              </p>
+              <Link
+                to={`/campanas/${campaign._id}/encuentros/${encounter._id}/combate`}
+                className={`${ui.btn} ${ui.primary} ${ui.block}`}
+              >
+                Ir al combate
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className={ui.text}>
+                El combate terminó
+                {encounter.round > 0 ? ` en la ronda ${encounter.round}` : ''}. Los personajes
+                conservan los PV con los que acabaron.
+              </p>
+              <Link to={`/campanas/${campaign._id}`} className={`${ui.btn} ${ui.block}`}>
+                Volver a la campaña
+              </Link>
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+  );
 }
 
 function Builder({ data }: { data: EncounterData }) {
   const navigate = useNavigate();
-  const { encounter, campaign, combatants, max } = data;
+  const { encounter, campaign, combatants, max, openSession } = data;
   const encounterId = encounter._id;
+  const startCombat = useMutation(api.combat.startCombat);
+  const [groupMonsters, setGroupMonsters] = useState(false);
+  const [starting, setStarting] = useState(false);
   const rename = useMutation(api.encounters.rename);
   const duplicate = useMutation(api.encounters.duplicate);
   const remove = useMutation(api.encounters.remove);
@@ -68,6 +122,18 @@ function Builder({ data }: { data: EncounterData }) {
   const [status, setStatus] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function onStart() {
+    setStarting(true);
+    setError(null);
+    try {
+      await startCombat({ encounterId, groupMonsters });
+      navigate(`/campanas/${campaign._id}/encuentros/${encounterId}/combate`);
+    } catch (e) {
+      setError(errorMessage(e));
+      setStarting(false);
+    }
+  }
 
   const monsters = combatants.filter((c) => c.kind === 'monster');
   const hidden = monsters.filter((c) => c.hidden).length;
@@ -229,9 +295,41 @@ function Builder({ data }: { data: EncounterData }) {
               </button>
             </div>
           </form>
-          <button type="button" className={`${ui.btn} ${ui.block}`} disabled aria-disabled="true">
-            Iniciar combate (próximamente)
-          </button>
+          <div className={ui.stack}>
+            <label className={ui.switchRow}>
+              <span>Agrupar monstruos en una tirada</span>
+              <input
+                type="checkbox"
+                role="switch"
+                className={ui.switch}
+                checked={groupMonsters}
+                onChange={(e) => setGroupMonsters(e.target.checked)}
+              />
+            </label>
+            <button
+              type="button"
+              className={`${ui.btn} ${ui.primary} ${ui.block}`}
+              disabled={openSession === null || combatants.length === 0 || starting}
+              aria-describedby="iniciar-motivo"
+              onClick={() => void onStart()}
+            >
+              {starting ? 'Iniciando…' : 'Iniciar combate'}
+            </button>
+            <p id="iniciar-motivo" className={ui.meta}>
+              {openSession === null ? (
+                <>
+                  Para iniciar el combate hay que abrir una sesión.{' '}
+                  <Link to={`/campanas/${campaign._id}`} className={ui.link}>
+                    Abrir sesión en la campaña
+                  </Link>
+                </>
+              ) : combatants.length === 0 ? (
+                'Añade al menos un monstruo.'
+              ) : (
+                'Entran los personajes conectados a la sesión. Tirarán su iniciativa desde el celular.'
+              )}
+            </p>
+          </div>
         </section>
 
         {deleting ? (

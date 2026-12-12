@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './ConnectionBanner.module.css';
 
 /** Lo mínimo que se lee del cliente de Convex (`ConvexReactClient` lo cumple). */
@@ -12,6 +12,8 @@ export type ConnectionSource = {
 export const OFFLINE_GRACE_MS = 5000;
 /** Cuánto se ve "Conectado" tras recuperar la conexión. */
 export const RESTORED_MS = 2000;
+/** Mientras la cinta de "Sin conexión" está visible, reintenta sola cada 5 s (T10). */
+export const AUTO_RETRY_MS = 5000;
 
 type Notice = { phase: 'hidden' | 'offline' | 'restored'; pending: boolean };
 
@@ -80,12 +82,16 @@ export function useConnectionNotice(
   return notice;
 }
 
+/** `auto`: lo llama el temporizador, no el botón (no debe recargar la página). */
+export type RetryOptions = { auto?: boolean };
+
 type Props = {
   source: ConnectionSource;
   /** Fuerza la reconexión (ver `retryConnection` en `src/convex.tsx`). */
-  onRetry: () => void;
+  onRetry: (options?: RetryOptions) => void;
   graceMs?: number;
   restoredMs?: number;
+  autoRetryMs?: number;
 };
 
 /**
@@ -93,8 +99,25 @@ type Props = {
  * `role="status"` existe siempre (así los lectores de pantalla anuncian los
  * cambios); solo el contenido aparece y desaparece.
  */
-export function ConnectionBanner({ source, onRetry, graceMs, restoredMs }: Props) {
+export function ConnectionBanner({
+  source,
+  onRetry,
+  graceMs,
+  restoredMs,
+  autoRetryMs = AUTO_RETRY_MS,
+}: Props) {
   const { phase, pending } = useConnectionNotice(source, graceMs, restoredMs);
+  const retryRef = useRef(onRetry);
+  useEffect(() => {
+    retryRef.current = onRetry;
+  });
+  // Con la cinta visible, reintenta cada `autoRetryMs`: al volver el servidor la
+  // reconexión tarda como mucho ese tiempo, sin esperar al reintento lento del cliente.
+  useEffect(() => {
+    if (phase !== 'offline') return;
+    const timer = setInterval(() => retryRef.current({ auto: true }), autoRetryMs);
+    return () => clearInterval(timer);
+  }, [phase, autoRetryMs]);
   return (
     <div className={styles.host} role="status" aria-live="polite">
       {phase === 'offline' && (
@@ -105,7 +128,7 @@ export function ConnectionBanner({ source, onRetry, graceMs, restoredMs }: Props
               ? 'Sin conexión, tus cambios se enviarán al reconectar'
               : 'Sin conexión, reintentando…'}
           </span>
-          <button type="button" className={styles.retry} onClick={onRetry}>
+          <button type="button" className={styles.retry} onClick={() => onRetry()}>
             Reintentar
           </button>
         </div>

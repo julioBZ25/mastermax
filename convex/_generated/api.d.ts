@@ -23,6 +23,7 @@ import type * as lib_campaignAccess from "../lib/campaignAccess.js";
 import type * as lib_campaignName from "../lib/campaignName.js";
 import type * as lib_character from "../lib/character.js";
 import type * as lib_combat_access from "../lib/combat/access.js";
+import type * as lib_combat_concentration from "../lib/combat/concentration.js";
 import type * as lib_combat_conditions from "../lib/combat/conditions.js";
 import type * as lib_combat_d20 from "../lib/combat/d20.js";
 import type * as lib_combat_damage from "../lib/combat/damage.js";
@@ -89,6 +90,7 @@ declare const fullApi: ApiFromModules<{
   "lib/campaignName": typeof lib_campaignName;
   "lib/character": typeof lib_character;
   "lib/combat/access": typeof lib_combat_access;
+  "lib/combat/concentration": typeof lib_combat_concentration;
   "lib/combat/conditions": typeof lib_combat_conditions;
   "lib/combat/d20": typeof lib_combat_d20;
   "lib/combat/damage": typeof lib_combat_damage;

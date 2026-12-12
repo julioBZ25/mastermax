@@ -1,0 +1,36 @@
+/* Aviso (DISENO §9): arriba al centro, entra desde arriba en 200 ms. */
+.host {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  left: 0;
+  right: 0;
+  z-index: 1100;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: min(460px, 100%);
+  padding: 12px 18px;
+  border: 1px solid var(--bronze);
+  border-radius: var(--radius-sm);
+  background: var(--stone-1);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+  font: 600 15px/1.35 var(--font-ui);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  animation: drop 200ms ease;
+}
+
+@keyframes drop {
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}

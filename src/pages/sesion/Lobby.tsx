@@ -31,6 +31,14 @@ export function Lobby() {
   const close = useMutation(api.sessions.close);
   const leave = useMutation(api.sessions.leave);
   const now = useNow();
+  const campaignId = session?.campaignId;
+  const isMasterView = session?.role === 'master';
+  // "Ir al combate": solo el Master ve los encuentros de la campaña.
+  const encounters = useQuery(
+    api.encounters.listForCampaign,
+    isMasterView && campaignId !== undefined ? { campaignId } : 'skip',
+  );
+  const activeFight = encounters?.find((e) => e.status === 'active');
   const [closing, setClosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -200,6 +208,14 @@ export function Lobby() {
           ) : null}
         </section>
 
+        {isMaster && activeFight ? (
+          <Link
+            to={`${campaignPath}/encuentros/${activeFight._id}/combate`}
+            className={`${ui.btn} ${ui.primary} ${ui.block}`}
+          >
+            Ir al combate: {activeFight.name}
+          </Link>
+        ) : null}
         {error && !closing ? (
           <p role="alert" className={ui.error}>
             {error}

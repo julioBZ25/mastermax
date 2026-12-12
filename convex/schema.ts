@@ -336,6 +336,8 @@ export default defineSchema({
     inverse: v.any(),
     undoneBy: v.optional(v.id('events')),
     version: v.number(),
+    // T10: ronda en la que se escribió (etiqueta "R2" del registro del Master).
+    round: v.optional(v.number()),
   })
     .index('by_encounter', ['encounterId', 'version'])
     .index('by_subject', ['subjectCombatantId']),

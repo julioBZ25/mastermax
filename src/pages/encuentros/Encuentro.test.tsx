@@ -38,10 +38,21 @@ const inst = (id: string, name: string, over: Record<string, unknown> = {}) => (
   ...over,
 });
 
-function setEncounter(combatants: ReturnType<typeof inst>[], max = 25) {
+function setEncounter(
+  combatants: ReturnType<typeof inst>[],
+  max = 25,
+  over: { status?: string; round?: number; openSession?: { _id: string } | null } = {},
+) {
   queryResults.set('encounters:get', {
-    encounter: { _id: 'e1', name: 'Emboscada en la mina', status: 'prepared', campaignId: 'k1' },
+    encounter: {
+      _id: 'e1',
+      name: 'Emboscada en la mina',
+      status: over.status ?? 'prepared',
+      round: over.round ?? 0,
+      campaignId: 'k1',
+    },
     campaign: { _id: 'k1', name: 'La Mina Perdida' },
+    openSession: over.openSession === undefined ? { _id: 's1' } : over.openSession,
     max,
     combatants,
   });
@@ -104,8 +115,7 @@ describe('constructor de encuentros', () => {
       'aria-pressed',
       'false',
     );
-    // Combatir todavía no.
-    expect(screen.getByRole('button', { name: /Iniciar combate \(próximamente\)/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Iniciar combate' })).toBeEnabled();
     expect(screen.queryByText(/Deja sitio/)).not.toBeInTheDocument();
   });
 
@@ -293,5 +303,72 @@ describe('constructor de encuentros', () => {
     queryResults.set('encounters:get', null);
     renderAt('/campanas/k1/encuentros/e1');
     expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos este encuentro');
+  });
+});
+
+describe('iniciar y retomar el combate (T10)', () => {
+  it('"Iniciar combate" llama a startCombat (con o sin agrupar) y abre la pantalla de combate', async () => {
+    const user = userEvent.setup();
+    setEncounter([inst('c1', 'Guerrero goblin A')]);
+    const router = renderAt('/campanas/k1/encuentros/e1');
+    await user.click(
+      await screen.findByRole('switch', { name: 'Agrupar monstruos en una tirada' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Iniciar combate' }));
+    await waitFor(() =>
+      expect(mutationMocks.get('combat:startCombat')).toHaveBeenCalledWith({
+        encounterId: 'e1',
+        groupMonsters: true,
+      }),
+    );
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/campanas/k1/encuentros/e1/combate'),
+    );
+  });
+
+  it('sin sesión abierta el botón está desactivado y lo explica', async () => {
+    setEncounter([inst('c1', 'Guerrero goblin A')], 25, { openSession: null });
+    renderAt('/campanas/k1/encuentros/e1');
+    const button = await screen.findByRole('button', { name: 'Iniciar combate' });
+    expect(button).toBeDisabled();
+    expect(screen.getByText(/hay que abrir una sesión/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Abrir sesión en la campaña' })).toHaveAttribute(
+      'href',
+      '/campanas/k1',
+    );
+  });
+
+  it('un error del servidor al iniciar se muestra y no navega', async () => {
+    const user = userEvent.setup();
+    setEncounter([inst('c1', 'Guerrero goblin A')]);
+    renderAt('/campanas/k1/encuentros/e1');
+    const button = await screen.findByRole('button', { name: 'Iniciar combate' });
+    // Se crea el mock antes de pulsar.
+    await user.click(screen.getByRole('switch', { name: 'Agrupar monstruos en una tirada' }));
+    mutationMocks
+      .get('combat:startCombat')
+      ?.mockRejectedValueOnce(new Error('Ya hay un combate en curso en esta campaña.'));
+    await user.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ya hay un combate en curso');
+  });
+
+  it('un encuentro en combate ofrece "Ir al combate"; uno terminado, volver a la campaña', async () => {
+    setEncounter([inst('c1', 'Guerrero goblin A')], 25, { status: 'active', round: 2 });
+    const first = renderAt('/campanas/k1/encuentros/e1');
+    expect(await screen.findByText('En combate')).toBeInTheDocument();
+    expect(screen.getByText('El combate sigue en la ronda 2.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir al combate' })).toHaveAttribute(
+      'href',
+      '/campanas/k1/encuentros/e1/combate',
+    );
+    void first;
+  });
+
+  it('un encuentro terminado muestra que terminó', async () => {
+    setEncounter([inst('c1', 'Guerrero goblin A')], 25, { status: 'ended', round: 3 });
+    renderAt('/campanas/k1/encuentros/e1');
+    expect(await screen.findByText('Terminado')).toBeInTheDocument();
+    expect(screen.getByText(/El combate terminó en la ronda 3/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Iniciar combate' })).not.toBeInTheDocument();
   });
 });

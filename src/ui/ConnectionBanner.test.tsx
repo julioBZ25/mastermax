@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  AUTO_RETRY_MS,
   ConnectionBanner,
   OFFLINE_GRACE_MS,
   RESTORED_MS,
@@ -124,5 +125,46 @@ describe('ConnectionBanner', () => {
     expect(listenerCount()).toBe(1);
     unmount();
     expect(listenerCount()).toBe(0);
+  });
+
+  describe('reintento automático', () => {
+    it('con la cinta visible reintenta sola cada 5 s, marcado como automático', () => {
+      const { source } = fakeSource();
+      const onRetry = vi.fn();
+      render(<ConnectionBanner source={source} onRetry={onRetry} />);
+      advance(OFFLINE_GRACE_MS);
+      expect(onRetry).not.toHaveBeenCalled();
+      advance(AUTO_RETRY_MS - 1);
+      expect(onRetry).not.toHaveBeenCalled();
+      advance(1);
+      expect(onRetry).toHaveBeenCalledTimes(1);
+      expect(onRetry).toHaveBeenLastCalledWith({ auto: true });
+      advance(AUTO_RETRY_MS * 3);
+      expect(onRetry).toHaveBeenCalledTimes(4);
+    });
+
+    it('no reintenta mientras la cinta no se ve ni después de reconectar', () => {
+      const { source, set } = fakeSource();
+      const onRetry = vi.fn();
+      render(<ConnectionBanner source={source} onRetry={onRetry} />);
+      advance(OFFLINE_GRACE_MS - 1);
+      expect(onRetry).not.toHaveBeenCalled();
+      advance(1);
+      advance(AUTO_RETRY_MS);
+      expect(onRetry).toHaveBeenCalledTimes(1);
+      set({ isWebSocketConnected: true });
+      advance(AUTO_RETRY_MS * 4);
+      expect(onRetry).toHaveBeenCalledTimes(1);
+    });
+
+    it('el botón llama sin la marca de automático', async () => {
+      vi.useRealTimers();
+      const user = userEvent.setup();
+      const { source } = fakeSource();
+      const onRetry = vi.fn();
+      render(<ConnectionBanner source={source} onRetry={onRetry} graceMs={10} />);
+      await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
+      expect(onRetry).toHaveBeenCalledWith();
+    });
   });
 });

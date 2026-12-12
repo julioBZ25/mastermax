@@ -2,6 +2,8 @@ import { mutation, query, type QueryCtx } from './_generated/server';
 import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
 import { requireEncounterMaster, requireEncounterMember } from './lib/access';
+import { resolveToken } from './lib/tokens';
+import { normalizeDamage } from './rules/sheet';
 import { activeConditions, lastUndoable } from './lib/combat/access';
 import {
   addConditionAction,
@@ -21,6 +23,7 @@ import {
   setTempHpAction,
   setTempHpArgs,
 } from './lib/combat/damage';
+import { endConcentrationAction, endConcentrationArgs } from './lib/combat/concentration';
 import { resolvePendingAction, resolvePendingArgs, rollAction, rollArgs } from './lib/combat/rolls';
 import {
   addCombatantAction,
@@ -75,6 +78,10 @@ export const addCondition = mutation({ args: addConditionArgs, handler: addCondi
 export const removeCondition = mutation({
   args: removeConditionArgs,
   handler: removeConditionAction,
+});
+export const endConcentration = mutation({
+  args: endConcentrationArgs,
+  handler: endConcentrationAction,
 });
 export const castSpell = mutation({ args: castSpellArgs, handler: castSpellAction });
 export const resolvePending = mutation({ args: resolvePendingArgs, handler: resolvePendingAction });
@@ -154,6 +161,75 @@ function publicPending(pending: Doc<'combatants'>['pending']) {
   });
 }
 
+/** Ataque listo para la botonera del Master (T10): del monstruo o de la hoja del PJ. */
+type AttackView = {
+  name: string;
+  bonus: number;
+  damage: string | null;
+  damageType: string | null;
+  note: string | null;
+};
+
+const attackOf = (a: {
+  name: string;
+  bonus?: number;
+  damage?: string;
+  damageType?: string;
+  note?: string;
+}): AttackView | null =>
+  a.bonus === undefined
+    ? null
+    : {
+        name: a.name,
+        bonus: a.bonus,
+        damage: a.damage === undefined ? null : normalizeDamage(a.damage),
+        damageType: a.damageType ?? null,
+        note: a.note ?? null,
+      };
+
+/**
+ * Datos de ficha que la pantalla del Master necesita de cada combatiente (T10): subtítulo,
+ * ataques, rasgos de daño y token resuelto. Solo para el Master: aquí sí hay datos ocultos.
+ */
+async function masterExtras(ctx: QueryCtx, c: Doc<'combatants'>) {
+  const base = {
+    tokenView: await resolveToken(ctx, c.token),
+    sub: c.kind === 'pc' ? 'Personaje' : 'Monstruo',
+    attacks: [] as AttackView[],
+    traits: { resist: [] as string[], vuln: [] as string[], immune: [] as string[] },
+  };
+  if (c.kind === 'monster' && c.monsterId !== undefined) {
+    const m = await ctx.db.get('monsters', c.monsterId);
+    if (m === null) return base;
+    return {
+      ...base,
+      tokenView: base.tokenView ?? (await resolveToken(ctx, m.token)),
+      sub: `${m.type} · VD ${m.cr}`,
+      attacks: m.actions.map(attackOf).filter((a): a is AttackView => a !== null),
+      traits: { resist: m.resist, vuln: m.vuln, immune: m.immune },
+    };
+  }
+  if (c.kind === 'pc' && c.characterId !== undefined) {
+    const ch = await ctx.db.get('characters', c.characterId);
+    if (ch === null) return base;
+    const attacks = await ctx.db
+      .query('characterAttacks')
+      .withIndex('by_character', (q) => q.eq('characterId', ch._id))
+      .collect();
+    const klass = ch.classes.map((k) => `${k.name} ${k.level}`).join(' / ');
+    return {
+      ...base,
+      sub:
+        [ch.species, klass].filter((x) => x !== undefined && x !== '').join(' · ') || 'Personaje',
+      attacks: attacks
+        .sort((a, b) => a.sort - b.sort)
+        .map(attackOf)
+        .filter((a): a is AttackView => a !== null),
+    };
+  }
+  return base;
+}
+
 /** Vista completa del Master. */
 export const masterView = query({
   args: { encounterId: v.id('encounters') },
@@ -167,6 +243,7 @@ export const masterView = query({
       orderOf(combatants).map(async (c) => ({
         ...c,
         conditions: await activeConditions(ctx, c._id),
+        ...(await masterExtras(ctx, c)),
       })),
     );
     const last = await lastUndoable(ctx, encounterId);
@@ -307,6 +384,7 @@ export const masterLog = query({
       eventId: e._id,
       version: e.version,
       type: e.type,
+      round: e.round ?? null,
       text: e.privateText,
       undone: e.undoneBy !== undefined,
       at: e._creationTime,

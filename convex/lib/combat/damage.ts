@@ -42,8 +42,20 @@ async function combatantOrFail(ctx: MutationCtx, id: Id<'combatants'>) {
   return c;
 }
 
-const damageText = (type?: string) =>
-  type !== undefined && type.trim() !== '' ? ` de ${type.trim().toLowerCase()}` : '';
+// Tipos SRD que en español van como adjetivo ("15 de daño contundente"); el resto, con "de".
+const ADJECTIVE_TYPES = new Set([
+  'contundente',
+  'perforante',
+  'cortante',
+  'necrótico',
+  'radiante',
+  'psíquico',
+]);
+export const damageText = (type?: string) => {
+  const t = type?.trim().toLowerCase() ?? '';
+  if (t === '') return '';
+  return ADJECTIVE_TYPES.has(t) ? ` ${t}` : ` de ${t}`;
+};
 
 /** Tirada de daño de un evento `roll` válida para aplicar (§6.10). */
 async function loadDamageRoll(

@@ -209,14 +209,23 @@ export const get = query({
         token: (await resolveToken(ctx, c.token)) ?? defaultMonsterToken('', c.name),
       })),
     );
+    // T10: "Iniciar combate" necesita saber si hay una sesión abierta (§6.10).
+    const open = await ctx.db
+      .query('sessions')
+      .withIndex('by_campaign_status', (q) =>
+        q.eq('campaignId', encounter.campaignId).eq('status', 'open'),
+      )
+      .first();
     return {
       encounter: {
         _id: encounter._id,
         name: encounter.name,
         status: encounter.status,
+        round: encounter.round,
         campaignId: encounter.campaignId,
       },
       campaign: { _id: campaign._id, name: campaign.name },
+      openSession: open === null ? null : { _id: open._id },
       max: MAX_COMBATANTS_PER_ENCOUNTER,
       combatants,
     };

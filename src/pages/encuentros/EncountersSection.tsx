@@ -74,7 +74,13 @@ export function EncountersSection({ campaignId }: { campaignId: Id<'campaigns'> 
                     {e.hiddenCount} {e.hiddenCount === 1 ? 'oculto' : 'ocultos'}
                   </span>
                 </span>
-                <span className={ui.badge}>{e.status === 'prepared' ? 'Preparado' : e.status}</span>
+                <span className={`${ui.badge} ${e.status === 'active' ? ui.badgeLive : ''}`}>
+                  {e.status === 'prepared'
+                    ? 'Preparado'
+                    : e.status === 'active'
+                      ? 'En combate'
+                      : 'Terminado'}
+                </span>
               </Link>
             </li>
           ))}
