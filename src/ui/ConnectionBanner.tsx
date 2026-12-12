@@ -1,0 +1,121 @@
+import { useEffect, useState } from 'react';
+import styles from './ConnectionBanner.module.css';
+
+/** Lo mínimo que se lee del cliente de Convex (`ConvexReactClient` lo cumple). */
+export type ConnectionSnapshot = { isWebSocketConnected: boolean; hasInflightRequests: boolean };
+export type ConnectionSource = {
+  connectionState(): ConnectionSnapshot;
+  subscribeToConnectionState(cb: (state: ConnectionSnapshot) => void): () => void;
+};
+
+/** Sin conexión durante más de 5 s antes de avisar (evita parpadeos). */
+export const OFFLINE_GRACE_MS = 5000;
+/** Cuánto se ve "Conectado" tras recuperar la conexión. */
+export const RESTORED_MS = 2000;
+
+type Notice = { phase: 'hidden' | 'offline' | 'restored'; pending: boolean };
+
+/**
+ * Estado del aviso de conexión (T09). Sin conexión: espera `graceMs` y entonces
+ * pasa a "offline"; al volver, si el aviso estaba visible, muestra "restored"
+ * durante `restoredMs`. Si la conexión vuelve antes de `graceMs`, no se ve nada.
+ */
+export function useConnectionNotice(
+  source: ConnectionSource,
+  graceMs = OFFLINE_GRACE_MS,
+  restoredMs = RESTORED_MS,
+): Notice {
+  const [notice, setNotice] = useState<Notice>({ phase: 'hidden', pending: false });
+
+  useEffect(() => {
+    let graceTimer: ReturnType<typeof setTimeout> | undefined;
+    let restoredTimer: ReturnType<typeof setTimeout> | undefined;
+    let phase: Notice['phase'] = 'hidden';
+    let pending = false;
+    const push = (next: Notice['phase']) => {
+      phase = next;
+      setNotice({ phase, pending });
+    };
+    const apply = (state: ConnectionSnapshot) => {
+      if (state.isWebSocketConnected) {
+        clearTimeout(graceTimer);
+        graceTimer = undefined;
+        if (phase === 'offline') {
+          push('restored');
+          restoredTimer = setTimeout(() => push('hidden'), restoredMs);
+        }
+        return;
+      }
+      clearTimeout(restoredTimer);
+      restoredTimer = undefined;
+      const nowPending = state.hasInflightRequests;
+      if (phase === 'offline') {
+        if (nowPending !== pending) {
+          pending = nowPending;
+          push('offline');
+        }
+        return;
+      }
+      pending = nowPending;
+      if (phase === 'restored') {
+        // Se cayó de nuevo mientras decía "Conectado": vuelve a avisar sin esperar.
+        push('offline');
+      } else if (graceTimer === undefined) {
+        graceTimer = setTimeout(() => {
+          graceTimer = undefined;
+          pending = source.connectionState().hasInflightRequests;
+          push('offline');
+        }, graceMs);
+      }
+    };
+    apply(source.connectionState());
+    const unsubscribe = source.subscribeToConnectionState(apply);
+    return () => {
+      unsubscribe();
+      clearTimeout(graceTimer);
+      clearTimeout(restoredTimer);
+    };
+  }, [source, graceMs, restoredMs]);
+
+  return notice;
+}
+
+type Props = {
+  source: ConnectionSource;
+  /** Fuerza la reconexión (ver `retryConnection` en `src/convex.tsx`). */
+  onRetry: () => void;
+  graceMs?: number;
+  restoredMs?: number;
+};
+
+/**
+ * Cinta fija de estado de la conexión. Se monta una vez en la raíz. La región
+ * `role="status"` existe siempre (así los lectores de pantalla anuncian los
+ * cambios); solo el contenido aparece y desaparece.
+ */
+export function ConnectionBanner({ source, onRetry, graceMs, restoredMs }: Props) {
+  const { phase, pending } = useConnectionNotice(source, graceMs, restoredMs);
+  return (
+    <div className={styles.host} role="status" aria-live="polite">
+      {phase === 'offline' && (
+        <div className={`${styles.bar} ${styles.offline}`}>
+          <span className={styles.dot} aria-hidden="true" />
+          <span className={styles.text}>
+            {pending
+              ? 'Sin conexión, tus cambios se enviarán al reconectar'
+              : 'Sin conexión, reintentando…'}
+          </span>
+          <button type="button" className={styles.retry} onClick={onRetry}>
+            Reintentar
+          </button>
+        </div>
+      )}
+      {phase === 'restored' && (
+        <div className={`${styles.bar} ${styles.restored}`}>
+          <span className={styles.dot} aria-hidden="true" />
+          <span className={styles.text}>Conectado</span>
+        </div>
+      )}
+    </div>
+  );
+}

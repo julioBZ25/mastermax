@@ -272,6 +272,27 @@ describe('lobby', () => {
     expect(beat.mock.calls.length).toBe(before + 1);
   });
 
+  it('latido al recuperar la red, y no apila latidos mientras uno sigue en vuelo', async () => {
+    queryResults.set('sessions:get', lobby());
+    renderAt('/sesion/s1');
+    await screen.findByText('Esperando al Master…');
+    const beat = mutationMocks.get('sessions:heartbeat')!;
+    await act(async () => {});
+    const before = beat.mock.calls.length;
+    window.dispatchEvent(new Event('online'));
+    expect(beat.mock.calls.length).toBe(before + 1);
+    await act(async () => {});
+    // Sin red la mutation queda en cola (no se resuelve): otro aviso no envía otro latido.
+    beat.mockImplementationOnce(() => new Promise(() => {}));
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    const pending = beat.mock.calls.length;
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('online'));
+    expect(beat.mock.calls.length).toBe(pending);
+  });
+
   it('sesión cerrada: "La sesión terminó" y sin latido', async () => {
     queryResults.set('sessions:get', lobby({ status: 'closed' }));
     renderAt('/sesion/s1');

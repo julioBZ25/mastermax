@@ -14,7 +14,8 @@
     "icons": "node scripts/generate-icons.mjs",
     "srd:extract": "node scripts/srd/extract.mjs srd-fuente/SRD_CC_v5.2.1_ES.pdf srd-fuente/SRD_CC_v5.2.1_EN.pdf",
     "srd:check": "node scripts/srd/check.mjs",
-    "srd:import": "node scripts/srd/import.mjs"
+    "srd:import": "node scripts/srd/import.mjs",
+    "latency": "node scripts/latency.mjs"
   },
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",

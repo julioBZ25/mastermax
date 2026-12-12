@@ -16,6 +16,7 @@ import type * as catalog from "../catalog.js";
 import type * as characters from "../characters.js";
 import type * as combat from "../combat.js";
 import type * as devEmail from "../devEmail.js";
+import type * as devSeed from "../devSeed.js";
 import type * as encounters from "../encounters.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_campaignAccess from "../lib/campaignAccess.js";
@@ -81,6 +82,7 @@ declare const fullApi: ApiFromModules<{
   characters: typeof characters;
   combat: typeof combat;
   devEmail: typeof devEmail;
+  devSeed: typeof devSeed;
   encounters: typeof encounters;
   "lib/access": typeof lib_access;
   "lib/campaignAccess": typeof lib_campaignAccess;
