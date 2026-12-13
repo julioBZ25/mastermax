@@ -297,6 +297,9 @@ describe('salvaciones contra muerte (§6.6)', () => {
     const w = await combatWorld();
     const lyra = await dying(w);
     expect(await save(w, lyra, 9)).toMatchObject({ outcome: 'failure' });
+    expect(await publicTexts(w)).toContain(
+      'Lyra falla la salvación contra muerte (0 éxitos, 1 fallo).',
+    );
     await nextTurnOf(w, 'Lyra');
     expect(await save(w, lyra, 1)).toMatchObject({
       outcome: 'criticalFailure',

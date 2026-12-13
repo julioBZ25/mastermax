@@ -37,6 +37,7 @@ import {
   hasPending,
   orphanDependents,
   pendingWithout,
+  plural,
   pub,
   removeCondition,
   type Combatant,
@@ -285,7 +286,7 @@ export async function resolvePendingAction(
     const text =
       r.outcome === 'revive'
         ? `${c.name} saca un 20 natural en la salvación contra muerte: recupera 1 PV y recobra el conocimiento.`
-        : `${c.name} ${r.outcome === 'success' ? 'supera' : r.outcome === 'criticalFailure' ? 'falla de forma crítica (1 natural, dos fallos)' : 'falla'} la salvación contra muerte (${r.saves.successes} éxitos, ${r.saves.failures} fallos).${r.stable ? ' Queda estable.' : ''}${r.dead ? ' Muere.' : ''}`;
+        : `${c.name} ${r.outcome === 'success' ? 'supera' : r.outcome === 'criticalFailure' ? 'falla de forma crítica (1 natural, dos fallos)' : 'falla'} la salvación contra muerte (${plural(r.saves.successes, 'éxito', 'éxitos')}, ${plural(r.saves.failures, 'fallo', 'fallos')}).${r.stable ? ' Queda estable.' : ''}${r.dead ? ' Muere.' : ''}`;
     const eventId = await tx.log({
       type: 'pending_resolved',
       subjectCombatantId: c._id,

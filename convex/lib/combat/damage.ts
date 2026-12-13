@@ -21,6 +21,7 @@ import {
   orphanDependents,
   pendingWith,
   pendingWithout,
+  plural,
   pub,
   traitsOf,
   type Combatant,
@@ -443,9 +444,9 @@ export async function setDeathSavesAction(
     payload: { combatantId: c._id, ...deathSaves, stable, dead },
     publicText: pub(
       c,
-      `El Master ajusta las salvaciones contra muerte de ${c.name}: ${deathSaves.successes} éxitos, ${deathSaves.failures} fallos (${state}).`,
+      `El Master ajusta las salvaciones contra muerte de ${c.name}: ${plural(deathSaves.successes, 'éxito', 'éxitos')}, ${plural(deathSaves.failures, 'fallo', 'fallos')} (${state}).`,
     ),
-    privateText: `El Master fija las salvaciones contra muerte de ${c.name}: ${deathSaves.successes} éxitos, ${deathSaves.failures} fallos (${state}).`,
+    privateText: `El Master fija las salvaciones contra muerte de ${c.name}: ${plural(deathSaves.successes, 'éxito', 'éxitos')}, ${plural(deathSaves.failures, 'fallo', 'fallos')} (${state}).`,
   });
   return { eventId };
 }
