@@ -1,0 +1,774 @@
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ConvexError } from 'convex/values';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthStatusContext } from '../../auth/status';
+import { routes } from '../../routes';
+import { mutationMocks, queryResults, resetConvexMock } from '../../test/convexMock';
+import { PlayerCombat, UNDO_CHIP_MS } from './PlayerCombat';
+
+vi.mock('convex/react', async () => {
+  const m = await import('../../test/convexMock');
+  return { useQuery: m.useQueryMock, useMutation: m.useMutationMock };
+});
+vi.mock('../../convex', () => ({ hasBackend: true }));
+vi.mock('@convex-dev/auth/react', () => ({ useAuthActions: () => ({ signOut: vi.fn() }) }));
+
+const E = 'e1' as never;
+const mutation = (name: string) => {
+  const fn = mutationMocks.get(`combat:${name}`);
+  if (!fn) throw new Error(`no se llamó a useMutation(${name})`);
+  return fn;
+};
+
+const pool = { kind: 'pool', key: 'mage', color: 'azul' };
+function pc(id: string, name: string, over: Record<string, unknown> = {}) {
+  return {
+    _id: id,
+    kind: 'pc',
+    name,
+    defeated: false,
+    retired: false,
+    token: pool,
+    portrait: pool,
+    conditions: [],
+    initiative: 15,
+    initMod: 2,
+    characterId: `ch-${id}`,
+    isMine: false,
+    hp: 20,
+    hpMax: 30,
+    hpTemp: 0,
+    ac: 16,
+    deathSaves: { successes: 0, failures: 0 },
+    stable: false,
+    dead: false,
+    ...over,
+  };
+}
+function mon(id: string, name: string, status = 'herido', over: Record<string, unknown> = {}) {
+  return {
+    _id: id,
+    kind: 'monster',
+    name,
+    defeated: status === 'derrotado',
+    retired: false,
+    token: { kind: 'pool', key: 'goblin', color: 'rojo' },
+    portrait: { kind: 'pool', key: 'goblin', color: 'rojo' },
+    conditions: [],
+    initiative: 10,
+    hpStatus: status,
+    hpBarPct: { ileso: 100, herido: 75, ensangrentado: 25, derrotado: 0 }[status],
+    ...over,
+  };
+}
+const lyra = (over: Record<string, unknown> = {}) => pc('lyra', 'Lyra', { isMine: true, ...over });
+
+type ViewOver = {
+  round?: number;
+  current?: string | null;
+  enemyTurn?: boolean;
+  nextIsMine?: boolean;
+  canUndo?: boolean;
+  version?: number;
+  combatants?: unknown[];
+};
+function setView(o: ViewOver = {}) {
+  queryResults.set('combat:playerView', {
+    encounter: {
+      _id: 'e1',
+      name: 'Emboscada',
+      status: 'active',
+      round: o.round ?? 2,
+      version: o.version ?? 9,
+      currentCombatantId: o.current === undefined ? 'lyra' : o.current,
+      enemyTurn: o.enemyTurn ?? false,
+      nextIsMine: o.nextIsMine ?? false,
+    },
+    combatants: o.combatants ?? [
+      lyra(),
+      pc('thorin', 'Thorin'),
+      mon('g1', 'Guerrero goblin A'),
+      mon('g2', 'Guerrero goblin B', 'derrotado'),
+    ],
+    canUndo: o.canUndo ?? false,
+  });
+}
+
+const SPELL = (over: Record<string, unknown> = {}) => ({
+  source: 'srd',
+  id: 'sp1',
+  nameEs: 'Bola de fuego',
+  level: 3,
+  school: 'Evocación',
+  time: '1 acción',
+  concentration: false,
+  ritual: false,
+  resolution: 'save',
+  saveAbility: 'dex',
+  damage: '8d6',
+  damageType: 'fuego',
+  prepared: true,
+  ...over,
+});
+function setSheet(over: Record<string, unknown> = {}) {
+  queryResults.set('characters:get', {
+    _id: 'ch-lyra',
+    isOwner: true,
+    name: 'Lyra',
+    species: 'Elfo',
+    classes: [{ name: 'Mago', level: 5 }],
+    level: 5,
+    abilities: { str: 8, dex: 14, con: 14, int: 18, wis: 12, cha: 10 },
+    saveProfs: ['con', 'int'],
+    skillProfs: { sigilo: 1 },
+    hpMax: 30,
+    hp: 20,
+    hpTemp: 0,
+    ac: 16,
+    speed: 9,
+    initMod: 2,
+    hitDice: {},
+    deathSaves: { successes: 0, failures: 0 },
+    spellAbility: 'int',
+    slots: { '1': { total: 2, used: 0 }, '3': { total: 1, used: 0 } },
+    features: 'Recuperación arcana.',
+    status: 'complete',
+    editorStep: 8,
+    token: null,
+    attacks: [
+      { name: 'Daga', bonus: 5, damage: '1d4+3', damageType: 'perforante', note: 'Ataque furtivo' },
+    ],
+    spells: [
+      SPELL(),
+      SPELL({
+        id: 'sp2',
+        nameEs: 'Proyectil mágico',
+        level: 1,
+        resolution: 'auto',
+        saveAbility: null,
+        damage: '3d4+3',
+        damageType: 'fuerza',
+      }),
+      SPELL({
+        id: 'sp3',
+        nameEs: 'Bendición',
+        level: 1,
+        concentration: true,
+        resolution: 'none',
+        saveAbility: null,
+        damage: null,
+        damageType: null,
+      }),
+      SPELL({
+        id: 'sp4',
+        nameEs: 'Rayo de escarcha',
+        level: 0,
+        resolution: 'attack',
+        damage: '1d8',
+        damageType: 'frío',
+      }),
+    ],
+    ...over,
+  });
+}
+
+beforeEach(() => {
+  resetConvexMock();
+  setView();
+  setSheet();
+  queryResults.set('combat:playerLog', [
+    { version: 9, text: 'Lyra recibe 4 de daño.', at: 1 },
+    { version: 8, text: 'Thorin saca 12 de iniciativa.', at: 0 },
+  ]);
+  queryResults.set('catalog:getSpell', {
+    id: 'sp1',
+    nameEs: 'Bola de fuego',
+    time: '1 acción',
+    range: '45 m',
+    duration: 'Instantánea',
+    description: 'Una explosión de llamas.\nQuema todo.',
+    scaling: '1d6 más por nivel.',
+  });
+});
+afterEach(() => vi.useRealTimers());
+
+const view = () => render(<PlayerCombat encounterId={E} />);
+const modalOf = () => screen.getByRole('dialog');
+
+describe('entrada: del lobby al combate y de vuelta (T11)', () => {
+  const session = {
+    _id: 's1',
+    campaignId: 'k1',
+    campaignName: 'La Mina Perdida',
+    role: 'player',
+    status: 'open',
+    code: null,
+    masterName: 'Marta',
+    masterLastSeen: Date.now(),
+    viewerInSession: true,
+    players: [],
+  };
+
+  it('el jugador pasa solo al combate, y vuelve al lobby con un aviso al terminar', async () => {
+    queryResults.set('sessions:get', session);
+    queryResults.set('combat:activeForSession', null);
+    const router = createMemoryRouter(routes, { initialEntries: ['/sesion/s1'] });
+    render(
+      <AuthStatusContext.Provider value={{ isLoading: false, isAuthenticated: true }}>
+        <RouterProvider router={router} />
+      </AuthStatusContext.Provider>,
+    );
+    expect(await screen.findByText('Esperando al Master…')).toBeInTheDocument();
+    expect(screen.queryByText('El combate ha terminado.')).not.toBeInTheDocument();
+
+    // El Master inicia el combate: la misma página cambia sola.
+    queryResults.set('combat:activeForSession', { encounterId: 'e1', name: 'Emboscada' });
+    await act(() => router.navigate('/sesion/s1?r=1'));
+    expect(await screen.findByText('Tu turno')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/sesion/s1');
+
+    // Termina: vuelve al lobby con el aviso.
+    queryResults.set('combat:activeForSession', null);
+    await act(() => router.navigate('/sesion/s1?r=2'));
+    expect(await screen.findByText('Esperando al Master…')).toBeInTheDocument();
+    expect(screen.getByText('El combate ha terminado.')).toBeInTheDocument();
+  });
+
+  it('el Master no pasa solo: sigue en su lobby', async () => {
+    queryResults.set('sessions:get', { ...session, role: 'master', code: 'ABC234' });
+    queryResults.set('combat:activeForSession', { encounterId: 'e1', name: 'Emboscada' });
+    queryResults.set('encounters:listForCampaign', []);
+    const router = createMemoryRouter(routes, { initialEntries: ['/sesion/s1'] });
+    render(
+      <AuthStatusContext.Provider value={{ isLoading: false, isAuthenticated: true }}>
+        <RouterProvider router={router} />
+      </AuthStatusContext.Provider>,
+    );
+    expect(await screen.findByText('Código de la sesión')).toBeInTheDocument();
+    expect(screen.queryByText('Tu turno')).not.toBeInTheDocument();
+  });
+
+  it('si su PJ no está en el combate lo dice, sin acciones', () => {
+    setView({ combatants: [pc('thorin', 'Thorin'), mon('g1', 'Goblin A')] });
+    view();
+    expect(
+      screen.getByText('Hay un combate en curso. El Master puede añadirte.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Terminar turno' })).not.toBeInTheDocument();
+  });
+});
+
+describe('fase de iniciativa', () => {
+  it('tira su iniciativa con la app o con el dado físico, y luego espera al Master', async () => {
+    const user = userEvent.setup();
+    setView({
+      round: 0,
+      current: null,
+      combatants: [
+        lyra({ initiative: undefined }),
+        pc('thorin', 'Thorin', { initiative: undefined }),
+        mon('g1', 'Goblin A'),
+      ],
+    });
+    const { rerender } = view();
+    expect(screen.getByText('Tira tu iniciativa')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tirar iniciativa' }));
+    expect(within(modalOf()).getByText('Iniciativa')).toBeInTheDocument();
+    mutation('rollInitiative').mockResolvedValueOnce({ eventId: 'x', total: 17, kept: 15 });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('rollInitiative')).toHaveBeenCalledWith({
+      combatantId: 'lyra',
+      source: 'app',
+      mode: 'normal',
+      physical: undefined,
+    });
+    expect(await within(modalOf()).findByText('17')).toBeInTheDocument();
+
+    setView({
+      round: 0,
+      current: null,
+      combatants: [
+        lyra({ initiative: 17 }),
+        pc('thorin', 'Thorin', { initiative: undefined }),
+        mon('g1', 'Goblin A'),
+      ],
+    });
+    rerender(<PlayerCombat encounterId={E} />);
+    await user.click(within(modalOf()).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.getByText('Iniciativa: 17')).toBeInTheDocument();
+    expect(screen.getByText('Esperando al Master…')).toBeInTheDocument();
+    expect(screen.getByText('Falta por tirar: Thorin.')).toBeInTheDocument();
+  });
+
+  it('con dado físico manda el d20 que escribe', async () => {
+    const user = userEvent.setup();
+    setView({ round: 0, current: null, combatants: [lyra({ initiative: undefined })] });
+    view();
+    await user.click(screen.getByRole('button', { name: 'Tirar iniciativa' }));
+    mutation('rollInitiative').mockResolvedValueOnce({ eventId: 'x', total: 16, kept: 14 });
+    await user.type(within(modalOf()).getByLabelText('Resultado del d20 físico'), '14');
+    await user.click(within(modalOf()).getByRole('button', { name: 'Usar dado físico' }));
+    expect(mutation('rollInitiative')).toHaveBeenCalledWith({
+      combatantId: 'lyra',
+      source: 'physical',
+      mode: 'normal',
+      physical: [14],
+    });
+  });
+});
+
+describe('cinta de turno y "Terminar turno"', () => {
+  it('muestra los cuatro estados', () => {
+    const { rerender } = view();
+    const ribbon = () => screen.getAllByRole('status').find((e) => e.hasAttribute('data-state'))!;
+    expect(ribbon()).toHaveTextContent('Tu turno');
+
+    setView({ current: 'thorin', nextIsMine: true });
+    rerender(<PlayerCombat encounterId={E} />);
+    expect(ribbon()).toHaveTextContent('Vas después');
+
+    setView({ current: 'g1' });
+    rerender(<PlayerCombat encounterId={E} />);
+    expect(ribbon()).toHaveTextContent('Turno de Guerrero goblin A');
+
+    // Turno de un monstruo oculto: el servidor no manda a quién.
+    setView({ current: null, enemyTurn: true });
+    rerender(<PlayerCombat encounterId={E} />);
+    expect(ribbon()).toHaveTextContent('Turno de los enemigos');
+    expect(screen.getByRole('button', { name: 'Esperando a los enemigos' })).toBeDisabled();
+  });
+
+  it('solo se termina el turno en su turno; antes pone "Esperando a X"', async () => {
+    const user = userEvent.setup();
+    setView({ current: 'thorin' });
+    const { rerender } = view();
+    expect(screen.getByRole('button', { name: 'Esperando a Thorin' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Terminar turno' })).not.toBeInTheDocument();
+
+    setView({ current: 'lyra' });
+    rerender(<PlayerCombat encounterId={E} />);
+    await user.click(screen.getByRole('button', { name: 'Terminar turno' }));
+    expect(mutation('nextTurn')).toHaveBeenCalledWith({
+      encounterId: 'e1',
+      expectedCombatantId: 'lyra',
+    });
+  });
+
+  it('vibra al EMPEZAR su turno, no al abrir la pantalla ni en turnos ajenos', () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    setView({ current: 'lyra' });
+    const { rerender } = view();
+    expect(vibrate).not.toHaveBeenCalled();
+    setView({ current: 'thorin' });
+    rerender(<PlayerCombat encounterId={E} />);
+    setView({ current: 'lyra' });
+    rerender(<PlayerCombat encounterId={E} />);
+    expect(vibrate).toHaveBeenCalledWith(200);
+    Reflect.deleteProperty(navigator, 'vibrate');
+  });
+});
+
+describe('puntos de golpe propios', () => {
+  it('aplica daño, cura y da PV temporales a su personaje', async () => {
+    const user = userEvent.setup();
+    view();
+    const amount = screen.getByLabelText('Cantidad');
+    await user.type(amount, '5');
+    await user.click(screen.getByRole('button', { name: 'Daño' }));
+    expect(mutation('applyDamage')).toHaveBeenCalledWith({ combatantId: 'lyra', amount: 5 });
+    expect(amount).toHaveValue(null);
+    await user.type(amount, '3');
+    await user.click(screen.getByRole('button', { name: 'Curar' }));
+    expect(mutation('heal')).toHaveBeenCalledWith({ combatantId: 'lyra', amount: 3 });
+    await user.type(amount, '4');
+    await user.click(screen.getByRole('button', { name: 'PV temporales' }));
+    expect(mutation('setTempHp')).toHaveBeenCalledWith({ combatantId: 'lyra', amount: 4 });
+  });
+
+  it('rechaza una cantidad vacía', async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click(screen.getByRole('button', { name: 'Daño' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('mayor que 0');
+    expect(mutationMocks.get('combat:applyDamage')).toHaveBeenCalledTimes(0);
+  });
+
+  it('muestra los PV temporales en el orbe, los estados con su descripción y la concentración', () => {
+    setView({
+      combatants: [
+        lyra({
+          hpTemp: 5,
+          concentration: 'Bendición',
+          conditions: [
+            {
+              conditionKey: 'poisoned',
+              level: undefined,
+              duration: { kind: 'rounds', rounds: 2 },
+              description: 'Tienes desventaja en tiradas de ataque.',
+            },
+          ],
+        }),
+      ],
+    });
+    view();
+    expect(screen.getByRole('img', { name: /20 de 30, más 5 temporales/ })).toBeInTheDocument();
+    expect(screen.getByText('Envenenado')).toBeInTheDocument();
+    expect(screen.getByText('Tienes desventaja en tiradas de ataque.')).toBeInTheDocument();
+    expect(screen.getByText('Concentrado: Bendición')).toBeInTheDocument();
+  });
+});
+
+describe('acciones: atacar y aplicar daño', () => {
+  it('ataca, tira el daño y lo aplica a un monstruo mostrando su estado, nunca sus PV', async () => {
+    const user = userEvent.setup();
+    view();
+    expect(screen.getByText('Ataque furtivo', { exact: false })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Daga/ }));
+    mutation('roll').mockResolvedValueOnce({
+      eventId: 'e-a',
+      kept: 15,
+      rolls: [15],
+      total: 20,
+      critical: false,
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Tirar en la app' }));
+    mutation('roll').mockResolvedValueOnce({
+      eventId: 'e-d',
+      total: 6,
+      formula: '1d4+3',
+      critical: false,
+    });
+    await user.click(
+      await within(modalOf()).findByRole('button', { name: 'Tirar daño en la app' }),
+    );
+    const select = await within(modalOf()).findByLabelText('Objetivo');
+    const options = within(select)
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    // Primero un enemigo visible, con su estado; el derrotado no aparece.
+    expect(options[0]).toBe('Guerrero goblin A · Herido');
+    expect(options).not.toContain(expect.stringContaining('goblin B'));
+    mutation('applyDamage').mockResolvedValueOnce({ adjusted: 6, effect: 'none' });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Aplicar daño' }));
+    expect(mutation('applyDamage')).toHaveBeenCalledWith({
+      combatantId: 'g1',
+      rollEventId: 'e-d',
+      sourceCombatantId: 'lyra',
+    });
+    expect(mutation('roll')).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ kind: 'attack', combatantId: 'lyra', bonus: 5 }),
+    );
+  });
+});
+
+describe('hechizos', () => {
+  async function openSpells(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('tab', { name: 'Hechizos' }));
+  }
+
+  it('las gemas gastan y recuperan espacios', async () => {
+    const user = userEvent.setup();
+    setSheet({ slots: { '1': { total: 2, used: 1 } } });
+    view();
+    await openSpells(user);
+    await user.click(screen.getByRole('button', { name: /Espacio de nivel 1: disponible/ }));
+    expect(mutation('setSlotUsed')).toHaveBeenLastCalledWith({
+      combatantId: 'lyra',
+      level: 1,
+      used: true,
+    });
+    await user.click(screen.getByRole('button', { name: /Espacio de nivel 1: gastado/ }));
+    expect(mutation('setSlotUsed')).toHaveBeenLastCalledWith({
+      combatantId: 'lyra',
+      level: 1,
+      used: false,
+    });
+  });
+
+  it('abre el detalle en una hoja inferior y lanza gastando el espacio; el daño sigue en el diálogo', async () => {
+    const user = userEvent.setup();
+    view();
+    await openSpells(user);
+    expect(screen.getByText('Ataque de conjuro +7 · CD 15')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Bola de fuego/ }));
+    const sheet = modalOf();
+    expect(within(sheet).getByText('45 m')).toBeInTheDocument();
+    expect(within(sheet).getByText('Quema todo.')).toBeInTheDocument();
+    mutation('castSpell').mockResolvedValueOnce({
+      eventId: 'c1',
+      castLevel: 3,
+      slotSpent: 3,
+      concentration: false,
+      spell: {
+        name: 'Bola de fuego',
+        level: 3,
+        resolution: 'save',
+        saveAbility: 'dex',
+        damage: '8d6',
+        damageType: 'fuego',
+      },
+    });
+    await user.click(within(sheet).getByRole('button', { name: /^Lanzar/ }));
+    expect(mutation('castSpell')).toHaveBeenCalledWith({
+      combatantId: 'lyra',
+      spellId: 'sp1',
+      customSpellId: undefined,
+      castLevel: 3,
+      replaceConcentration: undefined,
+    });
+    // Salvación: sin d20, directo al daño, con la CD en la nota.
+    expect(await screen.findByRole('button', { name: 'Tirar daño en la app' })).toBeInTheDocument();
+    expect(screen.getByText(/salvación de Destreza contra tu CD 15/)).toBeInTheDocument();
+  });
+
+  it('se puede subir de nivel eligiendo el espacio', async () => {
+    const user = userEvent.setup();
+    view();
+    await openSpells(user);
+    await user.click(screen.getByRole('button', { name: /Proyectil mágico/ }));
+    mutation('castSpell').mockResolvedValueOnce({
+      spell: {
+        name: 'Proyectil mágico',
+        level: 1,
+        resolution: 'auto',
+        damage: '3d4+3',
+        damageType: 'fuerza',
+      },
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Espacio de nivel 3' }));
+    await user.click(within(modalOf()).getByRole('button', { name: /^Lanzar/ }));
+    expect(mutation('castSpell')).toHaveBeenCalledWith(
+      expect.objectContaining({ spellId: 'sp2', castLevel: 3 }),
+    );
+  });
+
+  it('sin espacios no se puede lanzar', async () => {
+    const user = userEvent.setup();
+    setSheet({ slots: { '1': { total: 2, used: 2 }, '3': { total: 1, used: 1 } } });
+    view();
+    await openSpells(user);
+    await user.click(screen.getByRole('button', { name: /Proyectil mágico/ }));
+    expect(within(modalOf()).getByText(/No te quedan espacios de nivel 1/)).toBeInTheDocument();
+    expect(within(modalOf()).getByRole('button', { name: /^Lanzar/ })).toBeDisabled();
+  });
+
+  it('un truco no gasta espacio (sin castLevel)', async () => {
+    const user = userEvent.setup();
+    view();
+    await openSpells(user);
+    await user.click(screen.getByRole('button', { name: /Rayo de escarcha/ }));
+    mutation('castSpell').mockResolvedValueOnce({
+      spell: {
+        name: 'Rayo de escarcha',
+        level: 0,
+        resolution: 'attack',
+        damage: '1d8',
+        damageType: 'frío',
+      },
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: /^Lanzar/ }));
+    expect(mutation('castSpell')).toHaveBeenCalledWith(
+      expect.objectContaining({ castLevel: undefined }),
+    );
+    // Ataque de conjuro: empieza por el d20.
+    expect(await screen.findByRole('button', { name: 'Tirar en la app' })).toBeInTheDocument();
+  });
+
+  it('un conjuro de concentración pide confirmación antes de terminar la anterior', async () => {
+    const user = userEvent.setup();
+    view();
+    await openSpells(user);
+    await user.click(screen.getByRole('button', { name: /Bendición/ }));
+    const cast = mutation('castSpell');
+    cast.mockRejectedValueOnce(
+      new ConvexError({
+        code: 'replaceConcentration',
+        current: 'Hechizar persona',
+        message: 'Lyra ya se concentra en Hechizar persona. Confirma para terminarla.',
+      }),
+    );
+    cast.mockResolvedValueOnce({
+      spell: { name: 'Bendición', level: 1, resolution: 'none' },
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: /^Lanzar/ }));
+    expect(await screen.findByText(/ya se concentra en Hechizar persona/)).toBeInTheDocument();
+    expect(cast).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Terminar y continuar' }));
+    expect(cast).toHaveBeenCalledTimes(2);
+    expect(cast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ spellId: 'sp3', replaceConcentration: true }),
+    );
+  });
+});
+
+describe('tiradas pendientes y salvaciones contra muerte', () => {
+  it('la concentración pendiente abre el diálogo de salvación', async () => {
+    const user = userEvent.setup();
+    setView({
+      combatants: [
+        lyra({
+          pending: [{ kind: 'concentration', dc: 11, spell: 'Bendición' }],
+          concentration: 'Bendición',
+        }),
+        mon('g1', 'Goblin A'),
+      ],
+    });
+    view();
+    expect(screen.getByText('Concentración · CD 11')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tirar concentración' }));
+    mutation('resolvePending').mockResolvedValueOnce({
+      kept: 12,
+      total: 14,
+      dc: 11,
+      success: true,
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('resolvePending')).toHaveBeenCalledWith(
+      expect.objectContaining({ combatantId: 'lyra', kind: 'concentration', source: 'app' }),
+    );
+    expect(await within(modalOf()).findByText('Supera la CD 11')).toBeInTheDocument();
+  });
+
+  const down = (over: Record<string, unknown> = {}) =>
+    setView({
+      combatants: [
+        lyra({
+          hp: 0,
+          deathSaves: { successes: 1, failures: 2 },
+          pending: [{ kind: 'death' }],
+          ...over,
+        }),
+        mon('g1', 'Goblin A'),
+      ],
+    });
+
+  it('a 0 PV muestra el panel, bloquea el resto y un 20 natural la levanta', async () => {
+    const user = userEvent.setup();
+    down();
+    view();
+    expect(screen.getByRole('img', { name: 'Éxitos: 1 de 3' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Fallos: 2 de 3' })).toBeInTheDocument();
+    // Bloqueo con explicación.
+    expect(screen.getAllByText(/tira tu salvación contra muerte/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Daga/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tira tu salvación contra muerte' })).toBeDisabled();
+    await user.click(screen.getByRole('tab', { name: 'Hoja' }));
+    expect(screen.getByRole('button', { name: /Salvación de Constitución/ })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Tirar salvación contra muerte' }));
+    // Sin ventaja ni desventaja en las de muerte.
+    expect(within(modalOf()).queryByRole('button', { name: 'Ventaja' })).not.toBeInTheDocument();
+    mutation('resolvePending').mockResolvedValueOnce({
+      kept: 20,
+      outcome: 'revive',
+      deathSaves: { successes: 0, failures: 0 },
+      stable: false,
+      dead: false,
+      revived: true,
+    });
+    await user.type(within(modalOf()).getByLabelText('Resultado del d20 físico'), '20');
+    await user.click(within(modalOf()).getByRole('button', { name: 'Usar dado físico' }));
+    expect(mutation('resolvePending')).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'death', source: 'physical', physical: [20] }),
+    );
+    expect(await within(modalOf()).findByText(/20 natural! Recupera 1 PV/)).toBeInTheDocument();
+  });
+
+  it('estable y muerto cambian el panel', () => {
+    setView({ combatants: [lyra({ hp: 0, stable: true })] });
+    const { rerender } = view();
+    expect(screen.getByText('Estás estable: no tiras más salvaciones.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Tirar salvación contra muerte' }),
+    ).not.toBeInTheDocument();
+    setView({ combatants: [lyra({ hp: 0, dead: true })] });
+    rerender(<PlayerCombat encounterId={E} />);
+    expect(screen.getByText('Tu personaje ha muerto')).toBeInTheDocument();
+  });
+});
+
+describe('mesa', () => {
+  it('muestra la palabra de estado de los monstruos y los PV de los aliados, nunca PV de monstruo', async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click(screen.getByRole('tab', { name: 'Mesa' }));
+    const list = screen.getByRole('list', { name: 'Orden de iniciativa' });
+    const goblin = within(list).getByText('Guerrero goblin A').closest('li')!;
+    expect(goblin).toHaveTextContent('Herido');
+    expect(goblin.textContent).not.toMatch(/\d/);
+    expect(within(list).getByText('Guerrero goblin B').closest('li')).toHaveTextContent(
+      'Derrotado',
+    );
+    expect(within(list).getByText('Thorin').closest('li')).toHaveTextContent('20/30');
+    // La fila actual (Lyra) lleva el fondo y aria-current.
+    expect(within(list).getByText(/Lyra/).closest('li')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByText('Lyra recibe 4 de daño.')).toBeInTheDocument();
+  });
+
+  it('muestra solo los 6 últimos sucesos', async () => {
+    const user = userEvent.setup();
+    queryResults.set(
+      'combat:playerLog',
+      Array.from({ length: 9 }, (_, i) => ({ version: 9 - i, text: `Suceso ${9 - i}`, at: i })),
+    );
+    view();
+    await user.click(screen.getByRole('tab', { name: 'Mesa' }));
+    const log = screen.getByRole('list', { name: 'Últimos sucesos' });
+    expect(within(log).getAllByRole('listitem')).toHaveLength(6);
+    expect(within(log).getByText('Suceso 9')).toBeInTheDocument();
+    expect(within(log).queryByText('Suceso 3')).not.toBeInTheDocument();
+  });
+});
+
+describe('deshacer', () => {
+  it('ofrece deshacer su último evento y la pestaña Mesa también', async () => {
+    const user = userEvent.setup();
+    setView({ canUndo: true });
+    view();
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(mutation('undo')).toHaveBeenCalledWith({ encounterId: 'e1' });
+    await user.click(screen.getByRole('tab', { name: 'Mesa' }));
+    await user.click(screen.getByRole('button', { name: 'Deshacer mi último movimiento' }));
+    expect(mutation('undo')).toHaveBeenCalledTimes(2);
+  });
+
+  it('sin permiso (canUndo falso) no hay botón; el aviso se va a los 5 s', () => {
+    vi.useFakeTimers();
+    setView({ canUndo: false });
+    const { rerender } = view();
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument();
+    setView({ canUndo: true, version: 10 });
+    rerender(<PlayerCombat encounterId={E} />);
+    expect(screen.getByRole('button', { name: 'Deshacer' })).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(UNDO_CHIP_MS + 100);
+    });
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument();
+  });
+});
+
+describe('hoja', () => {
+  it('tocar una habilidad o una salvación abre el diálogo y tira con su bono', async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click(screen.getByRole('tab', { name: 'Hoja' }));
+    await user.click(screen.getByRole('button', { name: 'Sigilo +5' }));
+    mutation('roll').mockResolvedValueOnce({ kept: 9, rolls: [9], total: 14, critical: false });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('roll')).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'check', combatantId: 'lyra', bonus: 5, label: 'Sigilo' }),
+    );
+    await user.click(within(modalOf()).getByRole('button', { name: 'Cerrar' }));
+    await user.click(screen.getByRole('button', { name: 'Salvación de Constitución +5' }));
+    mutation('roll').mockResolvedValueOnce({ kept: 9, rolls: [9], total: 14, critical: false });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('roll')).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'save', bonus: 5, label: 'Salvación de Constitución' }),
+    );
+    expect(screen.getByText('Recuperación arcana.')).toBeInTheDocument();
+  });
+});

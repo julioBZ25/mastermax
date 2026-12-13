@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from 'convex/react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import { isConnected } from '../../../convex/rules/codes';
@@ -12,6 +12,11 @@ import ui from '../../ui/ui.module.css';
 import { Thumb } from '../campanas/Thumb';
 import styles from '../campanas/campanas.module.css';
 import { errorMessage } from '../personajes/shared';
+
+// La vista de combate del jugador (T11) se carga solo cuando hay un combate.
+const PlayerCombat = lazy(async () => ({
+  default: (await import('../../combat/player/PlayerCombat')).PlayerCombat,
+}));
 
 function Dot({ on, name }: { on: boolean; name: string }) {
   return (
@@ -41,6 +46,25 @@ export function Lobby() {
   const activeFight = encounters?.find((e) => e.status === 'active');
   const [closing, setClosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // El jugador pasa solo del lobby al combate y vuelve al terminar (T11). El Master navega.
+  const asPlayer =
+    session != null &&
+    session.status === 'open' &&
+    session.role === 'player' &&
+    session.viewerInSession;
+  const fight = useQuery(
+    api.combat.activeForSession,
+    asPlayer ? { sessionId: session._id } : 'skip',
+  );
+  const fightId = fight?.encounterId ?? null;
+  const [seenFight, setSeenFight] = useState<string | null>(null);
+  const [fightEnded, setFightEnded] = useState(false);
+  if (asPlayer && fight !== undefined && fightId !== seenFight) {
+    // Entre dos lecturas: si había combate y ya no, avisa; si hay uno nuevo, quita el aviso.
+    setSeenFight(fightId);
+    setFightEnded(fightId === null);
+  }
 
   const live = session != null && session.status === 'open' && session.viewerInSession;
   useHeartbeat(session?._id ?? null, live);
@@ -113,6 +137,22 @@ export function Lobby() {
     );
   }
 
+  if (!isMaster && fightId !== null) {
+    return (
+      <Suspense
+        fallback={
+          <main className={ui.shell}>
+            <p role="status" className={ui.text}>
+              Cargando el combate…
+            </p>
+          </main>
+        }
+      >
+        <PlayerCombat encounterId={fightId} />
+      </Suspense>
+    );
+  }
+
   async function doClose() {
     setError(null);
     try {
@@ -142,6 +182,11 @@ export function Lobby() {
       <div className={`${ui.column} ${styles.wide}`}>
         {back}
         <h1 className={ui.title}>Sesión de «{session.campaignName}»</h1>
+        {fightEnded ? (
+          <section className={ui.frame} role="status">
+            <p className={ui.text}>El combate ha terminado.</p>
+          </section>
+        ) : null}
 
         {isMaster ? (
           <section

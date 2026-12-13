@@ -59,6 +59,16 @@ const KIND_NAMES = {
   check: 'prueba',
 } as const;
 
+/** "salvación de Constitución", "prueba de Atletismo", "ataque con Espada larga": sin repetir el tipo. */
+function describeRoll(kind: keyof typeof KIND_NAMES, label: string | undefined): string {
+  const word = KIND_NAMES[kind];
+  if (label === undefined) return word;
+  if (kind === 'attack') return `${word} con ${label}`;
+  if (kind === 'damage') return `${word} con ${label}`;
+  const rest = label.replace(new RegExp(`^${word}(\\s+de)?\\s+`, 'i'), '').trim();
+  return `${word} de ${rest === '' ? label : rest}`;
+}
+
 type RollResult = {
   total: number;
   kept?: number;
@@ -132,8 +142,7 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
   }
   const label = args.label?.trim().slice(0, 60) || undefined;
   const source = args.source ?? 'app';
-  const kindText = KIND_NAMES[args.kind];
-  const what = label === undefined ? kindText : `${kindText} (${label})`;
+  const what = describeRoll(args.kind, label);
   const origin = SOURCE_TEXT[source];
   let privateText: string;
   let publicBody: string;
@@ -165,8 +174,8 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
       critical,
       damageType: type,
     };
-    privateText = `${c.name}: ${what} ${roll.total}${type ? ` de ${type}` : ''} (${roll.formula}${critical ? ', crítico' : ''}; ${origin}).`;
-    publicBody = `${c.name}: ${what} ${roll.total}${critical ? ' (crítico)' : ''} (${origin}).`;
+    privateText = `${c.name}: ${what}, ${roll.total}${type ? ` de ${type}` : ''} (${roll.formula}${critical ? ', crítico' : ''}; ${origin}).`;
+    publicBody = `${c.name}: ${what}, ${roll.total}${critical ? ' (crítico)' : ''} (${origin}).`;
     result = {
       total: roll.total,
       diceTotal: roll.diceTotal,
@@ -204,8 +213,8 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
     const flags = `${critical ? ' ¡Crítico!' : ''}${fumble ? ' Pifia: falla automáticamente.' : ''}${
       success === undefined ? '' : success ? ' Supera la CD.' : ' No supera la CD.'
     }`;
-    privateText = `${c.name}: ${what} ${total} (d20 ${describeD20(d20)} ${signed(bonus)}; ${origin}).${flags}`;
-    publicBody = `${c.name}: ${what} ${total} (${origin}).${critical ? ' ¡Crítico!' : ''}${fumble ? ' Pifia.' : ''}`;
+    privateText = `${c.name}: ${what}, ${total} (d20 ${describeD20(d20)} ${signed(bonus)}; ${origin}).${flags}`;
+    publicBody = `${c.name}: ${what}, ${total} (${origin}).${critical ? ' ¡Crítico!' : ''}${fumble ? ' Pifia.' : ''}`;
     result = {
       kept: d20.kept,
       rolls: d20.rolls,

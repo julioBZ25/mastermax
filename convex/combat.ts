@@ -1,7 +1,7 @@
 import { mutation, query, type QueryCtx } from './_generated/server';
 import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
-import { requireEncounterMaster, requireEncounterMember } from './lib/access';
+import { requireEncounterMaster, requireEncounterMember, requireUser } from './lib/access';
 import { resolveToken } from './lib/tokens';
 import { normalizeDamage } from './rules/sheet';
 import { activeConditions, lastUndoable } from './lib/combat/access';
@@ -47,9 +47,16 @@ import {
   startCombatAction,
   startCombatArgs,
 } from './lib/combat/setup';
-import { castSpellAction, castSpellArgs } from './lib/combat/spells';
-import { orderOf } from './lib/combat/state';
+import {
+  castSpellAction,
+  castSpellArgs,
+  setSlotUsedAction,
+  setSlotUsedArgs,
+} from './lib/combat/spells';
+import { orderOf, turnEntries } from './lib/combat/state';
 import { nextTurnAction, nextTurnArgs } from './lib/combat/turns';
+import { nextInOrder } from './rules/turns';
+import { conditionName, shortConditionText } from './rules/conditions';
 import { undoAction, undoArgs } from './lib/combat/undo';
 
 /**
@@ -84,6 +91,7 @@ export const endConcentration = mutation({
   handler: endConcentrationAction,
 });
 export const castSpell = mutation({ args: castSpellArgs, handler: castSpellAction });
+export const setSlotUsed = mutation({ args: setSlotUsedArgs, handler: setSlotUsedAction });
 export const resolvePending = mutation({ args: resolvePendingArgs, handler: resolvePendingAction });
 export const undo = mutation({ args: undoArgs, handler: undoAction });
 export const endCombat = mutation({ args: endCombatArgs, handler: endCombatAction });
@@ -105,6 +113,7 @@ export const setAcRevealed = mutation({ args: setAcRevealedArgs, handler: setAcR
 /* ------------------------------------------------------------------ */
 
 const PLAYER_LOG_LIMIT = 200;
+const PLAYER_LOG_SCAN = 2000;
 const MASTER_LOG_LIMIT = 300;
 
 type HpBand = 'ileso' | 'herido' | 'ensangrentado' | 'derrotado';
@@ -130,9 +139,14 @@ function publicToken(token: Doc<'combatants'>['token']) {
  * Estados de un combatiente visible para jugadores. La duración no lleva ids de otros
  * combatientes (podrían ser ocultos): solo el tipo, las rondas que quedan y la salvación.
  */
-async function publicConditions(ctx: QueryCtx, combatant: Doc<'combatants'>) {
+async function publicConditions(
+  ctx: QueryCtx,
+  combatant: Doc<'combatants'>,
+  shortTexts: Map<string, string | null>,
+) {
   const conditions = await activeConditions(ctx, combatant._id);
-  return conditions.map((c) => {
+  const out = [];
+  for (const c of conditions) {
     const d = c.duration;
     const duration =
       d.kind === 'rounds'
@@ -140,7 +154,21 @@ async function publicConditions(ctx: QueryCtx, combatant: Doc<'combatants'>) {
         : d.kind === 'untilSave'
           ? { kind: d.kind, ability: d.ability, dc: d.dc }
           : { kind: d.kind };
-    return {
+    let description: string | null;
+    if (c.custom !== undefined) description = c.custom.description;
+    else {
+      let cached = shortTexts.get(c.conditionKey);
+      if (cached === undefined) {
+        const srd = await ctx.db
+          .query('conditionsSrd')
+          .withIndex('by_srdKey', (q) => q.eq('srdKey', c.conditionKey))
+          .first();
+        cached = srd === null ? null : shortConditionText(srd.description);
+        shortTexts.set(c.conditionKey, cached);
+      }
+      description = cached;
+    }
+    out.push({
       conditionKey: c.conditionKey,
       custom:
         c.custom === undefined
@@ -148,17 +176,31 @@ async function publicConditions(ctx: QueryCtx, combatant: Doc<'combatants'>) {
           : { name: c.custom.name, description: c.custom.description, color: c.custom.color },
       level: c.level,
       duration,
-    };
-  });
+      // Descripción corta para la tarjeta del jugador (T11). Los estados son públicos (§7).
+      description,
+    });
+  }
+  return out;
 }
 
 /** Lo pendiente de MI personaje (nunca el de otro). */
-function publicPending(pending: Doc<'combatants'>['pending']) {
-  return (pending ?? []).map((p) => {
-    if (p.kind === 'concentration') return { kind: p.kind, dc: p.dc, spell: p.spell };
-    if (p.kind === 'death') return { kind: p.kind };
-    return { kind: p.kind, conditionId: p.conditionId, ability: p.ability, dc: p.dc };
-  });
+async function publicPending(ctx: QueryCtx, pending: Doc<'combatants'>['pending']) {
+  const out = [];
+  for (const p of pending ?? []) {
+    if (p.kind === 'concentration') out.push({ kind: p.kind, dc: p.dc, spell: p.spell });
+    else if (p.kind === 'death') out.push({ kind: p.kind });
+    else {
+      const cond = await ctx.db.get('combatantConditions', p.conditionId);
+      out.push({
+        kind: p.kind,
+        conditionId: p.conditionId,
+        ability: p.ability,
+        dc: p.dc,
+        name: cond === null ? 'Estado' : conditionName(cond.conditionKey, cond.custom),
+      });
+    }
+  }
+  return out;
 }
 
 /** Ataque listo para la botonera del Master (T10): del monstruo o de la hoja del PJ. */
@@ -275,16 +317,20 @@ export const playerView = query({
     // El turno de un monstruo oculto se muestra como "Turno de los enemigos" (§7).
     const enemyTurn = current !== undefined && current.hidden;
 
+    const shortTexts = new Map<string, string | null>();
+    const mineIds = new Set<string>();
     const combatants = [];
     for (const c of all) {
       if (c.hidden) continue;
-      const conditions = await publicConditions(ctx, c);
+      const conditions = await publicConditions(ctx, c, shortTexts);
       const common = {
         _id: c._id,
         name: c.name,
         defeated: c.defeated,
         retired: c.retired === true,
         token: publicToken(c.token),
+        // Imagen ya resuelta (URL del archivo subido), para pintar el retrato (T11).
+        portrait: await resolveToken(ctx, c.token),
         conditions,
         ...(c.initiative === undefined ? {} : { initiative: c.initiative }),
       };
@@ -292,6 +338,7 @@ export const playerView = query({
         const character =
           c.characterId === undefined ? null : await ctx.db.get('characters', c.characterId);
         const isMine = character !== null && character.ownerId === userId;
+        if (isMine) mineIds.add(c._id);
         combatants.push({
           ...common,
           kind: 'pc' as const,
@@ -301,11 +348,12 @@ export const playerView = query({
           hpMax: c.hpMax,
           hpTemp: c.hpTemp,
           ac: c.ac,
+          initMod: c.initMod,
           deathSaves: { successes: c.deathSaves.successes, failures: c.deathSaves.failures },
           stable: c.stable === true,
           dead: c.dead === true,
           concentration: c.concentration,
-          ...(isMine ? { pending: publicPending(c.pending) } : {}),
+          ...(isMine ? { pending: await publicPending(ctx, c.pending) } : {}),
         });
         continue;
       }
@@ -320,6 +368,14 @@ export const playerView = query({
       combatants.push(campaign.showMonsterAc || c.acRevealed ? { ...base, ac: c.ac } : base);
     }
 
+    // ¿Le toca a un PJ mío justo después? Se calcula con el orden completo (un monstruo oculto
+    // entre medias cuenta) y solo se entrega el booleano.
+    const next =
+      encounter.status === 'active' && current !== undefined
+        ? nextInOrder(turnEntries(all), current._id)
+        : null;
+    const nextIsMine = next !== null && next.id !== current?._id && mineIds.has(next.id);
+
     const last = encounter.status === 'active' ? await lastUndoable(ctx, encounterId) : null;
     return {
       encounter: {
@@ -330,11 +386,39 @@ export const playerView = query({
         version: encounter.version,
         currentCombatantId: current !== undefined && !current.hidden ? current._id : null,
         enemyTurn,
+        nextIsMine,
       },
       combatants,
       // ¿Puede este jugador deshacer? Solo su último evento, si nadie actuó después (§2).
       canUndo: last !== null && last.actorUserId === userId,
     };
+  },
+});
+
+/**
+ * El combate en curso de una sesión, para que el celular del jugador pase solo del lobby al
+ * combate (T11). Solo para miembros de la campaña; los encuentros preparados no cuentan (§7).
+ */
+export const activeForSession = query({
+  args: { sessionId: v.string() },
+  handler: async (ctx, { sessionId: rawId }) => {
+    const userId = await requireUser(ctx);
+    const sessionId = ctx.db.normalizeId('sessions', rawId);
+    const session = sessionId === null ? null : await ctx.db.get('sessions', sessionId);
+    if (session === null) return null;
+    const membership = await ctx.db
+      .query('campaignMembers')
+      .withIndex('by_campaign_user', (q) =>
+        q.eq('campaignId', session.campaignId).eq('userId', userId),
+      )
+      .unique();
+    if (membership === null) return null;
+    const encounters = await ctx.db
+      .query('encounters')
+      .withIndex('by_session', (q) => q.eq('sessionId', session._id))
+      .collect();
+    const active = encounters.find((e) => e.status === 'active');
+    return active === undefined ? null : { encounterId: active._id, name: active.name };
   },
 });
 
@@ -344,15 +428,17 @@ export const playerLog = query({
   handler: async (ctx, { encounterId }) => {
     const { encounter } = await requireEncounterMember(ctx, encounterId);
     if (encounter.status === 'prepared') return [];
-    const events = await ctx.db
+    const events = ctx.db
       .query('events')
       .withIndex('by_encounter', (q) => q.eq('encounterId', encounterId))
-      .order('desc')
-      .take(PLAYER_LOG_LIMIT);
-
+      .order('desc');
     const hiddenCache = new Map<string, boolean>();
     const entries: { version: number; text: string; at: number }[] = [];
-    for (const e of events) {
+    // Se recorre del más nuevo al más viejo hasta reunir N entradas VISIBLES: filtrar después
+    // de un `take` dejaría pocas si hay muchos eventos privados, ocultos o deshechos.
+    let scanned = 0;
+    for await (const e of events) {
+      if (entries.length >= PLAYER_LOG_LIMIT || ++scanned > PLAYER_LOG_SCAN) break;
       if (e.publicText === undefined || e.undoneBy !== undefined) continue;
       if (e.subjectCombatantId !== undefined) {
         let hidden = hiddenCache.get(e.subjectCombatantId);

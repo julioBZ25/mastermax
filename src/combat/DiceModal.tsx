@@ -25,6 +25,8 @@ export type DiceTarget = {
   kind: 'pc' | 'monster';
   hidden?: boolean;
   defeated?: boolean;
+  /** Estado cualitativo de un monstruo (Ileso, Herido…): lo único que ve un jugador (§7). */
+  status?: string;
 };
 
 export type PendingRef =
@@ -36,6 +38,7 @@ export type PendingRef =
  * Lo que se pide tirar (DISENO §10, ESPECIFICACION §4.7). Reutilizable: la vista del
  * jugador (T11) usa el mismo diálogo con sus propias peticiones.
  * - `attack`: d20 de ataque y, si hay fórmula, daño y "Aplicar daño".
+ * - `initiative`: el d20 de iniciativa de la fase 0 (`rollInitiative`).
  * - `check`: un d20 suelto (salvación o prueba), con CD opcional.
  * - `pending`: tirada pendiente del servidor (concentración, salvación de estado o contra muerte).
  */
@@ -48,7 +51,10 @@ export type DiceRequest =
       damage: string | null;
       damageType: string | null;
       note?: string | null;
+      /** Conjuros de salvación o impacto automático: no hay d20, se empieza por el daño. */
+      damageOnly?: boolean;
     }
+  | { type: 'initiative'; actor: DiceActor; title: string; bonus: number }
   | {
       type: 'check';
       actor: DiceActor;
@@ -125,6 +131,7 @@ type Props = {
 export function DiceModal({ encounterId, request, targets = [], defaultTargetId, onClose }: Props) {
   const titleId = useId();
   const roll = useMutation(api.combat.roll);
+  const rollInitiative = useMutation(api.combat.rollInitiative);
   const resolvePending = useMutation(api.combat.resolvePending);
   const applyDamage = useMutation(api.combat.applyDamage);
   const { run, dialog } = useGameAction();
@@ -170,10 +177,11 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
   const diceFormula =
     formula === null ? '' : critical ? (criticalFormula(formula) ?? formula) : formula;
 
+  const damageOnly = request.type === 'attack' && request.damageOnly === true;
   const phase: 'd20' | 'damage' | 'apply' | 'done' =
-    d20 === null
+    d20 === null && !damageOnly
       ? 'd20'
-      : request.type !== 'attack' || d20.fumble
+      : request.type !== 'attack' || d20?.fumble === true
         ? 'done'
         : formula !== null && dmg === null
           ? 'damage'
@@ -236,6 +244,19 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
           deathSaves: res.deathSaves as D20Result['deathSaves'],
           stable: res.stable as boolean | undefined,
           dead: res.dead as boolean | undefined,
+        });
+      } else if (request.type === 'initiative') {
+        const r = await run(() => rollInitiative({ combatantId: actor.id, ...base }));
+        if (r === undefined) return;
+        setD20({
+          kept: r.kept,
+          rolls: physical ?? [r.kept],
+          total: r.total,
+          bonus: request.bonus,
+          critical: false,
+          fumble: false,
+          source,
+          mode: effectiveMode,
         });
       } else {
         const r = await run(() =>
@@ -341,9 +362,11 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
   const kindWord =
     request.type === 'attack'
       ? 'Ataque'
-      : request.type === 'check' && request.rollKind === 'check'
-        ? 'Prueba'
-        : 'Salvación';
+      : request.type === 'initiative'
+        ? 'Iniciativa'
+        : request.type === 'check' && request.rollKind === 'check'
+          ? 'Prueba'
+          : 'Salvación';
   const target = options.find((t) => t.id === targetId);
   const physInputs = d20Count(effectiveMode);
 
@@ -528,7 +551,11 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
               </div>
             </>
           ) : null}
-          {request.type === 'attack' && d20 !== null && !d20.fumble && formula === null ? (
+          {request.type === 'attack' &&
+          !damageOnly &&
+          d20 !== null &&
+          !d20.fumble &&
+          formula === null ? (
             <p className={styles.note}>
               Esta ficha no tiene un daño válido: ajusta la vida a mano si el golpe acierta.
             </p>
@@ -554,6 +581,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
                     <option key={t.id} value={t.id}>
                       {t.name}
                       {t.hidden ? ' (oculto)' : ''}
+                      {t.status ? ` · ${t.status}` : ''}
                     </option>
                   ))}
                 </select>

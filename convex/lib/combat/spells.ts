@@ -136,3 +136,58 @@ export async function castSpellAction(ctx: MutationCtx, args: ObjectType<typeof 
     },
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* setSlotUsed: gastar o recuperar un espacio a mano (T11, §2, §6.8)   */
+/* ------------------------------------------------------------------ */
+
+export const setSlotUsedArgs = {
+  combatantId: v.id('combatants'),
+  level: v.number(),
+  // `true` gasta un espacio de ese nivel; `false` recupera uno.
+  used: v.boolean(),
+};
+
+export async function setSlotUsedAction(
+  ctx: MutationCtx,
+  args: ObjectType<typeof setSlotUsedArgs>,
+) {
+  const first = await ctx.db.get('combatants', args.combatantId);
+  if (first === null) return fail(MSG.combatantNotFound);
+  const actor = await loadActor(ctx, first.encounterId);
+  requireActive(actor);
+  const c = await loadCombatant(ctx, actor, args.combatantId);
+  await requireMasterOrOwner(ctx, actor, c);
+  if (c.kind !== 'pc' || c.characterId === undefined) {
+    return fail('Solo los personajes tienen espacios de conjuro.');
+  }
+  if (!Number.isInteger(args.level) || args.level < 1 || args.level > 9) {
+    return fail('El nivel del espacio debe ser un entero entre 1 y 9.');
+  }
+  const ch = await ctx.db.get('characters', c.characterId);
+  if (ch === null) return fail(MSG.characterNotFound);
+  const slot = ch.slots[String(args.level)];
+  if (slot === undefined) return fail(`No tienes espacios de nivel ${args.level}.`);
+  if (args.used && slot.used >= slot.total) {
+    return fail(`No quedan espacios de nivel ${args.level}.`);
+  }
+  if (!args.used && slot.used <= 0) {
+    return fail(`Ya tienes todos los espacios de nivel ${args.level}.`);
+  }
+  const used = slot.used + (args.used ? 1 : -1);
+  const tx = new CombatTx(ctx, actor.encounter, actor.userId);
+  await tx.patch('characters', ch._id, {
+    slots: { ...ch.slots, [String(args.level)]: { total: slot.total, used } },
+  });
+  const text = args.used
+    ? `${c.name} gasta un espacio de nivel ${args.level}.`
+    : `${c.name} recupera un espacio de nivel ${args.level}.`;
+  const eventId = await tx.log({
+    type: 'slot_changed',
+    subjectCombatantId: c._id,
+    payload: { combatantId: c._id, level: args.level, used },
+    publicText: pub(c, text),
+    privateText: `${text} (${slot.total - used} de ${slot.total} disponibles).`,
+  });
+  return { eventId, level: args.level, used, total: slot.total };
+}

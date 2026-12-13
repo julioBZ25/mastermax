@@ -130,6 +130,7 @@ describe('información oculta en el registro (§7, §6.10)', () => {
         'name',
         'retired',
         'token',
+        'portrait',
       ].sort(),
     );
     expect(g.conditions).toEqual([
@@ -138,6 +139,7 @@ describe('información oculta en el registro (§7, §6.10)', () => {
         custom: undefined,
         level: undefined,
         duration: { kind: 'untilEndOfTurn' },
+        description: null,
       },
     ]);
     // Ni PV ni CA de monstruos en ningún sitio de la vista.

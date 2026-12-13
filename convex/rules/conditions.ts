@@ -123,3 +123,18 @@ export function validateExhaustionLevel(level: number | undefined): string | nul
     ? null
     : `El nivel de Cansancio va de 1 a ${EXHAUSTION_MAX}.`;
 }
+
+/**
+ * Descripción corta de un estado del SRD para la vista del jugador (T11): la primera frase del
+ * primer efecto ("No puedes ver."). La introducción ("Mientras tengas el estado de…") se omite.
+ */
+export function shortConditionText(description: string, max = 110): string {
+  const lines = description
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '');
+  const body = lines.length > 1 ? lines[1]! : (lines[0] ?? '');
+  const end = body.search(/[.!?](\s|$)/);
+  const sentence = end >= 0 ? body.slice(0, end + 1) : body;
+  return sentence.length > max ? `${sentence.slice(0, max - 1).trimEnd()}…` : sentence;
+}

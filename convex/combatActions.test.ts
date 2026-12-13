@@ -565,8 +565,8 @@ describe('tiradas (§4.7, §6.1, §10.4)', () => {
       critical: false,
       fumble: true,
     });
-    expect(await publicTexts(w)).toContain('Lyra: ataque 24 (dado de la app).');
-    expect(await publicTexts(w)).toContain('Lyra: ataque 6 (dado de la app). Pifia.');
+    expect(await publicTexts(w)).toContain('Lyra: ataque, 24 (dado de la app).');
+    expect(await publicTexts(w)).toContain('Lyra: ataque, 6 (dado de la app). Pifia.');
     expect((await privateTexts(w)).join('\n')).toContain('Pifia: falla automáticamente.');
   });
 
@@ -594,7 +594,7 @@ describe('tiradas (§4.7, §6.1, §10.4)', () => {
       hint: 'Tira el doble de dados.',
     });
     expect(await attack([6, 13], 'advantage')).toMatchObject({ kept: 13, total: 17 });
-    expect(await publicTexts(w)).toContain('Lyra: ataque 24 (dado físico). ¡Crítico!');
+    expect(await publicTexts(w)).toContain('Lyra: ataque, 24 (dado físico). ¡Crítico!');
 
     const dmg = (physicalDice: number, critical = false) =>
       roll(w, 'ana', {
@@ -687,7 +687,7 @@ describe('tiradas (§4.7, §6.1, §10.4)', () => {
     await roll(w, 'master', { combatantId: goblin, kind: 'attack', bonus: 4, label: 'Cimitarra' });
     expect((await publicTexts(w)).join('\n')).not.toContain('Cimitarra');
     expect((await privateTexts(w)).join('\n')).toContain(
-      'Guerrero goblin A: ataque (Cimitarra) 16',
+      'Guerrero goblin A: ataque con Cimitarra, 16',
     );
   });
 });
