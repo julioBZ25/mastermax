@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CLASS_SUGGESTIONS, LIMITS, SPECIES_SUGGESTIONS, totalLevel } from '../../../rules/sheet';
 import { Icon } from '../../../ui/icons';
+import { SelectOrOther } from '../../../ui/SelectOrOther';
 import ui from '../../../ui/ui.module.css';
 import { Token } from '../../../tokens/Token';
 import { TokenPicker, type TokenSelection } from '../../../tokens/TokenPicker';
@@ -21,6 +22,8 @@ type Props = {
 };
 
 type Row = { key: number; name: string; level: string };
+
+const CLASS_NAMES: readonly string[] = CLASS_SUGGESTIONS.map((c) => c.name);
 
 /** Paso 1: nombre, especie, clases con nivel y token (solo héroes + subida). */
 export function Identidad({ character, onSave }: Props) {
@@ -78,23 +81,15 @@ export function Identidad({ character, onSave }: Props) {
         />
       </label>
 
-      <label className={ui.field}>
-        Especie
-        <input
-          className={ui.input}
-          value={species}
-          maxLength={LIMITS.nameMax}
-          list="especies-srd"
-          autoComplete="off"
-          placeholder="Elige una o escribe la tuya"
-          onChange={(e) => setSpecies(e.target.value)}
-        />
-        <datalist id="especies-srd">
-          {SPECIES_SUGGESTIONS.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-      </label>
+      <SelectOrOther
+        label="Especie"
+        otherLabel="Escribe tu especie"
+        emptyLabel="Sin especie"
+        options={SPECIES_SUGGESTIONS}
+        value={species}
+        maxLength={LIMITS.nameMax}
+        onChange={setSpecies}
+      />
 
       <fieldset className={ui.stack} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <legend className={ui.text} style={{ padding: 0, marginBottom: 'var(--space-2)' }}>
@@ -102,17 +97,16 @@ export function Identidad({ character, onSave }: Props) {
         </legend>
         {rows.map((r, i) => (
           <div key={r.key} className={styles.classRow}>
-            <label className={ui.field}>
-              {`Clase ${i + 1}`}
-              <input
-                className={ui.input}
-                value={r.name}
-                list="clases-srd"
-                maxLength={LIMITS.nameMax}
-                autoComplete="off"
-                onChange={(e) => setRow(r.key, { name: e.target.value })}
-              />
-            </label>
+            <SelectOrOther
+              label={`Clase ${i + 1}`}
+              otherLabel={`Escribe tu clase ${i + 1}`}
+              emptyLabel="Elige una clase"
+              options={CLASS_NAMES}
+              value={r.name}
+              maxLength={LIMITS.nameMax}
+              otherClassName={styles.classOther}
+              onChange={(name) => setRow(r.key, { name })}
+            />
             <label className={ui.field}>
               {`Nivel ${i + 1}`}
               <input
@@ -136,11 +130,6 @@ export function Identidad({ character, onSave }: Props) {
             </button>
           </div>
         ))}
-        <datalist id="clases-srd">
-          {CLASS_SUGGESTIONS.map((c) => (
-            <option key={c.name} value={c.name} />
-          ))}
-        </datalist>
         <div className={ui.row}>
           <button
             type="button"

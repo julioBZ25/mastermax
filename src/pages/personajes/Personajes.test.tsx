@@ -170,8 +170,8 @@ describe('editor: pasos', () => {
     );
     const router = renderAt('/personajes/nuevo');
     await user.type(await screen.findByLabelText('Nombre'), 'Mira');
-    await user.type(screen.getByLabelText('Especie'), 'Mediano');
-    await user.type(screen.getByLabelText('Clase 1'), 'Pícaro');
+    await user.selectOptions(screen.getByLabelText('Especie'), 'Mediano');
+    await user.selectOptions(screen.getByLabelText('Clase 1'), 'Pícaro');
     await user.clear(screen.getByLabelText('Nivel 1'));
     await user.type(screen.getByLabelText('Nivel 1'), '4');
     await user.click(screen.getByRole('button', { name: 'Pícaro' }));
@@ -189,6 +189,84 @@ describe('editor: pasos', () => {
       token: { kind: 'pool', key: 'rogue', color: 'verde' },
     });
     expect(router.state.location.search).toBe('?paso=2');
+  });
+
+  it('paso 1: "Otra…" permite escribir especie y clase propias', async () => {
+    const user = userEvent.setup();
+    mutationMocks.set(
+      'characters:create',
+      vi.fn(async () => 'nuevo1'),
+    );
+    renderAt('/personajes/nuevo');
+    await user.type(await screen.findByLabelText('Nombre'), 'Mira');
+    expect(screen.queryByLabelText('Escribe tu especie')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Especie'), 'Otra…');
+    expect(screen.getByLabelText('Escribe tu especie')).toHaveFocus();
+    await user.keyboard('Hada');
+    await user.selectOptions(screen.getByLabelText('Clase 1'), 'Otra…');
+    expect(screen.getByLabelText('Escribe tu clase 1')).toHaveFocus();
+    await user.keyboard('Alquimista');
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await waitFor(() =>
+      expect(mutationMocks.get('characters:create')).toHaveBeenCalledWith({
+        name: 'Mira',
+        species: 'Hada',
+        classes: [{ name: 'Alquimista', level: 1 }],
+      }),
+    );
+  });
+
+  it('paso 1: un personaje con especie y clase propias se abre en "Otra…"', async () => {
+    const user = userEvent.setup();
+    queryResults.set(
+      'characters:get',
+      character({ species: 'Hada', classes: [{ name: 'guerrero', level: 2 }] }),
+    );
+    renderAt('/personajes/c1/editar?paso=1');
+    expect(await screen.findByLabelText('Especie')).toHaveDisplayValue('Otra…');
+    expect(screen.getByLabelText('Escribe tu especie')).toHaveValue('Hada');
+    expect(screen.getByLabelText('Escribe tu especie')).not.toHaveFocus();
+    // La comparación con la lista es exacta: "guerrero" no es "Guerrero".
+    expect(screen.getByLabelText('Clase 1')).toHaveDisplayValue('Otra…');
+    expect(screen.getByLabelText('Escribe tu clase 1')).toHaveValue('guerrero');
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await waitFor(() =>
+      expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith({
+        characterId: 'c1',
+        data: {
+          step: 1,
+          name: 'Thorek',
+          species: 'Hada',
+          classes: [{ name: 'guerrero', level: 2 }],
+        },
+      }),
+    );
+  });
+
+  it('paso 1: especie "Otra…" vacía se guarda sin especie; clase "Otra…" vacía da error', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character());
+    renderAt('/personajes/c1/editar?paso=1');
+    await user.selectOptions(await screen.findByLabelText('Especie'), 'Otra…');
+    await user.selectOptions(screen.getByLabelText('Clase 1'), 'Otra…');
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cada clase necesita un nombre.');
+    expect(mutationMocks.get('characters:saveStep')).not.toHaveBeenCalled();
+
+    await user.selectOptions(screen.getByLabelText('Clase 1'), 'Mago');
+    expect(screen.queryByLabelText('Escribe tu clase 1')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await waitFor(() =>
+      expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith({
+        characterId: 'c1',
+        data: {
+          step: 1,
+          name: 'Thorek',
+          species: undefined,
+          classes: [{ name: 'Mago', level: 5 }],
+        },
+      }),
+    );
   });
 
   it('paso 1: el selector de token del jugador no ofrece monstruos', async () => {

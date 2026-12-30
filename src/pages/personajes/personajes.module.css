@@ -133,6 +133,12 @@
   align-items: end;
 }
 
+/* Texto de "Otra…": línea propia bajo su fila (select, nivel, quitar). */
+.classOther {
+  grid-column: 1 / -1;
+  order: 1;
+}
+
 .iconBtn {
   min-width: var(--tap-min);
   padding: 0;
