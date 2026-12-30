@@ -147,11 +147,13 @@ Prueba automática del camino real contra el despliegue local (con `npx convex d
 
 ### Publicar
 
-El front se compila en Vercel (`vercel.json`) y el backend se publica aparte con la CLI de Convex. Antes del primer despliegue hacen falta, en producción, `SITE_URL`, `AUTH_GOOGLE_ID` y `AUTH_GOOGLE_SECRET` (`npx convex env set --prod <nombre> <valor>`), y en Google Cloud la URI de redirección `https://<despliegue>.convex.site/oauth/google/callback`. El orden es:
+El front se compila en Vercel (`vercel.json`) y el backend se publica aparte con la CLI de Convex. Antes del primer despliegue hacen falta, en producción, `SITE_URL`, `AUTH_GOOGLE_ID` y `AUTH_GOOGLE_SECRET` (`npx convex env set --deployment <equipo>:<proyecto>:production <nombre> <valor>`; las claves de Google, mejor desde el panel de Convex), y en Google Cloud la URI de redirección `https://<despliegue>.convex.site/oauth/google/callback`. `.env.local` apunta al despliegue local, así que producción se indica siempre de forma explícita. El orden es:
 
-1. **Backend:** `npx convex deploy`.
-2. **SRD:** `npm run srd:import -- --prod` (la primera vez y cuando cambie `data/srd/`).
-3. **Front:** despliegue en Vercel con `VITE_CONVEX_URL=https://<despliegue>.convex.cloud`.
+1. **Backend:** `npx convex deploy --env-file <archivo>`, con un archivo fuera del repo que contenga `CONVEX_DEPLOYMENT=prod:<despliegue>`.
+2. **SRD:** `npm run srd:import -- --deployment <equipo>:<proyecto>:production` (la primera vez y cuando cambie `data/srd/`).
+3. **Front:** Vercel compila y publica cada push a `main`, con `VITE_CONVEX_URL=https://<despliegue>.convex.cloud`. Si un cambio toca `convex/`, publica antes el backend.
+
+Mientras la app de Google esté en modo «Prueba», solo entran las cuentas añadidas en Google Auth Platform > Público > Usuarios de prueba (máximo 100).
 
 `SITE_URL` debe coincidir con el origen desde el que se abre la app: desde otro dominio (por ejemplo, una vista previa de Vercel), Google no deja entrar.
 
