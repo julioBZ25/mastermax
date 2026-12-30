@@ -546,6 +546,53 @@ describe('hechizos', () => {
     );
   });
 
+  it.each([
+    [
+      'SRD: la descripción ya lo trae',
+      'Explota.\nCon un espacio de conjuro de nivel superior. El daño aumenta en 1d6.',
+      'Con un espacio de conjuro de nivel superior. El daño aumenta en 1d6.',
+      0,
+    ],
+    ['propio: va aparte', 'Explota.', '1d6 más por nivel.', 1],
+  ])('"A nivel superior" no se duplica (%s)', async (_, description, scaling, headings) => {
+    const user = userEvent.setup();
+    queryResults.set('catalog:getSpell', { id: 'sp1', description, scaling });
+    view();
+    await openSpells(user);
+    await user.click(screen.getByRole('button', { name: /Bola de fuego/ }));
+    const sheet = modalOf();
+    expect(within(sheet).queryAllByText('A nivel superior.')).toHaveLength(headings);
+    expect(sheet.textContent?.split(scaling)).toHaveLength(2);
+  });
+
+  it.each([
+    [
+      'SRD',
+      'Con un espacio de conjuro de nivel superior. El daño aumenta en 1d6.',
+      'A nivel superior: El daño aumenta en 1d6.',
+    ],
+    ['propio', '1d6 más por nivel.', 'A nivel superior: 1d6 más por nivel.'],
+  ])('la nota al subir de nivel no repite el encabezado (%s)', async (_, scaling, note) => {
+    const user = userEvent.setup();
+    setSheet({ slots: { '3': { total: 1, used: 0 }, '4': { total: 1, used: 0 } } });
+    view();
+    await openSpells(user);
+    await user.click(screen.getByRole('button', { name: /Bola de fuego/ }));
+    mutation('castSpell').mockResolvedValueOnce({
+      spell: {
+        name: 'Bola de fuego',
+        level: 3,
+        resolution: 'auto',
+        damage: '8d6',
+        damageType: 'fuego',
+        scaling,
+      },
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Espacio de nivel 4' }));
+    await user.click(within(modalOf()).getByRole('button', { name: /^Lanzar/ }));
+    expect(await screen.findByText(note)).toBeInTheDocument();
+  });
+
   it('sin espacios no se puede lanzar', async () => {
     const user = userEvent.setup();
     setSheet({ slots: { '1': { total: 2, used: 2 }, '3': { total: 1, used: 1 } } });

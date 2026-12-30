@@ -56,7 +56,7 @@ import {
 import { orderOf, turnEntries } from './lib/combat/state';
 import { nextTurnAction, nextTurnArgs } from './lib/combat/turns';
 import { nextInOrder } from './rules/turns';
-import { conditionName, shortConditionText } from './rules/conditions';
+import { CONDITION_SUMMARIES, conditionName } from './rules/conditions';
 import { undoAction, undoArgs } from './lib/combat/undo';
 
 /**
@@ -139,11 +139,7 @@ function publicToken(token: Doc<'combatants'>['token']) {
  * Estados de un combatiente visible para jugadores. La duración no lleva ids de otros
  * combatientes (podrían ser ocultos): solo el tipo, las rondas que quedan y la salvación.
  */
-async function publicConditions(
-  ctx: QueryCtx,
-  combatant: Doc<'combatants'>,
-  shortTexts: Map<string, string | null>,
-) {
+async function publicConditions(ctx: QueryCtx, combatant: Doc<'combatants'>) {
   const conditions = await activeConditions(ctx, combatant._id);
   const out = [];
   for (const c of conditions) {
@@ -154,20 +150,6 @@ async function publicConditions(
         : d.kind === 'untilSave'
           ? { kind: d.kind, ability: d.ability, dc: d.dc }
           : { kind: d.kind };
-    let description: string | null;
-    if (c.custom !== undefined) description = c.custom.description;
-    else {
-      let cached = shortTexts.get(c.conditionKey);
-      if (cached === undefined) {
-        const srd = await ctx.db
-          .query('conditionsSrd')
-          .withIndex('by_srdKey', (q) => q.eq('srdKey', c.conditionKey))
-          .first();
-        cached = srd === null ? null : shortConditionText(srd.description);
-        shortTexts.set(c.conditionKey, cached);
-      }
-      description = cached;
-    }
     out.push({
       conditionKey: c.conditionKey,
       custom:
@@ -177,7 +159,10 @@ async function publicConditions(
       level: c.level,
       duration,
       // Descripción corta para la tarjeta del jugador (T11). Los estados son públicos (§7).
-      description,
+      description:
+        c.custom !== undefined
+          ? c.custom.description
+          : (CONDITION_SUMMARIES[c.conditionKey] ?? null),
     });
   }
   return out;
@@ -317,12 +302,11 @@ export const playerView = query({
     // El turno de un monstruo oculto se muestra como "Turno de los enemigos" (§7).
     const enemyTurn = current !== undefined && current.hidden;
 
-    const shortTexts = new Map<string, string | null>();
     const mineIds = new Set<string>();
     const combatants = [];
     for (const c of all) {
       if (c.hidden) continue;
-      const conditions = await publicConditions(ctx, c, shortTexts);
+      const conditions = await publicConditions(ctx, c);
       const common = {
         _id: c._id,
         name: c.name,

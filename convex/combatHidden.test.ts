@@ -139,7 +139,8 @@ describe('información oculta en el registro (§7, §6.10)', () => {
         custom: undefined,
         level: undefined,
         duration: { kind: 'untilEndOfTurn' },
-        description: null,
+        description:
+          'Velocidad 0. Atacas con desventaja, te atacan con ventaja y tienes desventaja en salvaciones de DES.',
       },
     ]);
     // Ni PV ni CA de monstruos en ningún sitio de la vista.

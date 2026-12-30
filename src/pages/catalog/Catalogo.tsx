@@ -262,7 +262,7 @@ function MonstersTab() {
                   <span className={styles.rowSide}>
                     <Origin source={m.source as Source} />
                     <span>
-                      CA {m.ac} · PG {m.hp}
+                      CA {m.ac} · PV {m.hp}
                     </span>
                   </span>
                 </Link>

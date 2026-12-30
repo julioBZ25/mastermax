@@ -144,7 +144,7 @@ describe('encuentros preparados (T07)', () => {
     expect((await master.as.query(api.bestiary.list, {})).total).toBe(1);
   });
 
-  test('la instancia es una instantánea (nombre, PG, CA, token, monsterId) y se puede ocultar', async () => {
+  test('la instancia es una instantánea (nombre, PV, CA, token, monsterId) y se puede ocultar', async () => {
     const w = await world();
     const { master, encounterId } = w;
     const r = await master.as.mutation(api.encounters.addMonsters, {
@@ -177,7 +177,7 @@ describe('encuentros preparados (T07)', () => {
     expect(after).toMatchObject({ name: 'Ogro A', ac: 11, hpMax: 68 });
   });
 
-  test('"Tirar PG" da valores dentro del rango de la fórmula, por instancia', async () => {
+  test('"Tirar PV" da valores dentro del rango de la fórmula, por instancia', async () => {
     const w = await world();
     const { master, encounterId } = w;
     const r = await master.as.mutation(api.encounters.addMonsters, {
@@ -202,7 +202,7 @@ describe('encuentros preparados (T07)', () => {
     expect(seen.size).toBeGreaterThan(1);
     const v = await view(w);
     expect(v?.combatants.every((c) => c.hp >= range.min && c.hp <= range.max)).toBe(true);
-    // PG y máximo quedan iguales en el documento.
+    // PV y máximo quedan iguales en el documento.
     const docs = await w.t.run((ctx) => ctx.db.query('combatants').collect());
     expect(docs.every((c) => c.hp === c.hpMax)).toBe(true);
     // Una sola instancia.
@@ -217,7 +217,7 @@ describe('encuentros preparados (T07)', () => {
     );
   });
 
-  test('"Tirar PG" falla si el monstruo no tiene fórmula', async () => {
+  test('"Tirar PV" falla si el monstruo no tiene fórmula', async () => {
     const w = await world();
     const id = await w.master.as.mutation(api.monsters.create, {
       name: 'Sin fórmula',
@@ -234,7 +234,7 @@ describe('encuentros preparados (T07)', () => {
     ).rejects.toThrow(/fórmula/);
   });
 
-  test('editar nombre y PG de una instancia, con validación', async () => {
+  test('editar nombre y PV de una instancia, con validación', async () => {
     const w = await world();
     const { master, encounterId } = w;
     const r = await master.as.mutation(api.encounters.addMonsters, {
@@ -252,10 +252,10 @@ describe('encuentros preparados (T07)', () => {
     expect(c).toMatchObject({ name: 'Snaga', hp: 14 });
     await expect(
       master.as.mutation(api.encounters.updateCombatant, { combatantId, hp: 0 }),
-    ).rejects.toThrow(/PG/);
+    ).rejects.toThrow(/PV/);
     await expect(
       master.as.mutation(api.encounters.updateCombatant, { combatantId, hp: 1000 }),
-    ).rejects.toThrow(/PG/);
+    ).rejects.toThrow(/PV/);
     await expect(
       master.as.mutation(api.encounters.updateCombatant, { combatantId, name: ' ' }),
     ).rejects.toThrow(/nombre/);

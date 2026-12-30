@@ -26,6 +26,7 @@ import {
   requireActive,
   requireMasterOrOwner,
 } from './access';
+import { damageText } from './damage';
 import { d20Args, describeD20, resolveD20, signed } from './d20';
 import { rng } from './rng';
 import {
@@ -175,7 +176,7 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
       critical,
       damageType: type,
     };
-    privateText = `${c.name}: ${what}, ${roll.total}${type ? ` de ${type}` : ''} (${roll.formula}${critical ? ', crítico' : ''}; ${origin}).`;
+    privateText = `${c.name}: ${what}, ${roll.total}${type ? ` de daño${damageText(type)}` : ''} (${roll.formula}${critical ? ', crítico' : ''}; ${origin}).`;
     publicBody = `${c.name}: ${what}, ${roll.total}${critical ? ' (crítico)' : ''} (${origin}).`;
     result = {
       total: roll.total,

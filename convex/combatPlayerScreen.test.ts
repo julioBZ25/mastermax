@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from 'vitest';
+import srdConditions from '../data/srd/conditions.json';
 import { api } from './_generated/api';
 import { setTestRng } from './lib/combat/rng';
-import { shortConditionText } from './rules/conditions';
+import { CONDITION_SUMMARIES } from './rules/conditions';
 import {
   byName,
   combatWorld,
@@ -65,17 +66,6 @@ describe('playerView para la pantalla del jugador (T11)', () => {
 
   test('los estados llevan su descripción corta y el pendiente de un estado, su nombre', async () => {
     const w = await combatWorld();
-    await w.t.run((ctx) =>
-      ctx.db.insert('conditionsSrd', {
-        srdKey: 'restrained',
-        nameEs: 'Apresado',
-        nameEn: 'Restrained',
-        description:
-          'Mientras tengas el estado de apresado, experimentarás los siguientes efectos:\nVelocidad 0. Tu velocidad es 0 y no puede aumentar.\nOtra cosa. Más texto.',
-        hasLevels: false,
-        searchText: 'apresado',
-      }),
-    );
     await startRounds(w);
     const lyra = await idOf(w, 'Lyra');
     await w.master.as.mutation(api.combat.addCondition, {
@@ -94,7 +84,7 @@ describe('playerView para la pantalla del jugador (T11)', () => {
     const mine = (await w.ana.as.query(api.combat.playerView, { encounterId: w.encounterId }))!;
     const c = mine.combatants.find((x) => x.name === 'Lyra')!;
     expect(c.conditions.map((k) => k.description)).toEqual([
-      'Velocidad 0.',
+      'Velocidad 0. Atacas con desventaja, te atacan con ventaja y tienes desventaja en salvaciones de DES.',
       'Suma 1d4 a sus tiradas.',
     ]);
     if (c.kind !== 'pc') throw new Error('Lyra es un PJ');
@@ -113,12 +103,10 @@ describe('playerView para la pantalla del jugador (T11)', () => {
     expect('hp' in g || 'hpMax' in g || 'ac' in g).toBe(false);
   });
 
-  test('shortConditionText: primera frase del primer efecto', () => {
-    expect(shortConditionText('Intro.\nNo puedes ver. Y además falla todo.\nOtro.')).toBe(
-      'No puedes ver.',
-    );
-    expect(shortConditionText('Solo una línea sin punto')).toBe('Solo una línea sin punto');
-    expect(shortConditionText('Intro\n' + 'a'.repeat(300), 20)).toHaveLength(20);
+  test('las 15 claves de data/srd/conditions.json tienen resumen', () => {
+    expect(srdConditions).toHaveLength(15);
+    for (const c of srdConditions) expect(CONDITION_SUMMARIES[c.srdKey], c.srdKey).toBeTruthy();
+    expect(Object.keys(CONDITION_SUMMARIES)).toHaveLength(15);
   });
 });
 

@@ -172,7 +172,7 @@ export function Bestiario() {
                       <span className={styles.stats}>
                         <span>VD {m.cr}</span>
                         <span>CA {m.ac}</span>
-                        <span>PG {m.hp}</span>
+                        <span>PV {m.hp}</span>
                       </span>
                     </span>
                   </div>
@@ -316,7 +316,7 @@ function SrdPanel({ full }: { full: boolean }) {
                 <span className={styles.cardText}>
                   <span className={styles.cardName}>{m.name}</span>
                   <span className={ui.meta}>
-                    {m.type} · VD {m.cr} · CA {m.ac} · PG {m.hp}
+                    {m.type} · VD {m.cr} · CA {m.ac} · PV {m.hp}
                   </span>
                   {m.copies > 0 ? (
                     <span className={styles.tags}>

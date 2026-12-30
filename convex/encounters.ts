@@ -373,7 +373,7 @@ export const addMonsters = mutation({
   },
 });
 
-/** Cambia el nombre o los PG de una instancia preparada (los PG fijan también el máximo). */
+/** Cambia el nombre o los PV de una instancia preparada (los PV fijan también el máximo). */
 export const updateCombatant = mutation({
   args: {
     combatantId: v.id('combatants'),
@@ -395,7 +395,7 @@ export const updateCombatant = mutation({
     }
     if (hp !== undefined) {
       if (!Number.isInteger(hp) || hp < MONSTER_LIMITS.hpMin || hp > MONSTER_LIMITS.hpMax) {
-        return fail(`Los PG deben estar entre ${MONSTER_LIMITS.hpMin} y ${MONSTER_LIMITS.hpMax}.`);
+        return fail(`Los PV deben estar entre ${MONSTER_LIMITS.hpMin} y ${MONSTER_LIMITS.hpMax}.`);
       }
       patch.hp = hp;
       patch.hpMax = hp;
@@ -405,7 +405,7 @@ export const updateCombatant = mutation({
 });
 
 /**
- * "Tirar PG": tira la fórmula de PG del monstruo en el servidor, una vez por instancia.
+ * "Tirar PV": tira la fórmula de PV del monstruo en el servidor, una vez por instancia.
  * Con `monsterId`, todas las instancias de ese monstruo; con `combatantId`, solo esa.
  */
 export const rollHp = mutation({
@@ -429,10 +429,10 @@ export const rollHp = mutation({
     for (const c of targets) {
       const monster = c.monsterId === undefined ? null : await ctx.db.get('monsters', c.monsterId);
       if (monster?.hpFormula === undefined) {
-        return fail('Este monstruo no tiene fórmula de PG para tirar.');
+        return fail('Este monstruo no tiene fórmula de PV para tirar.');
       }
       const total = rollDice(monster.hpFormula);
-      if (total === null) return fail('Este monstruo no tiene fórmula de PG para tirar.');
+      if (total === null) return fail('Este monstruo no tiene fórmula de PV para tirar.');
       const hp = Math.min(Math.max(total, MONSTER_LIMITS.hpMin), MONSTER_LIMITS.hpMax);
       await ctx.db.patch('combatants', c._id, { hp, hpMax: hp });
       rolled.push({ combatantId: c._id, hp });

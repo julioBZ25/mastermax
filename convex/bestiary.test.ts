@@ -64,7 +64,7 @@ describe('bestiario propio (T07)', () => {
     ]);
   });
 
-  test('valida nombre, CA, PG, características y dados en el servidor', async () => {
+  test('valida nombre, CA, PV, características y dados en el servidor', async () => {
     const { ana } = await world();
     const bad = async (patch: Record<string, unknown>, msg: RegExp) =>
       await expect(ana.as.mutation(api.monsters.create, { ...base, ...patch })).rejects.toThrow(
@@ -75,8 +75,8 @@ describe('bestiario propio (T07)', () => {
     await bad({ ac: 0 }, /CA/);
     await bad({ ac: 31 }, /CA/);
     await bad({ ac: 10.5 }, /CA/);
-    await bad({ hp: 0 }, /PG/);
-    await bad({ hp: 1000 }, /PG/);
+    await bad({ hp: 0 }, /PV/);
+    await bad({ hp: 1000 }, /PV/);
     await bad(
       { abilities: { str: 0, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } },
       /característica/,
@@ -85,7 +85,7 @@ describe('bestiario propio (T07)', () => {
       { abilities: { str: 31, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } },
       /característica/,
     );
-    await bad({ hpFormula: 'mucho' }, /PG/);
+    await bad({ hpFormula: 'mucho' }, /PV/);
     await bad({ cr: '31' }, /VD/);
     await bad({ actions: [{ name: 'Golpe', description: '', damage: 'fuerte' }] }, /dados/);
     await bad({ actions: [{ name: '', description: '' }] }, /nombre/);

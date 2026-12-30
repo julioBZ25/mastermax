@@ -156,7 +156,7 @@ export function parseMonsterInput(raw: RawMonsterInput) {
   if (name === '') return fail('El monstruo necesita un nombre.');
   if (name.length > L.nameMax) return fail(`El nombre admite hasta ${L.nameMax} letras.`);
   const ac = int(raw.ac, 'La CA', L.acMin, L.acMax);
-  const hp = int(raw.hp, 'Los PG', L.hpMin, L.hpMax);
+  const hp = int(raw.hp, 'Los PV', L.hpMin, L.hpMax);
   const cr = raw.cr === undefined ? '0' : raw.cr.trim();
   if (!(CR_VALUES as readonly string[]).includes(cr)) return fail('El VD no es válido.');
   const abilities = raw.abilities ?? { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
@@ -173,7 +173,7 @@ export function parseMonsterInput(raw: RawMonsterInput) {
   if (raw.xp !== undefined) xp = int(raw.xp, 'Los PX', 0, 1_000_000);
   let hpFormula: string | undefined;
   if (raw.hpFormula !== undefined && raw.hpFormula.trim() !== '') {
-    hpFormula = dice(raw.hpFormula, 'La fórmula de PG');
+    hpFormula = dice(raw.hpFormula, 'La fórmula de PV');
   }
   return {
     name,

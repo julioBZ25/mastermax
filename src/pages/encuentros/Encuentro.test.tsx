@@ -219,7 +219,7 @@ describe('constructor de encuentros', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Solo caben 5 más');
   });
 
-  it('oculta, revela la CA, tira los PG, edita y quita una instancia', async () => {
+  it('oculta, revela la CA, tira los PV, edita y quita una instancia', async () => {
     const user = userEvent.setup();
     setEncounter([inst('c1', 'Guerrero goblin A'), inst('c2', 'Guerrero goblin B')]);
     renderAt('/campanas/k1/encuentros/e1');
@@ -235,18 +235,18 @@ describe('constructor de encuentros', () => {
       combatantId: 'c2',
       revealed: true,
     });
-    await user.click(screen.getByRole('button', { name: 'Tirar PG de todos: Guerrero goblin' }));
+    await user.click(screen.getByRole('button', { name: 'Tirar PV de todos: Guerrero goblin' }));
     expect(mutationMocks.get('encounters:rollHp')).toHaveBeenLastCalledWith({
       encounterId: 'e1',
       monsterId: 'm1',
     });
-    await user.click(screen.getByRole('button', { name: 'Tirar PG de Guerrero goblin B' }));
+    await user.click(screen.getByRole('button', { name: 'Tirar PV de Guerrero goblin B' }));
     expect(mutationMocks.get('encounters:rollHp')).toHaveBeenLastCalledWith({
       encounterId: 'e1',
       combatantId: 'c2',
     });
 
-    const hp = screen.getByLabelText('PG de Guerrero goblin A');
+    const hp = screen.getByLabelText('PV de Guerrero goblin A');
     await user.clear(hp);
     await user.type(hp, '14');
     await user.tab();

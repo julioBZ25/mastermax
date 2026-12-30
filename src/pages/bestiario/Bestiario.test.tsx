@@ -81,13 +81,13 @@ beforeEach(() => {
 });
 
 describe('lista del bestiario', () => {
-  it('muestra tarjetas con VD, CA y PG, y la etiqueta de copia del SRD', async () => {
+  it('muestra tarjetas con VD, CA y PV, y la etiqueta de copia del SRD', async () => {
     renderAt('/bestiario');
     expect(await screen.findByRole('heading', { name: 'Bestiario' })).toBeInTheDocument();
     const card = screen.getByText('Guerrero goblin').closest('li')!;
     expect(within(card).getByText('VD 1/4')).toBeInTheDocument();
     expect(within(card).getByText('CA 15')).toBeInTheDocument();
-    expect(within(card).getByText('PG 10')).toBeInTheDocument();
+    expect(within(card).getByText('PV 10')).toBeInTheDocument();
     expect(within(card).getByText('Basado en SRD 5.2.1')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Editar Guerrero goblin' })).toHaveAttribute(
       'href',
@@ -171,9 +171,9 @@ describe('editor de monstruos', () => {
     await user.type(screen.getByLabelText('Tipo'), 'Monstruosidad');
     await user.clear(screen.getByLabelText('Clase de armadura (CA)'));
     await user.type(screen.getByLabelText('Clase de armadura (CA)'), '14');
-    await user.clear(screen.getByLabelText('Puntos de golpe (PG)'));
-    await user.type(screen.getByLabelText('Puntos de golpe (PG)'), '30');
-    await user.type(screen.getByLabelText('Fórmula de PG'), '4d8+8');
+    await user.clear(screen.getByLabelText('Puntos de golpe (PV)'));
+    await user.type(screen.getByLabelText('Puntos de golpe (PV)'), '30');
+    await user.type(screen.getByLabelText('Fórmula de PV'), '4d8+8');
     expect(screen.getByText(/De 12 a 40/)).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Valor de desafío (VD)'), '1/2');
     await user.click(screen.getByRole('button', { name: 'Añadir acción' }));

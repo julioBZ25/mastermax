@@ -161,6 +161,25 @@ describe('daño y curación (§6.5)', () => {
     expect(await conditionsOf(w, lyra)).toHaveLength(0);
   });
 
+  test.each([
+    ['cortante', 'daño con Cimitarra, 8 de daño cortante (1d8+3; '],
+    ['fuego', 'daño con Cimitarra, 8 de daño de fuego (1d8+3; '],
+    [undefined, 'daño con Cimitarra, 8 (1d8+3; '],
+  ])('el registro de una tirada de daño (%s) se lee bien', async (damageType, text) => {
+    const w = await combatWorld();
+    await startRounds(w);
+    fixRng([5]);
+    await w.ana.as.mutation(api.combat.roll, {
+      encounterId: w.encounterId,
+      combatantId: await idOf(w, 'Lyra'),
+      kind: 'damage',
+      label: 'Cimitarra',
+      formula: '1d8+3',
+      damageType,
+    });
+    expect((await privateTexts(w)).join('\n')).toContain(text);
+  });
+
   test('permisos: el jugador daña/cura a PJ (propio u otro), a un monstruo solo con una tirada suya', async () => {
     const w = await combatWorld();
     await startRounds(w);

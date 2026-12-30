@@ -181,7 +181,7 @@ export function draftToArgs(d: Draft) {
   return {
     name: d.name.trim(),
     ac: toInt(d.ac, 'La CA'),
-    hp: toInt(d.hp, 'Los PG'),
+    hp: toInt(d.hp, 'Los PV'),
     hpFormula: d.hpFormula.trim() || undefined,
     type: d.type.trim() || undefined,
     size: d.size.trim() || undefined,
@@ -412,7 +412,7 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
               />
             </label>
             <label className={ui.field}>
-              Puntos de golpe (PG)
+              Puntos de golpe (PV)
               <input
                 className={ui.input}
                 type="number"
@@ -424,7 +424,7 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
               />
             </label>
             <label className={ui.field}>
-              Fórmula de PG
+              Fórmula de PV
               <input
                 className={ui.input}
                 value={draft.hpFormula}
@@ -436,7 +436,7 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
                 <span className={ui.meta}>
                   De {Math.max(1, range.min)} a {range.max}.{' '}
                   <button type="button" className={ui.link} onClick={useAverage}>
-                    Usar el promedio como PG
+                    Usar el promedio como PV
                   </button>
                 </span>
               ) : null}

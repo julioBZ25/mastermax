@@ -90,7 +90,8 @@ export function SpellSheet({ spell, sheet, blocked, onClose, onCast }: Props) {
             {d.description.split('\n').map((p, i) => (
               <p key={i}>{p}</p>
             ))}
-            {d.scaling ? (
+            {/* En el SRD la descripción ya termina con este texto. */}
+            {d.scaling && !d.description.includes(d.scaling) ? (
               <p>
                 <b>A nivel superior.</b> {d.scaling}
               </p>

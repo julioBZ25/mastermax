@@ -35,6 +35,8 @@ import {
 import { SpellSheet, spellIds } from './SpellSheet';
 import styles from './player.module.css';
 
+const SRD_SCALING_HEADING = /^Con un espacio de conjuro de nivel superior\.\s*/;
+
 type TabProps = {
   me: Me;
   sheet: Sheet | undefined;
@@ -149,7 +151,10 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
         `Los objetivos tiran salvación de ${name}${dc === null ? '' : ` contra tu CD ${dc}`}.`,
       );
     }
-    if (upcast && r.spell.scaling) bits.push(`A nivel superior: ${r.spell.scaling}`);
+    if (upcast && r.spell.scaling) {
+      // El texto del SRD trae su propio encabezado; no lo repetimos.
+      bits.push(`A nivel superior: ${r.spell.scaling.replace(SRD_SCALING_HEADING, '')}`);
+    }
     openDice({
       type: 'attack',
       actor: { id: me._id, name: me.name },

@@ -89,7 +89,7 @@ export function MonsterDetail() {
                 <span>{m.ac}</span>
               </div>
               <div className={styles.bigStat}>
-                <small>PG</small>
+                <small>PV</small>
                 <span>{m.hp}</span>
                 {m.hpFormula ? <small>({m.hpFormula})</small> : null}
               </div>

@@ -221,18 +221,18 @@ function Builder({ data }: { data: EncounterData }) {
                     <button
                       type="button"
                       className={ui.btn}
-                      aria-label={`Tirar PG de todos: ${g.title}`}
+                      aria-label={`Tirar PV de todos: ${g.title}`}
                       onClick={() =>
                         void act(
                           () =>
                             g.monsterId
                               ? rollHp({ encounterId, monsterId: g.monsterId })
                               : Promise.resolve(),
-                          'PG tirados.',
+                          'PV tirados.',
                         )
                       }
                     >
-                      <Icon name="dice" size={18} /> Tirar PG (todos)
+                      <Icon name="dice" size={18} /> Tirar PV (todos)
                     </button>
                   ) : null}
                 </div>
@@ -402,7 +402,7 @@ function InstanceRow({
           inputMode="numeric"
           min={1}
           max={999}
-          aria-label={`PG de ${c.name}`}
+          aria-label={`PV de ${c.name}`}
           value={hp}
           onChange={(e) => setHp(e.target.value)}
           onBlur={saveHp}
@@ -433,10 +433,10 @@ function InstanceRow({
           <button
             type="button"
             className={`${ui.btn} ${styles.iconBtn}`}
-            aria-label={`Tirar PG de ${c.name}`}
+            aria-label={`Tirar PV de ${c.name}`}
             onClick={() => void act(() => rollHp({ encounterId, combatantId: c._id }))}
           >
-            <Icon name="dice" size={18} /> Tirar PG
+            <Icon name="dice" size={18} /> Tirar PV
           </button>
         ) : null}
         <button
@@ -562,7 +562,7 @@ function AddMonsters({
               <span className={styles.cardText}>
                 <span className={styles.cardName}>{m.name}</span>
                 <span className={ui.meta}>
-                  {m.type} · VD {m.cr} · CA {m.ac} · PG {m.hp}
+                  {m.type} · VD {m.cr} · CA {m.ac} · PV {m.hp}
                 </span>
                 <span className={styles.tags}>
                   <span className={`${styles.tag} ${m.source === 'own' ? styles.tagOwn : ''}`}>
