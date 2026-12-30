@@ -223,6 +223,28 @@
   color: var(--mana-hi);
 }
 
+/* Chip de reacción (§6.11): 44px de alto, se toque o no. */
+.reaction {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--bronze);
+  border-radius: 22px;
+  background: var(--stone-2);
+  color: var(--text);
+  font: 600 13px var(--font-ui);
+}
+
+button.reaction {
+  cursor: pointer;
+}
+
+.reactionUsed {
+  border-color: var(--edge);
+  color: var(--text-3);
+}
+
 .condText {
   margin: 4px 0 0;
   font-size: var(--fs-meta);

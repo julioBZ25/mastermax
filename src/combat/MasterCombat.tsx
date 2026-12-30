@@ -17,6 +17,7 @@ import { InitiativePhase } from './InitiativePhase';
 import { TurnBar } from './TurnBar';
 import { afterNextTurn, moveBy, type Combatant, type MasterView } from './model';
 import { primaryName } from './names';
+import { reactionStateOf } from './reaction';
 import { errorText, useGameAction } from './useGameAction';
 import styles from './combat.module.css';
 
@@ -214,6 +215,13 @@ function Screen({
     [combatants, terms],
   );
 
+  // Fuera de su turno, atacar puede gastar la reacción (§6.11).
+  const roller = dice === null ? undefined : combatants.find((c) => c._id === dice.actor.id);
+  const diceReaction =
+    inRounds && roller !== undefined && roller._id !== currentId
+      ? reactionStateOf(roller)
+      : undefined;
+
   async function onEnd() {
     setEndError(null);
     try {
@@ -288,6 +296,7 @@ function Screen({
           request={dice}
           targets={targets}
           master
+          reaction={diceReaction}
           onClose={() => setDice(null)}
         />
       ) : null}

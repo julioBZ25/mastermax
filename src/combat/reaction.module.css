@@ -1,0 +1,37 @@
+/* Casilla de reacción (DISENO §10). */
+.reaction {
+  margin: 10px 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+  font-size: 15px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.row input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--bronze);
+}
+
+.note {
+  margin: 4px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+
+.warn {
+  margin: 8px 0;
+  font-size: var(--fs-meta);
+  color: #ffb4a8;
+}

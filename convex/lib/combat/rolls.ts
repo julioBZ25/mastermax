@@ -28,6 +28,7 @@ import {
 } from './access';
 import { damageText } from './damage';
 import { d20Args, describeD20, resolveD20, signed } from './d20';
+import { requireRounds, spendReaction } from './reaction';
 import { rng } from './rng';
 import {
   addUnconscious,
@@ -193,6 +194,8 @@ export const rollArgs = {
   physicalDice: v.optional(v.number()),
   // Salvación o prueba contra una CD.
   dc: v.optional(v.number()),
+  // Ataque fuera de turno: gasta la reacción al tirar (§6.11).
+  useReaction: v.optional(v.boolean()),
   ...d20Args,
 };
 
@@ -203,6 +206,10 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
   await requireMasterOrOwner(ctx, actor, c);
   if (!actor.isMaster && hasPending(c, 'death')) {
     return fail('Antes debes tirar la salvación contra muerte.');
+  }
+  if (args.useReaction === true) {
+    if (args.kind !== 'attack') return fail('Solo un ataque puede gastar la reacción.');
+    requireRounds(actor);
   }
   const target =
     args.targetCombatantId === undefined
@@ -347,6 +354,11 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
   }
 
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
+  if (args.useReaction === true) {
+    const note = await spendReaction(tx, c);
+    privateText = joinBi([privateText, note]);
+    publicBody = joinBi([publicBody, note]);
+  }
   const eventId = await tx.log({
     type: 'roll',
     subjectCombatantId: c._id,

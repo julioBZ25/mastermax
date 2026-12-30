@@ -57,6 +57,8 @@ function person(id: string, name: string, over: Record<string, unknown> = {}) {
     attacks: [],
     traits: NO_TRAITS,
     conditions: [],
+    reactionUsed: false,
+    reactions: [],
     ...over,
   };
 }
@@ -783,6 +785,8 @@ describe('diálogo de dados', () => {
       source: 'app',
       mode: 'normal',
       physical: undefined,
+      // El goblin ataca en el turno de Lyra: gasta su reacción (§6.11).
+      useReaction: true,
     });
     expect(await within(dlg).findByText('(15 + 4 · dado de la app)')).toBeInTheDocument();
     expect(within(dlg).getByTestId('d20')).toHaveTextContent('15');
@@ -1220,5 +1224,132 @@ describe('términos en inglés (§9.3)', () => {
     expect(mutation('roll')).toHaveBeenCalledWith(
       expect.objectContaining({ label: 'Cimitarra', labelEn: 'Scimitar' }),
     );
+  });
+});
+
+describe('reacciones (§6.11)', () => {
+  const view = (current: string, over: Record<string, unknown> = {}) =>
+    setView({
+      current,
+      combatants: [
+        person('lyra', 'Lyra'),
+        monster('g1', 'Guerrero goblin A', {
+          reactions: [{ name: 'Parada', text: 'Suma 2 a su CA.' }],
+          ...over,
+        }),
+      ],
+    });
+  async function attack(user: ReturnType<typeof userEvent.setup>) {
+    renderAt();
+    await pick(user, /goblin A/);
+    await user.click(screen.getByRole('button', { name: 'Tirar Cimitarra' }));
+    return screen.getByRole('dialog');
+  }
+  const box = (dlg: HTMLElement) =>
+    within(dlg).queryByRole('checkbox', { name: 'Usar su reacción' });
+  const rollIt = async (user: ReturnType<typeof userEvent.setup>, dlg: HTMLElement) => {
+    await user.click(within(dlg).getByRole('button', { name: 'Sin objetivo' }));
+    await user.click(within(dlg).getByRole('button', { name: 'Tirar en la app' }));
+  };
+
+  it('en su turno no hay casilla', async () => {
+    const user = userEvent.setup();
+    view('g1');
+    const dlg = await attack(user);
+    expect(box(dlg)).not.toBeInTheDocument();
+  });
+
+  it('fuera de turno está marcada; desmarcada no manda useReaction', async () => {
+    const user = userEvent.setup();
+    view('lyra');
+    const dlg = await attack(user);
+    expect(box(dlg)).toBeChecked();
+    await user.click(box(dlg)!);
+    mutation('roll').mockResolvedValueOnce({ eventId: 'a', kept: 9, rolls: [9], total: 13 });
+    await rollIt(user, dlg);
+    expect(mutation('roll').mock.calls[0]![0].useReaction).toBeUndefined();
+    expect(box(dlg)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ reactionUsed: true }, 'Ya usó su reacción; vuelve al empezar su turno.', null],
+    [
+      { conditions: [{ _id: 'x', conditionKey: 'stunned', duration: { kind: 'none' } }] },
+      'No puede reaccionar: tiene 0 PV o un estado que incluye Incapacitado.',
+      false,
+    ],
+  ])('avisa sin bloquear (%#)', async (over, warning, checked) => {
+    const user = userEvent.setup();
+    view('lyra', over);
+    const dlg = await attack(user);
+    expect(within(dlg).getByText(warning)).toBeInTheDocument();
+    if (checked === null) expect(box(dlg)).not.toBeInTheDocument();
+    else expect(box(dlg)).not.toBeChecked();
+    expect(within(dlg).getByRole('button', { name: 'Sin objetivo' })).toBeEnabled();
+  });
+
+  it('el chip del panel gasta y devuelve; la franja marca solo la usada', async () => {
+    const user = userEvent.setup();
+    view('g1');
+    renderAt();
+    await user.click(await screen.findByRole('button', { name: 'Reacción disponible' }));
+    expect(mutation('setReaction')).toHaveBeenCalledWith({ combatantId: 'g1', used: true });
+    expect(within(strip()).queryByRole('button', { name: /reacción usada/ })).toBeNull();
+    view('g1', { reactionUsed: true });
+    act(() => useSettingsStore.setState({ terms: 'en' }));
+    act(() => useSettingsStore.setState({ terms: 'es' }));
+    expect(within(strip()).getByRole('button', { name: /reacción usada/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reacción usada' }));
+    expect(mutation('setReaction')).toHaveBeenLastCalledWith({ combatantId: 'g1', used: false });
+  });
+
+  it('"Usar" de una reacción de la ficha manda su nombre; sin reacciones no hay sección', async () => {
+    const user = userEvent.setup();
+    view('g1');
+    renderAt();
+    const section = await screen.findByRole('region', { name: 'Reacciones' });
+    expect(section).toHaveTextContent('Suma 2 a su CA.');
+    await user.click(within(section).getByRole('button', { name: 'Usar Parada' }));
+    expect(mutation('setReaction')).toHaveBeenCalledWith({
+      combatantId: 'g1',
+      used: true,
+      label: 'Parada',
+      labelEn: undefined,
+    });
+    await pick(user, /Lyra/);
+    expect(screen.queryByRole('region', { name: 'Reacciones' })).not.toBeInTheDocument();
+  });
+
+  it('en inglés no mezcla idiomas', async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ terms: 'en' });
+    setBilingual();
+    queryResults.set('catalog:monsterTextEn', {
+      actions: [
+        { name: 'Multiattack', text: 'Two attacks.' },
+        { name: 'Scimitar', text: 'Melee attack.' },
+      ],
+      reactions: [{ name: 'Parry', text: 'Adds 2 to its AC.' }],
+    });
+    const combatants = (
+      queryResults.get('combat:masterView') as { combatants: Record<string, unknown>[] }
+    ).combatants;
+    Object.assign(combatants[1]!, {
+      reactions: [{ name: 'Parada', text: 'Suma 2 a su CA.' }],
+      reactionUsed: true,
+      monsterId: 'm1',
+    });
+    renderAt();
+    const list = await screen.findByRole('list', { name: 'Initiative order' });
+    await user.click(within(list).getByRole('button', { name: /Goblin Warrior A/ }));
+    const section = screen.getByRole('region', { name: 'Reactions' });
+    expect(section).toHaveTextContent('Adds 2 to its AC.');
+    expect(screen.getByRole('button', { name: 'Reaction used' })).toBeInTheDocument();
+    expect(spanishLeftovers(OWN)).toEqual([]);
+    await user.click(within(section).getByRole('button', { name: 'Use Parry' }));
+    expect(mutation('setReaction')).toHaveBeenCalledWith(
+      expect.objectContaining({ label: 'Parada', labelEn: 'Parry' }),
+    );
+    useSettingsStore.setState({ terms: 'es' });
   });
 });

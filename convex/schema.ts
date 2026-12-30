@@ -308,6 +308,8 @@ export default defineSchema({
     stable: v.optional(v.boolean()),
     dead: v.optional(v.boolean()),
     pending: v.optional(v.array(pendingValidator)),
+    // §6.11: reacción ya gastada. `undefined` = disponible.
+    reactionUsed: v.optional(v.boolean()),
   })
     .index('by_encounter', ['encounterId'])
     .index('by_character', ['characterId'])

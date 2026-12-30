@@ -8,6 +8,8 @@ import { spellValueLabel } from '../../content/phrases/catalog';
 import { COMBAT_PHRASES, damageTypeName, useCombatPhrases } from '../../content/phrases/combat';
 import { useTerms } from '../../content/terms';
 import ui from '../../ui/ui.module.css';
+import { useReactionChoice, type ReactionState } from '../reaction';
+import { ReactionRow } from '../ReactionRow';
 import type { SheetSpell, Sheet } from './model';
 import styles from './player.module.css';
 import { toFeet } from '../../content/distance';
@@ -17,6 +19,9 @@ type Props = {
   sheet: Sheet;
   /** Hay una salvación contra muerte pendiente: no se puede lanzar. */
   blocked: boolean;
+  /** Mi reacción, con el combate en rondas (§6.11). */
+  reaction: ReactionState | undefined;
+  offTurn: boolean;
   onClose: () => void;
   /**
    * Lanza el conjuro con el espacio elegido (`castLevel`); `undefined` para los trucos.
@@ -26,11 +31,18 @@ type Props = {
     spell: SheetSpell,
     castLevel: number | undefined,
     scalingEn: string | null | undefined,
+    useReaction: boolean | undefined,
   ) => Promise<void>;
 };
 
+/** ¿El tiempo de lanzamiento (guardado en español, o escrito a mano) es una reacción? */
+const isReactionTime = (time: string) => /^\s*(1\s+)?(reacci[oó]n|reaction)/i.test(time);
+
 /** Hoja inferior con el detalle completo de un conjuro y "Lanzar" (DISENO §8). */
-export function SpellSheet({ spell, sheet, blocked, onClose, onCast }: Props) {
+export function SpellSheet(props: Props) {
+  const { spell, sheet, blocked, offTurn, onClose, onCast } = props;
+  const reaction = offTurn || isReactionTime(spell.time) ? props.reaction : undefined;
+  const reactionChoice = useReactionChoice(reaction);
   const full = useQuery(api.catalog.getSpell, { source: spell.source, id: spell.id });
   const levels = availableCastLevels(sheet.slots, spell.level);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -68,7 +80,8 @@ export function SpellSheet({ spell, sheet, blocked, onClose, onCast }: Props) {
   async function cast() {
     setBusy(true);
     try {
-      await onCast(spell, spell.level > 0 ? level : undefined, en?.scaling);
+      const castLevel = spell.level > 0 ? level : undefined;
+      await onCast(spell, castLevel, en?.scaling, reactionChoice.send);
     } finally {
       setBusy(false);
     }
@@ -152,6 +165,13 @@ export function SpellSheet({ spell, sheet, blocked, onClose, onCast }: Props) {
           <p className={styles.block} role="status" style={{ marginTop: 12 }}>
             {p.blocked}
           </p>
+        ) : null}
+        {reaction !== undefined ? (
+          <ReactionRow
+            state={reaction}
+            checked={reactionChoice.checked}
+            onChange={reactionChoice.setChecked}
+          />
         ) : null}
         <div className={styles.acts}>
           <button

@@ -24,6 +24,7 @@ import {
   setTempHpArgs,
 } from './lib/combat/damage';
 import { endConcentrationAction, endConcentrationArgs } from './lib/combat/concentration';
+import { setReactionAction, setReactionArgs } from './lib/combat/reaction';
 import { resolvePendingAction, resolvePendingArgs, rollAction, rollArgs } from './lib/combat/rolls';
 import {
   addCombatantAction,
@@ -92,6 +93,7 @@ export const endConcentration = mutation({
   handler: endConcentrationAction,
 });
 export const castSpell = mutation({ args: castSpellArgs, handler: castSpellAction });
+export const setReaction = mutation({ args: setReactionArgs, handler: setReactionAction });
 export const setSlotUsed = mutation({ args: setSlotUsedArgs, handler: setSlotUsedAction });
 export const resolvePending = mutation({ args: resolvePendingArgs, handler: resolvePendingAction });
 export const undo = mutation({ args: undoArgs, handler: undoAction });
@@ -229,6 +231,8 @@ async function masterExtras(ctx: QueryCtx, c: Doc<'combatants'>) {
     sub: c.kind === 'pc' ? 'Personaje' : 'Monstruo',
     attacks: [] as AttackView[],
     traits: { resist: [] as string[], vuln: [] as string[], immune: [] as string[] },
+    // Reacciones de la ficha del monstruo (§6.11). El inglés lo pide la pantalla, como en los ataques.
+    reactions: [] as { name: string; text: string }[],
   };
   if (c.kind === 'monster' && c.monsterId !== undefined) {
     const m = await ctx.db.get('monsters', c.monsterId);
@@ -239,6 +243,7 @@ async function masterExtras(ctx: QueryCtx, c: Doc<'combatants'>) {
       sub: `${m.type} · VD ${m.cr}`,
       attacks: m.actions.map(attackOf).filter((a): a is AttackView => a !== null),
       traits: { resist: m.resist, vuln: m.vuln, immune: m.immune },
+      reactions: (m.reactions ?? []).map((r) => ({ name: r.name, text: r.description })),
     };
   }
   if (c.kind === 'pc' && c.characterId !== undefined) {
@@ -275,6 +280,7 @@ export const masterView = query({
       orderOf(combatants).map(async (c) => ({
         ...c,
         nameEn: c.nameEn ?? null,
+        reactionUsed: c.reactionUsed === true,
         concentrationEn:
           c.concentration === undefined ? null : await spellNameEn(ctx, c, c.concentration),
         conditions: await activeConditions(ctx, c._id),
@@ -352,6 +358,8 @@ export const playerView = query({
           deathSaves: { successes: c.deathSaves.successes, failures: c.deathSaves.failures },
           stable: c.stable === true,
           dead: c.dead === true,
+          // Solo la de los PJ: la de los monstruos es cosa del Master (§6.11).
+          reactionUsed: c.reactionUsed === true,
           concentration: c.concentration,
           concentrationEn:
             c.concentration === undefined ? null : await spellNameEn(ctx, c, c.concentration),

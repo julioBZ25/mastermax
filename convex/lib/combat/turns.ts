@@ -43,6 +43,8 @@ export async function startTurn(
     await removeCondition(tx, cond);
     describeExpiry(all, cond, log);
   }
+  // Recupera la reacción al empezar su turno (§6.11), en el mismo evento.
+  await tx.patch('combatants', c._id, { reactionUsed: undefined });
   const fresh = (await tx.ctx.db.get('combatants', c._id))!;
   if (
     fresh.kind === 'pc' &&

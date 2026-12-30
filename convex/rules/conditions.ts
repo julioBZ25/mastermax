@@ -33,7 +33,8 @@ export function conditionName(key: string, custom?: { name: string }): string {
 
 /** Estados que incluyen Incapacitado: al recibirlos se rompe la concentración (§6.10). */
 const INCAPACITATING = ['incapacitated', 'unconscious', 'paralyzed', 'petrified', 'stunned'];
-export const breaksConcentration = (key: string) => INCAPACITATING.includes(key);
+export const includesIncapacitated = (key: string) => INCAPACITATING.includes(key);
+export const breaksConcentration = includesIncapacitated;
 
 export type Duration =
   | { kind: 'none' }

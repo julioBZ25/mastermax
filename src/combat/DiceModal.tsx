@@ -18,6 +18,8 @@ import type { TokenView } from '../tokens/keys';
 import { Token } from '../tokens/Token';
 import { signed } from './model';
 import { D20 } from './D20';
+import { useReactionChoice, type ReactionState } from './reaction';
+import { ReactionRow } from './ReactionRow';
 import { useGameAction } from './useGameAction';
 import styles from './dice.module.css';
 import ui from '../ui/ui.module.css';
@@ -66,6 +68,8 @@ export type DiceRequest =
       note?: string | null;
       /** Conjuros de salvación o impacto automático: no hay d20, se empieza por el daño. */
       damageOnly?: boolean;
+      /** Viene de un conjuro: la reacción ya se preguntó al lanzarlo (§6.11). */
+      fromSpell?: boolean;
     }
   | {
       type: 'initiative';
@@ -129,11 +133,21 @@ type Props = {
   targets?: DiceTarget[];
   /** Cambia el aviso cuando no quedan enemigos. */
   master?: boolean;
+  /** La reacción de quien tira. Solo llega en rondas y fuera de su turno (§6.11). */
+  reaction?: ReactionState;
   onClose: () => void;
 };
 
 /** Diálogo único de tiradas (DISENO §10): objetivo, ventaja, dado de la app o físico, daño y aplicar. */
-export function DiceModal({ encounterId, request, targets = [], master = false, onClose }: Props) {
+export function DiceModal({
+  encounterId,
+  request,
+  targets = [],
+  master = false,
+  reaction,
+  onClose,
+}: Props) {
+  const reactionChoice = useReactionChoice(reaction);
   const titleId = useId();
   const t = useTerms();
   const p = useCombatPhrases();
@@ -212,6 +226,21 @@ export function DiceModal({ encounterId, request, targets = [], master = false, 
   useEffect(() => {
     firstRef.current?.focus();
   }, [phase]);
+
+  const reactionRow =
+    reaction !== undefined &&
+    request.type === 'attack' &&
+    !damageOnly &&
+    request.fromSpell !== true &&
+    d20 === null ? (
+      <ReactionRow
+        state={reaction}
+        master={master}
+        checked={reactionChoice.checked}
+        onChange={reactionChoice.setChecked}
+        note
+      />
+    ) : null;
 
   const shown = dmg !== null ? dmg.total : d20 !== null ? d20.kept : null;
 
@@ -294,6 +323,7 @@ export function DiceModal({ encounterId, request, targets = [], master = false, 
             bonus: request.bonus,
             dc: request.type === 'check' ? request.dc : undefined,
             targetCombatantId: request.type === 'attack' ? (chosen ?? undefined) : undefined,
+            useReaction: reactionRow === null ? undefined : reactionChoice.send,
             ...base,
           }),
         );
@@ -479,6 +509,7 @@ export function DiceModal({ encounterId, request, targets = [], master = false, 
           {phase === 'target' ? (
             <>
               <h4 className={styles.h4}>{damageOnly ? p.whoAffected : p.whoAttack}</h4>
+              {reactionRow}
               {targetRows()}
               <button
                 ref={options.length === 0 ? firstRef : undefined}
@@ -538,6 +569,7 @@ export function DiceModal({ encounterId, request, targets = [], master = false, 
 
           {phase === 'd20' ? (
             <>
+              {reactionRow}
               {noAdvantage ? null : (
                 <div className={styles.modes} role="group" aria-label={p.modesGroup}>
                   {MODES.map((value) => (

@@ -37,6 +37,7 @@ import {
   type Sheet,
   type SheetSpell,
 } from './model';
+import { reactionStateOf } from '../reaction';
 import { SpellSheet, spellIds } from './SpellSheet';
 import styles from './player.module.css';
 import { toFeet, toFeetMaybe } from '../../content/distance';
@@ -50,6 +51,8 @@ type TabProps = {
   /** Salvación contra muerte pendiente: todo lo demás queda deshabilitado. */
   blocked: boolean;
   openDice: (r: DiceRequest) => void;
+  inRounds: boolean;
+  isMine: boolean;
 };
 
 function Loading() {
@@ -121,7 +124,7 @@ export function ActionsTab({ me, sheet, blocked, openDice }: TabProps) {
 
 /* Hechizos ------------------------------------------------------------------ */
 
-export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
+export function SpellsTab({ me, sheet, blocked, openDice, inRounds, isMine }: TabProps) {
   const setSlotUsed = useMutation(api.combat.setSlotUsed);
   const castSpell = useMutation(api.combat.castSpell);
   const { run, dialog } = useGameAction();
@@ -148,6 +151,7 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
     spell: SheetSpell,
     castLevel: number | undefined,
     scalingEn: string | null | undefined,
+    useReaction: boolean | undefined,
   ) {
     // Los textos que responde el servidor están en español: en inglés se arman aquí.
     const shownName = t.spell(spell).primary;
@@ -158,6 +162,7 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
           ...spellIds(spell),
           castLevel,
           replaceConcentration: o.replaceConcentration,
+          useReaction,
         }),
       t.lang === 'en'
         ? {
@@ -192,6 +197,7 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
       damageType: r.spell.damageType ?? null,
       note: bits.join(' ') || null,
       damageOnly: r.spell.resolution !== 'attack',
+      fromSpell: true,
     });
   }
 
@@ -264,6 +270,8 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
           spell={open}
           sheet={sheet}
           blocked={blocked}
+          reaction={inRounds ? reactionStateOf(me) : undefined}
+          offTurn={!isMine}
           onClose={() => setOpenKey(null)}
           onCast={cast}
         />

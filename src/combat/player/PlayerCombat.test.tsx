@@ -1097,3 +1097,128 @@ describe('términos en inglés (§9.3)', () => {
     expect(screen.getByText('Lyra recibe 4 de daño.')).toBeInTheDocument();
   });
 });
+
+describe('reacciones (§6.11)', () => {
+  const box = () => within(modalOf()).queryByRole('checkbox', { name: 'Usar mi reacción' });
+  async function attack(user: ReturnType<typeof userEvent.setup>) {
+    view();
+    await user.click(screen.getByRole('button', { name: /Daga/ }));
+  }
+
+  it('en mi turno no hay casilla', async () => {
+    const user = userEvent.setup();
+    await attack(user);
+    expect(box()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['otro', { current: 'g1' }],
+    ['enemigo oculto', { current: null, enemyTurn: true }],
+  ])('fuera de turno (%s) está marcada y manda useReaction', async (_, turn) => {
+    const user = userEvent.setup();
+    setView(turn);
+    await attack(user);
+    expect(box()).toBeChecked();
+    await user.click(within(modalOf()).getByRole('button', { name: 'Sin objetivo' }));
+    expect(box()).toBeChecked();
+    mutation('roll').mockResolvedValueOnce({ eventId: 'a', kept: 9, rolls: [9], total: 14 });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('roll')).toHaveBeenCalledWith(expect.objectContaining({ useReaction: true }));
+    expect(box()).not.toBeInTheDocument();
+  });
+
+  it('a 0 PV avisa y empieza desmarcada; gastada no hay casilla', async () => {
+    const user = userEvent.setup();
+    setView({ current: 'g1', combatants: [lyra({ hp: 0 }), mon('g1', 'Goblin')] });
+    await attack(user);
+    expect(box()).not.toBeChecked();
+    expect(modalOf()).toHaveTextContent('No puedes reaccionar');
+    // Lo que elige se conserva aunque el estado cambie con el diálogo abierto.
+    await user.click(box()!);
+    setView({ current: 'g1', combatants: [lyra(), mon('g1', 'Goblin')] });
+    act(() => useSettingsStore.setState({ terms: 'en' }));
+    act(() => useSettingsStore.setState({ terms: 'es' }));
+    await user.click(within(modalOf()).getByRole('button', { name: 'Sin objetivo' }));
+    // Ya puede reaccionar, y la casilla sigue como la dejó.
+    expect(box()).toBeChecked();
+    expect(modalOf()).not.toHaveTextContent('No puedes reaccionar');
+    setView({ current: 'g1', combatants: [lyra({ reactionUsed: true }), mon('g1', 'Goblin')] });
+    // El mock no es reactivo: cambiar de idioma y volver repinta la pantalla.
+    act(() => useSettingsStore.setState({ terms: 'en' }));
+    act(() => useSettingsStore.setState({ terms: 'es' }));
+    expect(box()).not.toBeInTheDocument();
+    expect(modalOf()).toHaveTextContent('Ya usaste tu reacción');
+  });
+
+  it('el chip gasta la reacción; usada no se toca; en la ronda 0 no está', async () => {
+    const user = userEvent.setup();
+    const { unmount } = view();
+    await user.click(screen.getByRole('button', { name: 'Reacción disponible' }));
+    expect(mutation('setReaction')).toHaveBeenCalledWith({ combatantId: 'lyra', used: true });
+    unmount();
+    setView({ combatants: [lyra({ reactionUsed: true })] });
+    const used = view();
+    expect(screen.getByText('Reacción usada')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reacción usada' })).not.toBeInTheDocument();
+    used.unmount();
+    setView({ round: 0 });
+    view();
+    expect(screen.queryByText('Reacción disponible')).not.toBeInTheDocument();
+  });
+
+  it('el conjuro lanzado fuera de turno la gasta y el diálogo no vuelve a preguntar', async () => {
+    const user = userEvent.setup();
+    setView({ current: 'g1' });
+    view();
+    await user.click(screen.getByRole('tab', { name: 'Hechizos' }));
+    await user.click(screen.getByRole('button', { name: /Rayo de escarcha/ }));
+    expect(box()).toBeChecked();
+    mutation('castSpell').mockResolvedValueOnce({
+      spell: {
+        name: 'Rayo de escarcha',
+        level: 0,
+        resolution: 'attack',
+        damage: '1d8',
+        damageType: 'frío',
+      },
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: /^Lanzar/ }));
+    expect(mutation('castSpell')).toHaveBeenCalledWith(
+      expect.objectContaining({ useReaction: true }),
+    );
+    await screen.findByRole('heading', { name: '¿A quién atacas?' });
+    expect(box()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Acción', false],
+    ['Reacción, que llevas a cabo al ser atacado', true],
+  ])('en mi turno, un conjuro con tiempo "%s" muestra la casilla: %s', async (time, shown) => {
+    const user = userEvent.setup();
+    setSheet({ spells: [SPELL({ time })] });
+    view();
+    await user.click(screen.getByRole('tab', { name: 'Hechizos' }));
+    await user.click(screen.getByRole('button', { name: /Bola de fuego/ }));
+    expect(box() !== null).toBe(shown);
+  });
+
+  it('en inglés no mezcla idiomas', async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ terms: 'en' });
+    setSheet({
+      attacks: [
+        { name: 'Dagger', bonus: 5, damage: '1d4+3', damageType: 'perforante', note: null },
+      ],
+      spells: [],
+      features: '',
+    });
+    setView({ current: 'g1', combatants: [lyra({ hp: 0 }), mon('g1', 'Goblin')] });
+    queryResults.set('combat:playerLog', []);
+    view();
+    expect(screen.getByRole('button', { name: 'Reaction available' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Dagger/ }));
+    expect(within(modalOf()).getByRole('checkbox', { name: 'Use my Reaction' })).not.toBeChecked();
+    expect(spanishLeftovers()).toEqual([]);
+    useSettingsStore.setState({ terms: 'es' });
+  });
+});

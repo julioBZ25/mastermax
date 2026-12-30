@@ -262,15 +262,32 @@ export function HpControl({ me, onActed }: { me: Me; onActed?: () => void }) {
 
 /* 5. Estados y concentración ----------------------------------------------- */
 
-export function Conditions({ me }: { me: Me }) {
+export function Conditions({ me, inRounds }: { me: Me; inRounds: boolean }) {
+  const setReaction = useMutation(api.combat.setReaction);
+  const { run, dialog } = useGameAction();
   const t = useTerms();
   const p = useCombatPhrases();
   const condLabel = (c: PCond) =>
     t.condition(c.conditionKey, c.custom) + (c.level !== undefined ? ` ${c.level}` : '');
-  if (me.conditions.length === 0 && me.concentration === undefined) return null;
+  if (!inRounds && me.conditions.length === 0 && me.concentration === undefined) return null;
   return (
     <section aria-label={p.conditions}>
       <ul className={styles.conds}>
+        {inRounds ? (
+          <li>
+            {me.reactionUsed ? (
+              <span className={`${styles.reaction} ${styles.reactionUsed}`}>{p.reactionUsed}</span>
+            ) : (
+              <button
+                type="button"
+                className={styles.reaction}
+                onClick={() => void run(() => setReaction({ combatantId: me._id, used: true }))}
+              >
+                {p.reactionAvailable}
+              </button>
+            )}
+          </li>
+        ) : null}
         {me.conditions.map((c, i) => (
           <li key={`${c.conditionKey}-${i}`}>
             <span className={styles.pill}>
@@ -300,6 +317,7 @@ export function Conditions({ me }: { me: Me }) {
           </li>
         ) : null}
       </ul>
+      {dialog}
     </section>
   );
 }

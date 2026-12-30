@@ -7,6 +7,7 @@ import { useTerms } from '../../content/terms';
 import { ToastProvider } from '../../ui/Toast';
 import { DiceModal, type DiceRequest } from '../DiceModal';
 import { primaryName } from '../names';
+import { reactionStateOf } from '../reaction';
 import { useGameAction } from '../useGameAction';
 import { afterEndTurn, diceTargets, findMe, pendingOf, turnState, type PlayerView } from './model';
 import { ActionsTab, SheetTab, SpellsTab, TableTab } from './Tabs';
@@ -120,6 +121,12 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
         encounterId={encounterId}
         request={dice.request}
         targets={targets}
+        // Fuera de mi turno (también el de un enemigo oculto), atacar puede gastar la reacción.
+        reaction={
+          me !== undefined && view.encounter.round >= 1 && state !== 'mine'
+            ? reactionStateOf(me)
+            : undefined
+        }
         onClose={() => setDice(null)}
       />
     );
@@ -156,7 +163,14 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
           ? p.passingTurn
           : waiting;
 
-  const tabProps = { me, sheet, blocked, openDice };
+  const tabProps = {
+    me,
+    sheet,
+    blocked,
+    openDice,
+    inRounds: view.encounter.round >= 1,
+    isMine,
+  };
 
   return (
     <main className={styles.screen}>
@@ -167,7 +181,7 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
           {setup ? <InitiativeCard view={view} me={me} openDice={openDice} /> : null}
           <Hero me={me} sheet={sheet} mine={isMine} />
           <HpControl me={me} />
-          <Conditions me={me} />
+          <Conditions me={me} inRounds={view.encounter.round >= 1} />
           <Pending me={me} openDice={openDice} />
         </div>
 

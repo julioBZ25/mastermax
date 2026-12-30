@@ -10,6 +10,7 @@ import {
   requireActive,
   requireMasterOrOwner,
 } from './access';
+import { requireRounds, spendReaction } from './reaction';
 import { hasPending, orphanDependents, pendingWithout, pub } from './state';
 import { NOTHING, bi, joinBi, nameOf, spellBi } from './text';
 import { CombatTx } from './tx';
@@ -22,6 +23,8 @@ export const castSpellArgs = {
   castLevel: v.optional(v.number()),
   // Confirma que termina la concentración actual para empezar otra (§6.7).
   replaceConcentration: v.optional(v.boolean()),
+  // Lanzado fuera de turno o como reacción: la gasta en el mismo evento (§6.11).
+  useReaction: v.optional(v.boolean()),
 };
 
 type SpellInfo = Pick<
@@ -68,6 +71,7 @@ export async function castSpellAction(ctx: MutationCtx, args: ObjectType<typeof 
     return fail('Antes debes tirar la salvación contra muerte.');
   }
 
+  if (args.useReaction === true) requireRounds(actor);
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   // Espacios: se gastan directamente en el personaje (§6.10). Los monstruos no gastan.
   let spent: number | null = null;
@@ -125,6 +129,7 @@ export async function castSpellAction(ctx: MutationCtx, args: ObjectType<typeof 
     spent === null
       ? NOTHING
       : bi(` (gasta un espacio de nivel ${spent})`, ` (expends a level ${spent} spell slot)`);
+  const reaction = args.useReaction === true ? await spendReaction(tx, c) : NOTHING;
   const eventId = await tx.log({
     type: 'spell_cast',
     subjectCombatantId: c._id,
@@ -137,8 +142,9 @@ export async function castSpellAction(ctx: MutationCtx, args: ObjectType<typeof 
       concentration: spell.concentration,
       replaced,
     },
-    publicText: pub(c, joinBi([cast, dot, tail])),
-    privateText: joinBi([cast, slotNote, dot, tail]),
+    // La reacción de un monstruo no sale en el registro público (§6.11).
+    publicText: pub(c, joinBi([cast, dot, tail, c.kind === 'pc' ? reaction : NOTHING])),
+    privateText: joinBi([cast, slotNote, dot, tail, reaction]),
   });
   return {
     eventId,

@@ -291,6 +291,19 @@ Base: SRD 5.2.1 (reglas de 2024). Toda regla automática debe poder **anularse a
 
 **Aleatoriedad:** las tiradas digitales usan `crypto.getRandomValues` del entorno de Convex con rechazo para evitar sesgo (§10.4). Los tests inyectan un generador fijo.
 
+### 6.11 Reacciones y ataques de oportunidad
+La app no tiene mapa: **la mesa dice cuándo toca** un ataque de oportunidad y la app lo resuelve. No se pregunta a nadie "¿reaccionas?" ni se detiene el turno.
+- Cada combatiente tiene **una reacción**. Está disponible al empezar el combate, se gasta al usarla y **vuelve al inicio de su turno**. Gastarla nunca cambia de quién es el turno.
+- **Atacar fuera de turno** (jugador o monstruo del Master), con el combate en rondas: el diálogo muestra "Usar mi reacción" ("Usar su reacción" para el Master), ya marcado, con la nota "Un ataque de oportunidad es cuerpo a cuerpo.". Se puede desmarcar. Se gasta al tirar el d20, acierte o falle. En el turno propio no aparece.
+- **Lanzar un conjuro** fuera de turno, o uno cuyo tiempo de lanzamiento es una reacción (también en el turno propio): la misma casilla en el detalle del conjuro. Se gasta al lanzarlo; la tirada que sigue no vuelve a preguntar.
+- **Avisa, no bloquea:** si ya la gastó, en lugar de la casilla sale "Ya usó su reacción; vuelve al empezar su turno.". Si tiene 0 PV o un estado que incluye Incapacitado, sale "No puede reaccionar: tiene 0 PV o un estado que incluye Incapacitado." y la casilla empieza desmarcada. En los dos casos se puede tirar igualmente.
+- **A mano:** un jugador puede gastar la suya (rasgos que no son un ataque). El Master puede gastar o devolver la de cualquiera.
+- **Reacciones de la ficha del monstruo** (Parada…): el Master las ve en el panel del combatiente, con su texto y un botón "Usar" que gasta la reacción. La app no aplica su efecto.
+- **Efectos sobre un ataque ya tirado** (Escudo, Parada): la app no recalcula el acierto. Si ya no acierta, quien ataca cierra sin aplicar el daño.
+- **Quién lo ve:** la reacción de los PJ la ven todos; la de los monstruos, solo el Master. El nombre de una reacción de monstruo solo va en el texto privado.
+- **Deshacer:** gastar la reacción va en el mismo evento que el ataque o el conjuro; al deshacerlo, vuelve.
+- Destrabarse, el alcance y el movimiento los controla la mesa.
+
 ---
 
 ## 7. Información oculta (lo que ve cada uno)

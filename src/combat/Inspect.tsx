@@ -4,7 +4,7 @@ import { api } from '../../convex/_generated/api';
 import { adjustDamage } from '../../convex/rules/hp';
 import { DAMAGE_TYPES } from '../../convex/rules/sheet';
 import { useCombatPhrases } from '../content/phrases/combat';
-import { useTerms } from '../content/terms';
+import { useTerms, type TermsLang } from '../content/terms';
 import { Token } from '../tokens/Token';
 import { DualName } from '../ui/DualName';
 import { Icon } from '../ui/icons';
@@ -53,7 +53,10 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
     c.concentration === undefined ? undefined : inLang(t, c.concentration, c.concentrationEn);
   const spellTerm = (spell: string) =>
     spell === c.concentration ? (concentration ?? spell) : spell;
-  const attacks = useAttacks(c);
+  const texts = useMonsterTexts(c);
+  const attacks = attacksOf(c, texts, t.lang);
+  const reactions = reactionsOf(c, texts, t.lang);
+  const setReaction = useMutation(api.combat.setReaction);
   const applyDamage = useMutation(api.combat.applyDamage);
   const heal = useMutation(api.combat.heal);
   const setTempHp = useMutation(api.combat.setTempHp);
@@ -301,6 +304,14 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
         </button>
       </div>
 
+      <button
+        type="button"
+        className={`${styles.reactionChip} ${c.reactionUsed ? styles.reactionSpent : ''}`}
+        onClick={() => void run(() => setReaction({ combatantId: c._id, used: !c.reactionUsed }))}
+      >
+        {c.reactionUsed ? p.reactionUsed : p.reactionAvailable}
+      </button>
+
       <ConditionsPanel view={view} combatant={c} />
 
       {c.concentration !== undefined ? (
@@ -418,6 +429,40 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
         )}
       </section>
 
+      {reactions.length > 0 ? (
+        <section aria-label={p.reactions}>
+          <h4 className={styles.h4}>{p.reactions}</h4>
+          <ul className={styles.reactionList}>
+            {reactions.map((r, i) => (
+              <li key={i}>
+                <div>
+                  <b>{r.shown}</b>
+                  <p className={styles.metaText}>{toFeet(r.text, t.lang)}</p>
+                </div>
+                <button
+                  type="button"
+                  className={ui.btn}
+                  aria-label={p.useNamed(r.shown)}
+                  disabled={texts.loading}
+                  onClick={() =>
+                    void run(() =>
+                      setReaction({
+                        combatantId: c._id,
+                        used: true,
+                        label: r.name,
+                        labelEn: r.nameEn,
+                      }),
+                    )
+                  }
+                >
+                  {p.use}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <details className={styles.manual}>
         <summary>{p.manual}</summary>
         <div className={styles.line}>
@@ -498,11 +543,10 @@ type ShownAttack = Combatant['attacks'][number] & {
 };
 
 /**
- * Ataques del panel (§9.3). Los textos en inglés de un monstruo se consultan solo para el
- * seleccionado, con cualquier ajuste: la tirada envía siempre su nombre en inglés al registro.
- * Sin texto en inglés (`null`), o en español, se muestra lo guardado.
+ * Textos de la ficha del monstruo (§9.3). El inglés se consulta solo para el seleccionado, con
+ * cualquier ajuste: el registro recibe siempre el nombre en inglés.
  */
-function useAttacks(c: Combatant): ShownAttack[] {
+function useMonsterTexts(c: Combatant) {
   const t = useTerms();
   const args =
     c.kind === 'monster' && c.monsterId !== undefined ? { id: c.monsterId as string } : 'skip';
@@ -510,6 +554,16 @@ function useAttacks(c: Combatant): ShownAttack[] {
   const en = useQuery(api.catalog.monsterTextEn, args);
   // En inglés, mientras llega no se enseña el español.
   const loading = t.lang === 'en' && args !== 'skip' && (stored === undefined || en === undefined);
+  return { stored, en, loading };
+}
+type MonsterTexts = ReturnType<typeof useMonsterTexts>;
+
+/** Ataques del panel. Sin texto en inglés (`null`), o en español, se muestra lo guardado. */
+function attacksOf(
+  c: Combatant,
+  { stored, en, loading }: MonsterTexts,
+  lang: TermsLang,
+): ShownAttack[] {
   // `c.attacks` son las acciones con bono, en el mismo orden.
   const actions = (stored?.actions ?? [])
     .map((a, i) => ({ ...a, i }))
@@ -519,13 +573,27 @@ function useAttacks(c: Combatant): ShownAttack[] {
     const text = action === undefined ? null : (en?.actions[action.i] ?? null);
     if (loading) return { ...a, note: null, shown: '…', loading };
     if (text === null) return { ...a, shown: a.name, loading };
-    if (t.lang === 'es') return { ...a, shown: a.name, nameEn: text.name, loading };
+    if (lang === 'es') return { ...a, shown: a.name, nameEn: text.name, loading };
     return {
       ...a,
       note: a.note === null ? null : text.text,
       shown: text.name,
       nameEn: text.name,
       loading,
+    };
+  });
+}
+
+/** Reacciones de la ficha, en el orden del monstruo (igual que su texto en inglés). */
+function reactionsOf(c: Combatant, { en, loading }: MonsterTexts, lang: TermsLang) {
+  return c.reactions.map((r, i) => {
+    const text = en?.reactions?.[i] ?? null;
+    const english = lang === 'en' && text !== null;
+    return {
+      name: r.name,
+      nameEn: text?.name,
+      shown: loading ? '…' : english ? text.name : r.name,
+      text: loading ? '' : english ? text.text : r.text,
     };
   });
 }

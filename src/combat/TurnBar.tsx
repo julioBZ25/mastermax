@@ -193,7 +193,10 @@ export function TurnBar({ view, selectedId, onSelect, onNext, onUndo, onReorder 
                   .join(' ')}
                 aria-pressed={c._id === selectedId}
                 aria-current={on ? 'true' : undefined}
-                aria-label={p.chip(primaryName(t, c), on, c.hidden, status)}
+                aria-label={
+                  p.chip(primaryName(t, c), on, c.hidden, status) +
+                  (c.reactionUsed ? p.reactionUsedSuffix : '')
+                }
                 title={p.chipTitle}
                 onClick={() => {
                   if (!suppressClick.current) onSelect(c._id);
@@ -218,6 +221,15 @@ export function TurnBar({ view, selectedId, onSelect, onNext, onUndo, onReorder 
                   ) : status === 'defeated' || status === 'dead' ? (
                     <span className={styles.badge} aria-hidden="true">
                       <Icon name="skull" size={14} />
+                    </span>
+                  ) : null}
+                  {c.reactionUsed ? (
+                    <span
+                      className={`${styles.badge} ${styles.badgeReaction}`}
+                      title={p.reactionUsed}
+                      aria-hidden="true"
+                    >
+                      <Icon name="bolt" size={14} />
                     </span>
                   ) : null}
                 </span>

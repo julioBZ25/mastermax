@@ -133,6 +133,7 @@ Top to bottom:
   - danger text `#ff8a80` with `rgba(201,47,56,.5)` border; heal text `#7fe0ae` with `rgba(63,191,127,.5)` border.
   - icon buttons: 40–44px square.
 - **Inputs/selects**: stone-2, 1px `--edge`, radius 8, 16px text, focus ring 2px `--bronze-hi`.
+- **Reaction chip**: same shape as the condition pill, 44px tap height. Available: 1px `--bronze` border, `--text`, "Reacción disponible". Used: 1px `--edge` border, `--text-3`, "Reacción usada". Player: in the header next to the conditions. Master: in the inspect panel (toggles). On the Master's turn strip, only a USED reaction shows, as a small badge on the portrait with an accessible name.
 - **Condition pill**: stone-2, 1px `rgba(224,80,63,.55)`, text `#ffb4a8`, 13px Barlow 600; the remaining rounds in a small circle badge (Barlow Condensed, `--hp` background, white). The concentration pill uses mana colors.
 - **Toast**: top-center (not bottom), stone-1, 1px bronze border, Barlow 600 15px, slides down 200ms; auto-hide 3.5s.
 - Focus visible everywhere: 2px `--bronze-hi` outline, offset 2px.
@@ -145,6 +146,7 @@ Top to bottom:
 - Under the die, result lines: "Ataque **21**" (number Barlow Condensed 700 22px) with the breakdown in text-2 (16 + 5 · dado de la app).
 - Choice: two side-by-side cards (one column under 400px): "Tirar en la app" (primary button) | "Mi dado físico" (input + ghost button "Usar"). Same element ids and behavior as today.
 - **Target step first** (attacks and damage spells): heading "¿A quién atacas?", then full-width target rows (min-height 52px, stone-2, 1px `--edge`): token 32px, name, and on the right the status word (player view) or "CA · PV" (Master view). Groups "Enemigos" and "Aliados". One tap selects and advances. Last row: "Sin objetivo" (ghost).
+- **Reaction row** (attacks outside the actor's turn): between the heading and the target rows, a checkbox row (min-height 44px, stone-2, 1px `--edge`, 15px text) with the 13px text-2 note under it. It stays visible until the d20 is rolled. Warnings use `#ffb4a8` text, no icon-only meaning.
 - After choosing: a "Contra **Goblin A**" line under the title, with a "Cambiar" button until the first die is rolled.
 - After the d20: "Acierta" in heal green or "Falla" in `#ff8a80`. On a miss: "Cerrar" primary, "Tirar daño igualmente" ghost.
 - Apply: danger button "Aplicar 7 a Goblin A" + "Cambiar objetivo" (reopens the rows), then "Cerrar" (ghost).

@@ -213,6 +213,14 @@
   color: var(--text-2);
 }
 
+/* Reacción usada (§6.11): arriba a la izquierda, lejos de la calavera y el ojo. */
+.badge.badgeReaction {
+  top: -2px;
+  left: -2px;
+  right: auto;
+  bottom: auto;
+}
+
 .siHid .portrait,
 .siHid .nm {
   opacity: 0.4;
@@ -519,6 +527,47 @@
   width: 22px;
   height: 22px;
   accent-color: var(--bronze);
+}
+
+/* Chip de reacción y reacciones de la ficha (§6.11) */
+.reactionChip {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--bronze);
+  border-radius: 22px;
+  background: var(--stone-2);
+  color: var(--text);
+  font: 600 13px var(--font-ui);
+  cursor: pointer;
+}
+
+.reactionChip.reactionSpent {
+  border-color: var(--edge);
+  color: var(--text-3);
+}
+
+.reactionList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reactionList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reactionList div {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Estados */
