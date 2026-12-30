@@ -16,7 +16,8 @@
     "srd:check": "node scripts/srd/check.mjs",
     "srd:import": "node scripts/srd/import.mjs",
     "latency": "node scripts/latency.mjs",
-    "acceptance": "node scripts/acceptance.mjs"
+    "acceptance": "node scripts/acceptance.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
