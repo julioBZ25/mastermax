@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTerms } from '../../../content/terms';
 import { LIMITS, abilityMod, formatBonus, proficiencyBonus } from '../../../rules/sheet';
 import ui from '../../../ui/ui.module.css';
 import styles from '../personajes.module.css';
@@ -15,6 +16,8 @@ type Props = {
 /** Paso 3: PV máximos, CA, velocidad, iniciativa (por defecto el mod. de DES) y competencia. */
 export function Combate({ character, onSave, onBack }: Props) {
   const dexMod = abilityMod(character.abilities.dex);
+  const t = useTerms();
+  const dex = t.abilityShort('dex');
   // Si el paso 3 ya se guardó antes, se respeta el valor guardado; si no, se propone el mod. de DES.
   const alreadySaved = character.editorStep > 3;
   const [hpMax, setHpMax] = useState(String(character.hpMax));
@@ -24,8 +27,8 @@ export function Combate({ character, onSave, onBack }: Props) {
 
   async function submit() {
     await onSave({
-      hpMax: toInt(hpMax, 'Los PV máximos'),
-      ac: toInt(ac, 'La CA'),
+      hpMax: toInt(hpMax, `Los ${t.hp} máximos`),
+      ac: toInt(ac, `La ${t.ac}`),
       speed: toNum(speed, 'La velocidad'),
       initMod: toInt(init, 'La iniciativa'),
     });
@@ -34,14 +37,20 @@ export function Combate({ character, onSave, onBack }: Props) {
   return (
     <StepShell
       title="Combate"
-      intro="Los PV actuales empiezan en el máximo."
+      intro={`Los ${t.hp} actuales empiezan en el máximo.`}
       onSubmit={submit}
       onBack={onBack}
     >
       <div className={styles.fields}>
-        <NumField label="PV máximos" value={hpMax} onChange={setHpMax} min={1} max={LIMITS.hpMax} />
         <NumField
-          label="Clase de armadura (CA)"
+          label={`${t.hp} máximos`}
+          value={hpMax}
+          onChange={setHpMax}
+          min={1}
+          max={LIMITS.hpMax}
+        />
+        <NumField
+          label={`${t.armorClass} (${t.ac})`}
           value={ac}
           onChange={setAc}
           min={LIMITS.acMin}
@@ -64,7 +73,7 @@ export function Combate({ character, onSave, onBack }: Props) {
           max={LIMITS.initMax}
           hint={
             <>
-              Por defecto, el mod. de DES ({formatBonus(dexMod)}).{' '}
+              Por defecto, el mod. de {dex} ({formatBonus(dexMod)}).{' '}
               {init !== String(dexMod) ? (
                 <button
                   type="button"
@@ -72,7 +81,7 @@ export function Combate({ character, onSave, onBack }: Props) {
                   style={{ background: 'none', border: 0, padding: 0, font: 'inherit' }}
                   onClick={() => setInit(String(dexMod))}
                 >
-                  Usar el de DES
+                  Usar el de {dex}
                 </button>
               ) : null}
             </>
@@ -81,9 +90,9 @@ export function Combate({ character, onSave, onBack }: Props) {
       </div>
       <div className={styles.stat}>
         <span>
-          Bono de competencia <span className={ui.meta}>(nivel {character.level})</span>
+          {t.proficiencyBonus} <span className={ui.meta}>(nivel {character.level})</span>
         </span>
-        <b className={styles.num} aria-label="Bono de competencia">
+        <b className={styles.num} aria-label={t.proficiencyBonus}>
           {formatBonus(proficiencyBonus(character.level))}
         </b>
       </div>

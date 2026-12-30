@@ -1,3 +1,4 @@
+import { useTerms } from '../content/terms';
 import { useQuery } from 'convex/react';
 import { Link } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
@@ -10,6 +11,7 @@ import cards from './personajes/personajes.module.css';
 export function Inicio() {
   const me = useQuery(api.profiles.me);
   const characters = useQuery(api.characters.listMine);
+  const t = useTerms();
   const campaigns = useQuery(api.campaigns.listMine);
 
   return (
@@ -58,8 +60,10 @@ export function Inicio() {
                       <span className={cards.cardName}>{c.name}</span>
                       <span className={styles.meta}>
                         {[
-                          c.species,
-                          c.classes.length > 0 ? c.classes.map((k) => k.name).join(' / ') : null,
+                          c.species === null ? null : t.species(c.species),
+                          c.classes.length > 0
+                            ? c.classes.map((k) => t.className(k.name)).join(' / ')
+                            : null,
                           `Nivel ${c.level}`,
                         ]
                           .filter(Boolean)

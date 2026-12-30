@@ -2,6 +2,7 @@ import { useMutation } from 'convex/react';
 import { useState } from 'react';
 import { api } from '../../../convex/_generated/api';
 import { ABILITIES, levelLabel } from '../../content/catalog';
+import { byPrimary, useTerms } from '../../content/terms';
 import {
   SKILLS,
   abilityMod,
@@ -21,7 +22,8 @@ import ui from '../../ui/ui.module.css';
 import { useToast } from '../../ui/Toast';
 import type { DiceRequest } from '../DiceModal';
 import { HpBar } from '../HpBar';
-import { ABILITY_NAME, attackIcon } from '../model';
+import { attackIcon } from '../model';
+import { DualName } from '../../ui/DualName';
 import { useGameAction } from '../useGameAction';
 import {
   monsterStatus,
@@ -117,7 +119,11 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
   const { run, dialog } = useGameAction();
   const toast = useToast();
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const t = useTerms();
   if (sheet === undefined) return <Loading />;
+  const spells = sheet.spells
+    .map((s) => ({ ...s, names: t.spell(s) }))
+    .sort((a, b) => a.level - b.level || byPrimary(a.names, b.names));
 
   const ability =
     sheet.spellAbility !== null && isAbilityKey(sheet.spellAbility) ? sheet.spellAbility : null;
@@ -141,14 +147,16 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
     if (r === undefined) return;
     setOpenKey(null);
     const upcast = castLevel !== undefined && castLevel > spell.level;
-    toast(`Lanzas ${r.spell.name}${upcast ? ` con un espacio de nivel ${castLevel}` : ''}.`);
+    // El servidor devuelve el nombre en español, que es el que queda en el registro.
+    const shownName = t.spell(spell).primary;
+    toast(`Lanzas ${shownName}${upcast ? ` con un espacio de nivel ${castLevel}` : ''}.`);
     const formula = r.spell.damage === undefined ? null : normalizeDamage(r.spell.damage);
     if (formula === null) return;
     const bits: string[] = [];
     if (r.spell.resolution === 'save') {
-      const name = ABILITY_NAME[r.spell.saveAbility ?? ''] ?? 'la salvación';
+      const name = t.ability(r.spell.saveAbility ?? '') ?? 'la salvación';
       bits.push(
-        `Los objetivos tiran salvación de ${name}${dc === null ? '' : ` contra tu CD ${dc}`}.`,
+        `Los objetivos tiran salvación de ${name}${dc === null ? '' : ` contra tu ${t.dc} ${dc}`}.`,
       );
     }
     if (upcast && r.spell.scaling) {
@@ -159,6 +167,7 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
       type: 'attack',
       actor: { id: me._id, name: me.name },
       title: r.spell.name,
+      displayTitle: shownName,
       bonus: atk,
       damage: formula,
       damageType: r.spell.damageType ?? null,
@@ -172,7 +181,7 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
       <Blocked blocked={blocked} />
       {ability !== null && sheet.spells.length > 0 ? (
         <p className={styles.meta}>
-          Ataque de conjuro {formatBonus(atk)} · CD {dc}
+          Ataque de conjuro {formatBonus(atk)} · {t.dc} {dc}
         </p>
       ) : null}
       <div>
@@ -204,12 +213,12 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
         <p className={styles.meta}>{me.name.split(' ')[0]} no conoce conjuros.</p>
       ) : (
         <div className={styles.spells}>
-          {sheet.spells.map((s) => (
+          {spells.map((s) => (
             <button
               key={keyOf(s)}
               type="button"
               className={styles.stile}
-              aria-label={`${s.nameEs}, ${levelLabel(s.level)}`}
+              aria-label={`${s.names.primary}, ${levelLabel(s.level)}`}
               onClick={() => setOpenKey(keyOf(s))}
             >
               <span className={styles.ic}>
@@ -221,9 +230,9 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
               >
                 {s.level === 0 ? 'T' : s.level}
               </span>
-              <span className={styles.t}>{s.nameEs}</span>
+              <DualName names={s.names} primaryClassName={styles.t} />
               <span className={styles.d}>
-                {s.damage ? `${s.damage} ${s.damageType ?? ''}` : s.time}
+                {s.damage ? `${s.damage} ${t.damageType(s.damageType ?? '')}` : s.time}
               </span>
               <span className={styles.src}>{s.source === 'srd' ? 'SRD' : 'Propio'}</span>
             </button>
@@ -324,6 +333,7 @@ export function TableTab({
 /* Hoja ---------------------------------------------------------------------- */
 
 export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
+  const t = useTerms();
   if (sheet === undefined) return <Loading />;
   const actor = { id: me._id, name: me.name };
   const pb = proficiencyBonus(sheet.level);
@@ -334,14 +344,14 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
         <div className={styles.abilities}>
           {ABILITIES.map((a) => (
             <div key={a.key} className={styles.ab}>
-              {a.short}
+              {t.abilityShort(a.key)}
               <b>{formatBonus(abilityMod(sheet.abilities[a.key]))}</b>
               {sheet.abilities[a.key]}
             </div>
           ))}
         </div>
         <p className={styles.meta} style={{ marginTop: 8 }}>
-          Competencia {formatBonus(pb)}
+          {t.proficiency} {formatBonus(pb)}
         </p>
       </section>
       <section aria-labelledby="h-sal">
@@ -357,12 +367,13 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
                   type="button"
                   className={styles.lineBtn}
                   disabled={blocked}
-                  aria-label={`Salvación de ${a.label} ${formatBonus(bonus)}`}
+                  aria-label={`Salvación de ${t.ability(a.key)} ${formatBonus(bonus)}`}
                   onClick={() =>
                     openDice({
                       type: 'check',
                       actor,
                       title: `Salvación de ${a.label}`,
+                      displayTitle: `Salvación de ${t.ability(a.key)}`,
                       rollKind: 'save',
                       bonus,
                     })
@@ -372,7 +383,7 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
                     <span className={styles.mark} aria-hidden="true">
                       {sheet.saveProfs.includes(a.key) ? '●' : ''}
                     </span>
-                    {a.label}
+                    {t.ability(a.key)}
                   </span>
                   <b>{formatBonus(bonus)}</b>
                 </button>
@@ -395,12 +406,13 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
                   type="button"
                   className={styles.lineBtn}
                   disabled={blocked}
-                  aria-label={`${s.label} ${formatBonus(bonus)}`}
+                  aria-label={`${t.skill(s.key)} ${formatBonus(bonus)}`}
                   onClick={() =>
                     openDice({
                       type: 'check',
                       actor,
                       title: s.label,
+                      displayTitle: t.skill(s.key),
                       rollKind: 'check',
                       bonus,
                     })
@@ -410,7 +422,7 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
                     <span className={styles.mark} aria-hidden="true">
                       {rank === 2 ? '◆' : rank === 1 ? '●' : ''}
                     </span>
-                    {s.label}
+                    {t.skill(s.key)}
                   </span>
                   <b>{formatBonus(bonus)}</b>
                 </button>

@@ -90,6 +90,8 @@ function ProfileSection() {
 function DeviceSection() {
   const vibration = useSettingsStore((s) => s.vibration);
   const sound = useSettingsStore((s) => s.sound);
+  const terms = useSettingsStore((s) => s.terms);
+  const setTerms = useSettingsStore((s) => s.setTerms);
   const setVibration = useSettingsStore((s) => s.setVibration);
   const setSound = useSettingsStore((s) => s.setSound);
   return (
@@ -98,12 +100,23 @@ function DeviceSection() {
         Este dispositivo
       </h2>
       <div className={styles.stack}>
-        <label className={styles.field}>
-          Idioma
-          <select className={styles.input} value="es" disabled onChange={() => {}}>
+        <div className={styles.field}>
+          <label htmlFor="ajustes-terminos">Términos del juego</label>
+          <select
+            id="ajustes-terminos"
+            className={styles.input}
+            aria-describedby="ajustes-terminos-ayuda"
+            value={terms}
+            onChange={(e) => setTerms(e.target.value === 'en' ? 'en' : 'es')}
+          >
             <option value="es">Español</option>
+            <option value="en">Inglés</option>
           </select>
-        </label>
+          <p id="ajustes-terminos-ayuda" className={styles.meta}>
+            Para quien tiene el manual en inglés. Cambia siglas y nombres del juego; los menús y las
+            descripciones siguen en español.
+          </p>
+        </div>
         <label className={styles.switchRow}>
           Vibración
           <input

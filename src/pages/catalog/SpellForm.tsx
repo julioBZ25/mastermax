@@ -10,12 +10,15 @@ import {
   SCHOOLS,
   levelLabel,
 } from '../../content/catalog';
+import { useTerms } from '../../content/terms';
+import { SelectOrOther } from '../../ui/SelectOrOther';
 import ui from '../../ui/ui.module.css';
 import styles from './catalog.module.css';
 import { BackLink, Loading, errorText } from './shared';
 
 type Draft = {
   name: string;
+  nameEn: string;
   level: string;
   school: string;
   time: string;
@@ -34,6 +37,7 @@ type Draft = {
 
 const EMPTY: Draft = {
   name: '',
+  nameEn: '',
   level: '1',
   school: 'Evocación',
   time: 'Acción',
@@ -79,6 +83,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
   const [d, setD] = useState<Draft>(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const t = useTerms();
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
 
   async function onSubmit(e: FormEvent) {
@@ -90,8 +95,11 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
     }
     setBusy(true);
     setError(null);
+    // Sin el argumento el servidor conserva lo que haya; vacío lo borra.
+    const nameEn = d.nameEn.trim();
     const args = {
       name: d.name.trim(),
+      ...(nameEn !== '' || initial.nameEn !== '' ? { nameEn } : {}),
       level: Number(d.level),
       school: d.school,
       time: d.time.trim(),
@@ -136,6 +144,17 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
           onChange={(e) => set('name', e.target.value)}
         />
       </label>
+      <label className={ui.field}>
+        Nombre en inglés
+        <input
+          className={ui.input}
+          value={d.nameEn}
+          maxLength={120}
+          placeholder="Opcional"
+          lang="en"
+          onChange={(e) => set('nameEn', e.target.value)}
+        />
+      </label>
       <div className={styles.grid2}>
         <label className={ui.field}>
           Nivel
@@ -160,7 +179,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
           >
             {SCHOOLS.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {t.school(s)}
               </option>
             ))}
           </select>
@@ -245,7 +264,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
             >
               {ABILITIES.map((a) => (
                 <option key={a.key} value={a.key}>
-                  {a.label}
+                  {t.ability(a.key)}
                 </option>
               ))}
             </select>
@@ -262,21 +281,18 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
             onChange={(e) => set('damage', e.target.value)}
           />
         </label>
-        <label className={ui.field}>
-          Tipo de daño
-          <input
-            className={ui.input}
-            value={d.damageType}
-            list="tipos-de-dano"
-            maxLength={40}
-            onChange={(e) => set('damageType', e.target.value)}
-          />
-          <datalist id="tipos-de-dano">
-            {DAMAGE_TYPES.map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
-        </label>
+        <SelectOrOther
+          label="Tipo de daño"
+          otherLabel="Escribe el tipo de daño"
+          emptyLabel="Sin tipo"
+          otherOptionLabel="Otro…"
+          ignoreCase
+          options={DAMAGE_TYPES}
+          labelOf={t.damageType}
+          value={d.damageType}
+          maxLength={40}
+          onChange={(v) => set('damageType', v)}
+        />
       </div>
       <label className={ui.field}>
         Con niveles superiores (escalado)
@@ -329,6 +345,7 @@ export function SpellFormPage() {
             spellId={spell.id}
             initial={{
               name: spell.nameEs,
+              nameEn: spell.nameEn ?? '',
               level: String(spell.level),
               school: spell.school,
               time: spell.time,

@@ -146,3 +146,60 @@ describe('conjuros propios (§9.2)', () => {
     expect(await t.run((ctx) => ctx.db.query('characterSpells').collect())).toHaveLength(0);
   });
 });
+
+describe('nombre en inglés de un conjuro propio (§9.3)', () => {
+  const names = async (
+    as: Awaited<ReturnType<ReturnType<typeof setupTest>['makeUser']>>['as'],
+    search: string,
+  ) => (await as.query(api.catalog.listSpells, { search })).items.map((s) => s.nameEs);
+
+  test('es opcional, se busca por él y llega a la hoja del personaje', async () => {
+    const { t, makeUser } = setupTest();
+    const { as } = await makeUser('Ana');
+    const plain = await as.mutation(api.spells.createCustom, base);
+    expect(await as.query(api.catalog.getSpell, { source: 'custom', id: plain })).toMatchObject({
+      nameEn: null,
+    });
+    const id = await as.mutation(api.spells.createCustom, {
+      ...base,
+      name: 'Aguja',
+      nameEn: '  Frost Needle ',
+    });
+    expect(await names(as, 'needle')).toEqual(['Aguja']);
+    const characterId = await as.mutation(api.characters.create, { name: 'Lía' });
+    await t.run((ctx) =>
+      ctx.db.insert('characterSpells', { characterId, customSpellId: id, prepared: true }),
+    );
+    const sheet = await as.query(api.characters.get, { characterId });
+    expect(sheet!.spells[0]).toMatchObject({ nameEs: 'Aguja', nameEn: 'Frost Needle' });
+  });
+
+  test('un cliente anterior lo conserva al editar; vacío lo borra de verdad', async () => {
+    const { t, makeUser } = setupTest();
+    const { as } = await makeUser('Ana');
+    const spellId = await as.mutation(api.spells.createCustom, {
+      ...base,
+      nameEn: 'Ember Lance',
+    });
+    await as.mutation(api.spells.updateCustom, { spellId, ...base, name: 'Otra lanza' });
+    expect((await t.run((ctx) => ctx.db.get('spellsCustom', spellId)))!.nameEn).toBe('Ember Lance');
+    expect(await names(as, 'ember')).toEqual(['Otra lanza']);
+    await as.mutation(api.spells.updateCustom, { spellId, ...base, nameEn: '' });
+    expect(await t.run((ctx) => ctx.db.get('spellsCustom', spellId))).not.toHaveProperty('nameEn');
+    expect(await names(as, 'ember')).toEqual([]);
+  });
+
+  test('tiene el mismo límite que el nombre y la lista se ordena antes de recortar', async () => {
+    const { makeUser } = setupTest();
+    const { as } = await makeUser('Ana');
+    await expect(
+      as.mutation(api.spells.createCustom, { ...base, nameEn: 'x'.repeat(121) }),
+    ).rejects.toThrow('nombre en inglés');
+    await as.mutation(api.spells.createCustom, { ...base, name: 'Alfa', nameEn: 'Zulu' });
+    await as.mutation(api.spells.createCustom, { ...base, name: 'Zeta', nameEn: 'Alpha' });
+    const first = async (lang?: 'en') =>
+      (await as.query(api.catalog.listSpells, { limit: 1, lang })).items[0]!.nameEs;
+    expect(await first()).toBe('Alfa');
+    expect(await first('en')).toBe('Zeta');
+  });
+});

@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { DAMAGE_TYPES, LIMITS, normalizeDamage } from '../../../rules/sheet';
+import { useTerms } from '../../../content/terms';
 import { Icon } from '../../../ui/icons';
+import { SelectOrOther } from '../../../ui/SelectOrOther';
 import ui from '../../../ui/ui.module.css';
 import styles from '../personajes.module.css';
 import { StepShell, toInt, type CharacterDoc } from '../shared';
@@ -50,6 +52,8 @@ export function Ataques({ character, onSave, onBack }: Props) {
     })),
   );
   const [nextKey, setNextKey] = useState(rows.length);
+  const id = useId();
+  const t = useTerms();
 
   const setRow = (key: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -61,6 +65,7 @@ export function Ataques({ character, onSave, onBack }: Props) {
       if (normalizeDamage(r.damage) === null) {
         throw new Error(`${label}: el daño debe ser como 1d8+3 o 2d6.`);
       }
+      if (r.damageType.trim() === '') throw new Error(`${label}: escribe el tipo de daño.`);
       return {
         name: r.name.trim(),
         bonus: toInt(r.bonus, `${label}, bono`),
@@ -81,80 +86,99 @@ export function Ataques({ character, onSave, onBack }: Props) {
     >
       {rows.length === 0 ? <p className={ui.text}>Aún no hay ataques.</p> : null}
       <ul className={styles.rows}>
-        {rows.map((r, i) => (
-          <li key={r.key} className={styles.item}>
-            <div className={styles.fields}>
-              <label className={`${ui.field} ${styles.full}`}>
-                {`Nombre del ataque ${i + 1}`}
-                <input
-                  className={ui.input}
-                  value={r.name}
-                  maxLength={LIMITS.textMax}
-                  autoComplete="off"
-                  onChange={(e) => setRow(r.key, { name: e.target.value })}
-                />
-              </label>
-              <label className={ui.field}>
-                {`Bono ${i + 1}`}
-                <input
-                  className={ui.input}
-                  type="number"
-                  inputMode="numeric"
-                  value={r.bonus}
-                  onChange={(e) => setRow(r.key, { bonus: e.target.value })}
-                />
-              </label>
-              <label className={ui.field}>
-                {`Daño ${i + 1}`}
-                <input
-                  className={ui.input}
-                  value={r.damage}
-                  placeholder="1d8+3"
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-invalid={normalizeDamage(r.damage) === null}
-                  onChange={(e) => setRow(r.key, { damage: e.target.value })}
-                />
-              </label>
-              <label className={`${ui.field} ${styles.full}`}>
-                {`Tipo de daño ${i + 1}`}
-                <input
-                  className={ui.input}
-                  value={r.damageType}
-                  list="tipos-dano"
-                  maxLength={LIMITS.textMax}
-                  autoComplete="off"
-                  onChange={(e) => setRow(r.key, { damageType: e.target.value })}
-                />
-              </label>
-              <label className={`${ui.field} ${styles.full}`}>
-                {`Nota ${i + 1}`}
-                <input
-                  className={ui.input}
-                  value={r.note}
-                  maxLength={LIMITS.noteMax}
-                  placeholder="Opcional: ataque furtivo, alcance…"
-                  autoComplete="off"
-                  onChange={(e) => setRow(r.key, { note: e.target.value })}
-                />
-              </label>
-            </div>
-            <button
-              type="button"
-              className={`${ui.btn} ${ui.danger}`}
-              onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
-            >
-              Quitar ataque {i + 1}
-            </button>
-          </li>
-        ))}
+        {rows.map((r, i) => {
+          const titleId = `${id}-${r.key}-titulo`;
+          const bonusId = `${id}-${r.key}-bono`;
+          const damageId = `${id}-${r.key}-dano`;
+          return (
+            <li key={r.key}>
+              <div role="group" aria-labelledby={titleId} className={styles.item}>
+                <h3 id={titleId} className={ui.text} style={{ margin: 0 }}>
+                  Ataque {i + 1}
+                </h3>
+                <div className={styles.fields}>
+                  <label className={`${ui.field} ${styles.full}`}>
+                    Nombre
+                    <input
+                      className={ui.input}
+                      value={r.name}
+                      maxLength={LIMITS.textMax}
+                      autoComplete="off"
+                      onChange={(e) => setRow(r.key, { name: e.target.value })}
+                    />
+                  </label>
+                  <div className={ui.field}>
+                    <label htmlFor={bonusId}>Bono de ataque</label>
+                    <input
+                      id={bonusId}
+                      aria-describedby={`${bonusId}-ayuda`}
+                      className={ui.input}
+                      type="number"
+                      inputMode="numeric"
+                      value={r.bonus}
+                      onChange={(e) => setRow(r.key, { bonus: e.target.value })}
+                    />
+                    <p id={`${bonusId}-ayuda`} className={ui.meta}>
+                      Lo que sumas al d20 para acertar: característica +{' '}
+                      {t.lang === 'en' ? t.proficiencyBonus : 'competencia'}.
+                    </p>
+                  </div>
+                  <div className={ui.field}>
+                    <label htmlFor={damageId}>Daño</label>
+                    <input
+                      id={damageId}
+                      aria-describedby={`${damageId}-ayuda`}
+                      className={ui.input}
+                      value={r.damage}
+                      placeholder="1d8+3"
+                      autoCapitalize="none"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={normalizeDamage(r.damage) === null}
+                      onChange={(e) => setRow(r.key, { damage: e.target.value })}
+                    />
+                    <p id={`${damageId}-ayuda`} className={ui.meta}>
+                      Dados + característica, sin{' '}
+                      {t.lang === 'en' ? `el ${t.proficiencyBonus}` : 'la competencia'}. Ej.: 1d8+3.
+                    </p>
+                  </div>
+                  <SelectOrOther
+                    label="Tipo de daño"
+                    otherLabel="Escribe el tipo de daño"
+                    otherOptionLabel="Otro…"
+                    ignoreCase
+                    options={DAMAGE_TYPES}
+                    labelOf={t.damageType}
+                    value={r.damageType}
+                    maxLength={LIMITS.textMax}
+                    className={styles.full}
+                    otherClassName={styles.full}
+                    onChange={(damageType) => setRow(r.key, { damageType })}
+                  />
+                  <label className={`${ui.field} ${styles.full}`}>
+                    Nota
+                    <input
+                      className={ui.input}
+                      value={r.note}
+                      maxLength={LIMITS.noteMax}
+                      placeholder="Opcional: ataque furtivo, alcance…"
+                      autoComplete="off"
+                      onChange={(e) => setRow(r.key, { note: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  className={`${ui.btn} ${ui.danger}`}
+                  onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+                >
+                  Quitar ataque {i + 1}
+                </button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
-      <datalist id="tipos-dano">
-        {DAMAGE_TYPES.map((t) => (
-          <option key={t} value={t} />
-        ))}
-      </datalist>
       <button
         type="button"
         className={ui.btn}

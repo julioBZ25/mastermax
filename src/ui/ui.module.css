@@ -331,3 +331,27 @@
   color: var(--bronze-hi);
   text-decoration: none;
 }
+
+/* Al desplazarse hasta el campo, deja sitio a la barra fija inferior (botón, relleno y borde). */
+.clearFooter {
+  scroll-margin-bottom: 96px;
+}
+
+/* Nombre en los dos idiomas (ESPECIFICACION §9.3). */
+.dualName {
+  display: inline-flex;
+  flex-direction: column;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+/* En bloque aunque otra clase cambie el `display` del contenedor. */
+.dualName > * {
+  display: block;
+}
+.dualName > small {
+  font-size: 0.8em;
+  font-weight: 400;
+  opacity: 0.75;
+}

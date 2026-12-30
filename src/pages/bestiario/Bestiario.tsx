@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { SRD_LABEL } from '../../content/catalog';
+import { byPrimary, useTerms } from '../../content/terms';
 import { Token } from '../../tokens/Token';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { Icon } from '../../ui/icons';
@@ -28,6 +29,7 @@ export function Bestiario() {
   const [cr, setCr] = useState('');
   const [srdOpen, setSrdOpen] = useState(false);
   const range = CR_RANGES.find((r) => r.value === cr);
+  const t = useTerms();
   const res = useQuery(api.bestiary.list, {
     search: search.trim() || undefined,
     type: type || undefined,
@@ -64,6 +66,9 @@ export function Bestiario() {
   }
 
   const full = res !== undefined && res.total >= res.max;
+  const monsters = (res?.items ?? [])
+    .map((m) => ({ ...m, names: t.monster(m.name, m.nameEn, m.renamed) }))
+    .sort((a, b) => byPrimary(a.names, b.names));
   return (
     <main className={ui.shell}>
       <div className={styles.wide}>
@@ -126,11 +131,11 @@ export function Bestiario() {
               </select>
             </label>
             <label className={ui.field}>
-              Valor de desafío
+              {t.challenge}
               <select className={ui.input} value={cr} onChange={(e) => setCr(e.target.value)}>
                 {CR_RANGES.map((r) => (
                   <option key={r.value} value={r.value}>
-                    {r.label}
+                    {r.label.replace('VD', t.cr)}
                   </option>
                 ))}
               </select>
@@ -160,19 +165,25 @@ export function Bestiario() {
             </p>
           ) : (
             <ul className={styles.cards}>
-              {res.items.map((m) => (
+              {monsters.map((m) => (
                 <li key={m.id} className={styles.card}>
                   <div className={styles.cardHead}>
                     <Token token={m.token} size={56} />
                     <span className={styles.cardText}>
-                      <span className={styles.cardName}>{m.name}</span>
+                      <span className={styles.cardName}>{m.names.primary}</span>
                       <span className={ui.meta}>
                         {[m.type, m.size].filter(Boolean).join(' · ')}
                       </span>
                       <span className={styles.stats}>
-                        <span>VD {m.cr}</span>
-                        <span>CA {m.ac}</span>
-                        <span>PV {m.hp}</span>
+                        <span>
+                          {t.cr} {m.cr}
+                        </span>
+                        <span>
+                          {t.ac} {m.ac}
+                        </span>
+                        <span>
+                          {t.hp} {m.hp}
+                        </span>
                       </span>
                     </span>
                   </div>
@@ -182,20 +193,24 @@ export function Bestiario() {
                     </span>
                   ) : null}
                   <div className={styles.cardActions}>
-                    <Link to={`/bestiario/${m.id}`} className={ui.btn} aria-label={`Ver ${m.name}`}>
+                    <Link
+                      to={`/bestiario/${m.id}`}
+                      className={ui.btn}
+                      aria-label={`Ver ${m.names.primary}`}
+                    >
                       Ver
                     </Link>
                     <Link
                       to={`/bestiario/${m.id}/editar`}
                       className={ui.btn}
-                      aria-label={`Editar ${m.name}`}
+                      aria-label={`Editar ${m.names.primary}`}
                     >
                       Editar
                     </Link>
                     <button
                       type="button"
                       className={ui.btn}
-                      aria-label={`Duplicar ${m.name}`}
+                      aria-label={`Duplicar ${m.names.primary}`}
                       onClick={() => void onDuplicate(m.id)}
                     >
                       Duplicar
@@ -203,8 +218,8 @@ export function Bestiario() {
                     <button
                       type="button"
                       className={`${ui.btn} ${ui.danger}`}
-                      aria-label={`Borrar ${m.name}`}
-                      onClick={() => setTarget({ id: m.id, name: m.name })}
+                      aria-label={`Borrar ${m.names.primary}`}
+                      onClick={() => setTarget({ id: m.id, name: m.names.primary })}
                     >
                       Borrar
                     </button>
@@ -241,7 +256,9 @@ export function Bestiario() {
 function SrdPanel({ full }: { full: boolean }) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
+  const t = useTerms();
   const res = useQuery(api.bestiary.srdList, {
+    ...(t.lang === 'en' ? { lang: t.lang } : {}),
     search: search.trim() || undefined,
     type: type || undefined,
     limit: 60,
@@ -310,34 +327,38 @@ function SrdPanel({ full }: { full: boolean }) {
             {res.total > res.items.length ? ` (mostrando ${res.items.length})` : ''}
           </p>
           <ul className={`${styles.rows} ${styles.scroll}`}>
-            {res.items.map((m) => (
-              <li key={m.id} className={styles.srdRow}>
-                <Token token={m.token} size={44} />
-                <span className={styles.cardText}>
-                  <span className={styles.cardName}>{m.name}</span>
-                  <span className={ui.meta}>
-                    {m.type} · VD {m.cr} · CA {m.ac} · PV {m.hp}
-                  </span>
-                  {m.copies > 0 ? (
-                    <span className={styles.tags}>
-                      <span className={`${styles.tag} ${styles.tagOwn}`}>
-                        Ya está en tu bestiario
-                        {m.copies > 1 ? ` (${m.copies})` : ''}
-                      </span>
+            {res.items
+              .map((srd) => ({ ...srd, name: t.monster(srd.name, srd.nameEn).primary }))
+              .map((m) => (
+                <li key={m.id} className={styles.srdRow}>
+                  <Token token={m.token} size={44} />
+                  <span className={styles.cardText}>
+                    <span className={styles.cardName}>{m.name}</span>
+                    <span className={ui.meta}>
+                      {m.type} · {t.cr} {m.cr} · {t.ac} {m.ac} · {t.hp} {m.hp}
                     </span>
-                  ) : null}
-                </span>
-                <button
-                  type="button"
-                  className={`${ui.btn} ${m.copies === 0 ? ui.primary : ''}`}
-                  disabled={full}
-                  aria-label={m.copies > 0 ? `Añadir otra copia de ${m.name}` : `Añadir ${m.name}`}
-                  onClick={() => void add(m.id, m.name)}
-                >
-                  {m.copies > 0 ? 'Añadir otra copia' : 'Añadir'}
-                </button>
-              </li>
-            ))}
+                    {m.copies > 0 ? (
+                      <span className={styles.tags}>
+                        <span className={`${styles.tag} ${styles.tagOwn}`}>
+                          Ya está en tu bestiario
+                          {m.copies > 1 ? ` (${m.copies})` : ''}
+                        </span>
+                      </span>
+                    ) : null}
+                  </span>
+                  <button
+                    type="button"
+                    className={`${ui.btn} ${m.copies === 0 ? ui.primary : ''}`}
+                    disabled={full}
+                    aria-label={
+                      m.copies > 0 ? `Añadir otra copia de ${m.name}` : `Añadir ${m.name}`
+                    }
+                    onClick={() => void add(m.id, m.name)}
+                  >
+                    {m.copies > 0 ? 'Añadir otra copia' : 'Añadir'}
+                  </button>
+                </li>
+              ))}
           </ul>
         </>
       )}

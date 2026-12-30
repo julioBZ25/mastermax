@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthStatusContext } from '../../auth/status';
 import { routes } from '../../routes';
+import { useSettingsStore } from '../../store/settings';
 import { mutationMocks, queryArgs, queryResults, resetConvexMock } from '../../test/convexMock';
 
 vi.mock('convex/react', async () => {
@@ -139,6 +140,73 @@ describe('Catálogo', () => {
     );
   });
 
+  async function fillSpell() {
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Lluvia de chispas');
+    await userEvent.type(screen.getByLabelText('Alcance'), '18 m');
+    await userEvent.type(screen.getByLabelText('Dados de daño'), '1d10');
+  }
+  const ownSpell = (damageType: string) => ({
+    id: 'c1',
+    source: 'custom',
+    mine: true,
+    nameEs: 'Lluvia de chispas',
+    level: 3,
+    school: 'Evocación',
+    time: 'Acción',
+    range: '18 m',
+    components: 'V, S',
+    duration: 'Instantáneo',
+    concentration: false,
+    ritual: false,
+    resolution: 'none',
+    saveAbility: null,
+    damage: '4d6',
+    damageType,
+    scaling: null,
+    description: 'Chispas.',
+    classes: [],
+  });
+
+  it.each([
+    ['fuego', 'fuego', null],
+    ['Otro…', 'sombra', 'sombra'],
+    ['Sin tipo', undefined, null],
+  ])('conjuro nuevo: el tipo de daño "%s" se envía como %s', async (option, sent, typed) => {
+    mutationMocks.set(
+      'spells:createCustom',
+      vi.fn(async () => 'c9'),
+    );
+    renderAt('/catalogo/conjuros/nuevo');
+    await fillSpell();
+    await userEvent.selectOptions(screen.getByLabelText('Tipo de daño'), option);
+    if (typed) await userEvent.type(screen.getByLabelText('Escribe el tipo de daño'), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar conjuro' }));
+    expect(mutationMocks.get('spells:createCustom')).toHaveBeenCalledWith(
+      expect.objectContaining({ damageType: sent }),
+    );
+  });
+
+  it('editar un conjuro con tipo propio lo muestra en "Otro…" y deja cambiarlo', async () => {
+    queryResults.set('catalog:getSpell', ownSpell('sombra'));
+    renderAt('/catalogo/conjuros/propio/c1/editar');
+    expect(screen.getByLabelText('Tipo de daño')).toHaveDisplayValue('Otro…');
+    const own = screen.getByLabelText('Escribe el tipo de daño');
+    expect(own).toHaveValue('sombra');
+    await userEvent.clear(own);
+    await userEvent.type(own, 'vacío');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar conjuro' }));
+    expect(mutationMocks.get('spells:updateCustom')).toHaveBeenCalledWith(
+      expect.objectContaining({ spellId: 'c1', damageType: 'vacío' }),
+    );
+  });
+
+  it('editar un conjuro con "Cortante" selecciona "cortante"', () => {
+    queryResults.set('catalog:getSpell', ownSpell('Cortante'));
+    renderAt('/catalogo/conjuros/propio/c1/editar');
+    expect(screen.getByLabelText('Tipo de daño')).toHaveValue('cortante');
+    expect(screen.queryByLabelText('Escribe el tipo de daño')).not.toBeInTheDocument();
+  });
+
   it('el detalle de un conjuro propio ofrece editar y borrar', () => {
     queryResults.set('catalog:getSpell', {
       id: 'c1',
@@ -169,5 +237,67 @@ describe('Catálogo', () => {
     expect(screen.getByText('Salvación de Destreza')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Editar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Borrar' })).toBeInTheDocument();
+  });
+});
+
+describe('términos en inglés y nombre en inglés (§9.3)', () => {
+  beforeEach(() => useSettingsStore.setState({ terms: 'en' }));
+  afterEach(() => useSettingsStore.setState({ terms: 'es' }));
+
+  it('el catálogo muestra los dos nombres, la escuela en inglés y pide ordenar por inglés', () => {
+    renderAt('/catalogo?pestana=conjuros');
+    const link = screen.getByRole('link', { name: /Bola de fuego/ });
+    expect(link).toHaveTextContent('Bola de fuego');
+    expect(link).toHaveTextContent('Evocation');
+    expect(queryArgs.get('catalog:listSpells')).toMatchObject({ lang: 'en' });
+    const school = within(screen.getByLabelText('Escuela')).getByRole('option', {
+      name: 'Evocation',
+    });
+    expect(school).toHaveValue('Evocación');
+  });
+
+  it('el formulario propio guarda el nombre en inglés y los valores en español', async () => {
+    const user = userEvent.setup();
+    renderAt('/catalogo/conjuros/nuevo');
+    await user.type(screen.getByLabelText('Nombre'), 'Lanza');
+    await user.type(screen.getByLabelText('Nombre en inglés'), ' Ember Lance ');
+    await user.type(screen.getByLabelText('Alcance'), '9 m');
+    await user.selectOptions(screen.getByLabelText('Escuela'), 'Necromancy');
+    await user.click(screen.getByRole('button', { name: 'Guardar conjuro' }));
+    expect(mutationMocks.get('spells:createCustom')).toHaveBeenCalledWith(
+      expect.objectContaining({ nameEn: 'Ember Lance', school: 'Nigromancia' }),
+    );
+  });
+
+  it('vaciar el nombre en inglés al editar envía el texto vacío', async () => {
+    const user = userEvent.setup();
+    queryResults.set('catalog:getSpell', {
+      id: 'c1',
+      source: 'custom',
+      mine: true,
+      nameEs: 'Lluvia de chispas',
+      nameEn: 'Sparks',
+      level: 1,
+      school: 'Evocación',
+      time: 'Acción',
+      range: '18 m',
+      components: 'V, S',
+      duration: 'Instantáneo',
+      concentration: false,
+      ritual: false,
+      resolution: 'none',
+      saveAbility: null,
+      damage: null,
+      damageType: null,
+      scaling: null,
+      description: '',
+      classes: [],
+    });
+    renderAt('/catalogo/conjuros/propio/c1/editar');
+    await user.clear(screen.getByLabelText('Nombre en inglés'));
+    await user.click(screen.getByRole('button', { name: 'Guardar conjuro' }));
+    expect(mutationMocks.get('spells:updateCustom')).toHaveBeenCalledWith(
+      expect.objectContaining({ nameEn: '' }),
+    );
   });
 });

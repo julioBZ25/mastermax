@@ -2,9 +2,9 @@ import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
 import { query } from './_generated/server';
 import { requireUser } from './lib/access';
-import { monsterTokenView } from './lib/monster';
+import { isRenamed, monsterTokenView, originalNames, sortName } from './lib/monster';
 import { crValue } from './rules/monsters';
-import { matchesSearch, normalizeText } from './lib/text';
+import { matchesSearch, normalizeText, sortLang } from './lib/text';
 
 /**
  * Catálogo de reglas (T04): conjuros, monstruos y estados.
@@ -22,7 +22,11 @@ const byName = (a: { sortKey: string }, b: { sortKey: string }) =>
 
 export { crValue };
 
-function spellSummary(s: Doc<'spellsSrd'> | Doc<'spellsCustom'>, source: 'srd' | 'custom') {
+function spellSummary(
+  s: Doc<'spellsSrd'> | Doc<'spellsCustom'>,
+  source: 'srd' | 'custom',
+  lang: 'es' | 'en' | undefined,
+) {
   return {
     id: s._id as string,
     source,
@@ -37,7 +41,7 @@ function spellSummary(s: Doc<'spellsSrd'> | Doc<'spellsCustom'>, source: 'srd' |
     resolution: s.resolution ?? null,
     damage: s.damage ?? null,
     damageType: s.damageType ?? null,
-    sortKey: normalizeText(s.nameEs),
+    sortKey: normalizeText(lang === 'en' ? (s.nameEn ?? s.nameEs) : s.nameEs),
   };
 }
 
@@ -48,6 +52,7 @@ export const listSpells = query({
     school: v.optional(v.string()),
     classKey: v.optional(v.string()),
     limit: v.optional(v.number()),
+    lang: sortLang,
   },
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx);
@@ -78,7 +83,7 @@ export const listSpells = query({
         return false;
       return true;
     });
-    const items = filtered.map(({ s, source }) => spellSummary(s, source));
+    const items = filtered.map(({ s, source }) => spellSummary(s, source, args.lang));
     items.sort((a, b) => a.level - b.level || byName(a, b));
     const limit = clampLimit(args.limit);
     return {
@@ -140,6 +145,7 @@ export const listMonsters = query({
     crMin: v.optional(v.string()),
     crMax: v.optional(v.string()),
     limit: v.optional(v.number()),
+    lang: sortLang,
   },
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx);
@@ -152,6 +158,7 @@ export const listMonsters = query({
       .withIndex('by_owner', (q) => q.eq('ownerId', userId))
       .collect();
     const all = [...srd, ...own];
+    const originals = new Map(srd.map((m) => [m.srdKey ?? '', m.name]));
     const types = [...new Set(all.map((m) => m.type))].sort((a, b) => a.localeCompare(b, 'es'));
     const lo = args.crMin === undefined ? -Infinity : crValue(args.crMin);
     const hi = args.crMax === undefined ? Infinity : crValue(args.crMax);
@@ -179,7 +186,8 @@ export const listMonsters = query({
         ac: m.ac,
         hp: m.hp,
         category: m.category ?? null,
-        sortKey: normalizeText(m.name),
+        renamed: isRenamed(m, originals),
+        sortKey: sortName(m, args.lang, isRenamed(m, originals)),
       }));
     items.sort(byName);
     const limit = clampLimit(args.limit);
@@ -208,6 +216,7 @@ export const getMonster = query({
       source: m.source,
       nameEs: m.name,
       nameEn: m.nameEn ?? null,
+      renamed: isRenamed(m, await originalNames(ctx, [m])),
       category: m.category ?? null,
       size: m.size ?? null,
       type: m.type,

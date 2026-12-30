@@ -10,6 +10,8 @@ import {
   sourceToUrl,
   type Source,
 } from '../../content/catalog';
+import { byPrimary, useTerms } from '../../content/terms';
+import { DualName } from '../../ui/DualName';
 import ui from '../../ui/ui.module.css';
 import styles from './catalog.module.css';
 import { Origin } from './shared';
@@ -107,7 +109,10 @@ function SpellsTab() {
   const [school, setSchool] = useParam('escuela');
   const [klass, setKlass] = useParam('clase');
   const [limit, setLimit] = useState(PAGE);
+  const t = useTerms();
   const res = useQuery(api.catalog.listSpells, {
+    // Solo se envía en inglés: el servidor ordena por ese nombre antes de recortar.
+    ...(t.lang === 'en' ? { lang: t.lang } : {}),
     search: q || undefined,
     level: level === '' ? undefined : Number(level),
     school: school || undefined,
@@ -135,7 +140,7 @@ function SpellsTab() {
           <option value="">Todas</option>
           {SCHOOLS.map((s) => (
             <option key={s} value={s}>
-              {s}
+              {t.school(s)}
             </option>
           ))}
         </Select>
@@ -143,7 +148,7 @@ function SpellsTab() {
           <option value="">Todas</option>
           {CLASSES.map((c) => (
             <option key={c} value={c}>
-              {c[0]!.toUpperCase() + c.slice(1)}
+              {t.className(c[0]!.toUpperCase() + c.slice(1))}
             </option>
           ))}
         </Select>
@@ -162,11 +167,11 @@ function SpellsTab() {
                   className={styles.row}
                 >
                   <span className={styles.rowMain}>
-                    <span className={styles.rowName}>{s.nameEs}</span>
+                    <DualName names={t.spell(s)} className={styles.rowName} />
                     <span className={styles.rowMeta}>
                       {[
                         levelLabel(s.level),
-                        s.school,
+                        t.school(s.school),
                         s.concentration ? 'Concentración' : null,
                         s.ritual ? 'Ritual' : null,
                       ]
@@ -199,7 +204,9 @@ function MonstersTab() {
   const [crMin, setCrMin] = useParam('vdMin');
   const [crMax, setCrMax] = useParam('vdMax');
   const [limit, setLimit] = useState(PAGE);
+  const t = useTerms();
   const res = useQuery(api.catalog.listMonsters, {
+    ...(t.lang === 'en' ? { lang: t.lang } : {}),
     search: q || undefined,
     type: type || undefined,
     crMin: crMin || undefined,
@@ -220,7 +227,7 @@ function MonstersTab() {
             </option>
           ))}
         </Select>
-        <Select label="VD desde" value={crMin} onChange={setCrMin}>
+        <Select label={`${t.cr} desde`} value={crMin} onChange={setCrMin}>
           <option value="">Cualquiera</option>
           {CR_OPTIONS.map((c) => (
             <option key={c} value={c}>
@@ -228,7 +235,7 @@ function MonstersTab() {
             </option>
           ))}
         </Select>
-        <Select label="VD hasta" value={crMax} onChange={setCrMax}>
+        <Select label={`${t.cr} hasta`} value={crMax} onChange={setCrMax}>
           <option value="">Cualquiera</option>
           {CR_OPTIONS.map((c) => (
             <option key={c} value={c}>
@@ -248,11 +255,13 @@ function MonstersTab() {
               <li key={m.id}>
                 <Link to={`/catalogo/monstruos/${m.id}`} className={styles.row}>
                   <span className={styles.rowMain}>
-                    <span className={styles.rowName}>{m.nameEs}</span>
+                    <span className={styles.rowName}>
+                      {t.monster(m.nameEs, m.nameEn, m.renamed).primary}
+                    </span>
                     <span className={styles.rowMeta}>
                       {[
                         m.size ? `${m.type} ${m.size}` : m.type,
-                        `VD ${m.cr}`,
+                        `${t.cr} ${m.cr}`,
                         m.category === 'animal' ? 'Animal' : null,
                       ]
                         .filter(Boolean)
@@ -262,7 +271,7 @@ function MonstersTab() {
                   <span className={styles.rowSide}>
                     <Origin source={m.source as Source} />
                     <span>
-                      CA {m.ac} · PV {m.hp}
+                      {t.ac} {m.ac} · {t.hp} {m.hp}
                     </span>
                   </span>
                 </Link>
@@ -283,6 +292,10 @@ function MonstersTab() {
 function ConditionsTab() {
   const [q] = useParam('q');
   const res = useQuery(api.catalog.listConditions, { search: q || undefined });
+  const t = useTerms();
+  const rows = (res ?? [])
+    .map((c) => ({ ...c, names: t.spell(c) }))
+    .sort((a, b) => byPrimary(a.names, b.names));
   return (
     <>
       <div className={styles.searchRow}>
@@ -295,13 +308,13 @@ function ConditionsTab() {
       ) : (
         <>
           <ul className={styles.results}>
-            {res.map((c) => (
+            {rows.map((c) => (
               <li key={c.id}>
                 <Link to={`/catalogo/estados/${c.id}`} className={styles.row}>
                   <span className={styles.rowMain}>
-                    <span className={styles.rowName}>{c.nameEs}</span>
+                    <span className={styles.rowName}>{c.names.primary}</span>
                     <span className={styles.rowMeta}>
-                      {c.hasLevels ? `${c.nameEn} · con niveles` : c.nameEn}
+                      {c.hasLevels ? `${c.names.secondary} · con niveles` : c.names.secondary}
                     </span>
                   </span>
                   <span className={styles.rowSide}>

@@ -10,7 +10,8 @@ import {
   type RollMode,
 } from '../../convex/rules/dice';
 import { normalizeDamage } from '../../convex/rules/sheet';
-import { ABILITY_NAME, signed } from './model';
+import { useTerms } from '../content/terms';
+import { signed } from './model';
 import { D20 } from './D20';
 import { useGameAction } from './useGameAction';
 import styles from './dice.module.css';
@@ -37,6 +38,7 @@ export type PendingRef =
 /**
  * Lo que se pide tirar (DISENO §10, ESPECIFICACION §4.7). Reutilizable: la vista del
  * jugador (T11) usa el mismo diálogo con sus propias peticiones.
+ * `title` va al servidor (registro, en español); `displayTitle` es lo que se lee (§9.3).
  * - `attack`: d20 de ataque y, si hay fórmula, daño y "Aplicar daño".
  * - `initiative`: el d20 de iniciativa de la fase 0 (`rollInitiative`).
  * - `check`: un d20 suelto (salvación o prueba), con CD opcional.
@@ -47,6 +49,7 @@ export type DiceRequest =
       type: 'attack';
       actor: DiceActor;
       title: string;
+      displayTitle?: string;
       bonus: number;
       damage: string | null;
       damageType: string | null;
@@ -54,11 +57,18 @@ export type DiceRequest =
       /** Conjuros de salvación o impacto automático: no hay d20, se empieza por el daño. */
       damageOnly?: boolean;
     }
-  | { type: 'initiative'; actor: DiceActor; title: string; bonus: number }
+  | {
+      type: 'initiative';
+      actor: DiceActor;
+      title: string;
+      displayTitle?: string;
+      bonus: number;
+    }
   | {
       type: 'check';
       actor: DiceActor;
       title: string;
+      displayTitle?: string;
       rollKind: 'save' | 'check';
       bonus: number;
       dc?: number;
@@ -67,6 +77,7 @@ export type DiceRequest =
       type: 'pending';
       actor: DiceActor;
       title: string;
+      displayTitle?: string;
       pending: PendingRef;
       dc?: number;
       ability?: string;
@@ -108,7 +119,6 @@ const OUTCOME_TEXT: Record<string, string> = {
   success: 'Éxito',
   failure: 'Fallo',
   criticalFailure: 'Fallo crítico (cuenta como dos fallos)',
-  revive: '¡20 natural! Recupera 1 PV y recobra el conocimiento',
 };
 
 const EFFECT_TEXT: Record<string, string> = {
@@ -130,6 +140,7 @@ type Props = {
 /** Diálogo único de tiradas (DISENO §10): ventaja, dado de la app o físico, daño y aplicar. */
 export function DiceModal({ encounterId, request, targets = [], defaultTargetId, onClose }: Props) {
   const titleId = useId();
+  const t = useTerms();
   const roll = useMutation(api.combat.roll);
   const rollInitiative = useMutation(api.combat.rollInitiative);
   const resolvePending = useMutation(api.combat.resolvePending);
@@ -358,7 +369,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
   };
 
   const abilityText =
-    request.type === 'pending' && request.ability ? (ABILITY_NAME[request.ability] ?? '') : '';
+    request.type === 'pending' && request.ability ? (t.ability(request.ability) ?? '') : '';
   const kindWord =
     request.type === 'attack'
       ? 'Ataque'
@@ -376,7 +387,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
         <div className={styles.dlgIn}>
           <div className={styles.meta}>{actor.name}</div>
           <h3 id={titleId} className={styles.title}>
-            {request.title}
+            {request.displayTitle ?? request.title}
           </h3>
           {request.type === 'attack' && request.note ? (
             <p className={styles.note}>{request.note}</p>
@@ -394,14 +405,16 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
               </p>
               {d20.dc !== undefined && d20.success !== undefined ? (
                 <p className={`${styles.res} ${d20.success ? styles.good : styles.bad}`}>
-                  {d20.success ? 'Supera' : 'No supera'} la CD {d20.dc}
+                  {d20.success ? 'Supera' : 'No supera'} la {t.dc} {d20.dc}
                 </p>
               ) : null}
               {d20.outcome ? (
                 <p
                   className={`${styles.res} ${d20.outcome === 'failure' || d20.outcome === 'criticalFailure' ? styles.bad : styles.good}`}
                 >
-                  {OUTCOME_TEXT[d20.outcome]}
+                  {d20.outcome === 'revive'
+                    ? `¡20 natural! Recupera 1 ${t.hp} y recobra el conocimiento`
+                    : OUTCOME_TEXT[d20.outcome]}
                   {d20.deathSaves
                     ? ` · ${d20.deathSaves.successes} éxitos, ${d20.deathSaves.failures} fallos`
                     : ''}
@@ -419,7 +432,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
           ) : null}
           {dmg !== null && request.type === 'attack' ? (
             <p className={styles.res}>
-              Daño <b>{dmg.total}</b> {request.damageType ?? ''}{' '}
+              Daño <b>{dmg.total}</b> {t.damageType(request.damageType ?? '')}{' '}
               <span className={styles.meta}>
                 ({dmg.formula} · {SOURCE_TEXT[dmg.source]})
               </span>
@@ -445,9 +458,9 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
               )}
               <p className={styles.res}>
                 {request.type === 'pending'
-                  ? `${abilityText ? `Salvación de ${abilityText}` : 'Tirada'}${request.dc !== undefined ? ` · CD ${request.dc}` : ''}`
+                  ? `${abilityText ? `Salvación de ${abilityText}` : 'Tirada'}${request.dc !== undefined ? ` · ${t.dc} ${request.dc}` : ''}`
                   : request.type === 'check' && request.dc !== undefined
-                    ? `${kindWord} · CD ${request.dc} · d20${signed(request.bonus)}`
+                    ? `${kindWord} · ${t.dc} ${request.dc} · d20${signed(request.bonus)}`
                     : `${kindWord}: d20${signed(request.bonus)}`}
               </p>
               <div className={styles.opts}>
@@ -506,7 +519,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
             <>
               <p className={styles.res}>
                 Daño: <b>{diceFormula}</b>{' '}
-                {request.type === 'attack' ? (request.damageType ?? '') : ''}
+                {request.type === 'attack' ? t.damageType(request.damageType ?? '') : ''}
                 {critical ? ' · crítico, dados dobles' : ''}
               </p>
               <div className={styles.opts}>

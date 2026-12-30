@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
+import { useTerms } from '../content/terms';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Scene } from '../ui/Scene';
 import { ToastProvider } from '../ui/Toast';
@@ -133,6 +134,7 @@ function Screen({
   const reorder = useMutation(api.combat.reorder);
   const endCombat = useMutation(api.combat.endCombat);
   const { run, dialog } = useGameAction();
+  const terms = useTerms();
 
   // La selección sigue al turno: al cambiar de turno se inspecciona a quien actúa.
   const [selection, setSelection] = useState<{ turn: string | undefined; id: string }>({
@@ -289,7 +291,7 @@ function Screen({
       {ending ? (
         <ConfirmDialog
           title="Terminar el combate"
-          text="Se quitan los estados con duración en rondas o turnos y los personajes conservan sus PV. Los monstruos derrotados quedan en el registro."
+          text={`Se quitan los estados con duración en rondas o turnos y los personajes conservan sus ${terms.hp}. Los monstruos derrotados quedan en el registro.`}
           confirmLabel="Terminar combate"
           busyLabel="Terminando…"
           error={endError}

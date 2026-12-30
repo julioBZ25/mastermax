@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTerms } from '../../../content/terms';
 import { CLASS_SUGGESTIONS, LIMITS, SPECIES_SUGGESTIONS, totalLevel } from '../../../rules/sheet';
 import { Icon } from '../../../ui/icons';
 import { SelectOrOther } from '../../../ui/SelectOrOther';
@@ -27,6 +28,7 @@ const CLASS_NAMES: readonly string[] = CLASS_SUGGESTIONS.map((c) => c.name);
 
 /** Paso 1: nombre, especie, clases con nivel y token (solo héroes + subida). */
 export function Identidad({ character, onSave }: Props) {
+  const t = useTerms();
   const [name, setName] = useState(character?.name ?? '');
   const [species, setSpecies] = useState(character?.species ?? '');
   const [rows, setRows] = useState<Row[]>(() =>
@@ -86,6 +88,7 @@ export function Identidad({ character, onSave }: Props) {
         otherLabel="Escribe tu especie"
         emptyLabel="Sin especie"
         options={SPECIES_SUGGESTIONS}
+        labelOf={t.species}
         value={species}
         maxLength={LIMITS.nameMax}
         onChange={setSpecies}
@@ -102,6 +105,7 @@ export function Identidad({ character, onSave }: Props) {
               otherLabel={`Escribe tu clase ${i + 1}`}
               emptyLabel="Elige una clase"
               options={CLASS_NAMES}
+              labelOf={t.className}
               value={r.name}
               maxLength={LIMITS.nameMax}
               otherClassName={styles.classOther}

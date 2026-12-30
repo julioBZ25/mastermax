@@ -9,6 +9,7 @@ import {
   SRD_CONDITIONS,
 } from '../../convex/rules/conditions';
 import { ABILITIES } from '../content/catalog';
+import { useTerms } from '../content/terms';
 import { Icon } from '../ui/icons';
 import ui from '../ui/ui.module.css';
 import { condLabel, durationText, type Combatant, type MasterView } from './model';
@@ -31,6 +32,10 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
   const addCondition = useMutation(api.combat.addCondition);
   const removeCondition = useMutation(api.combat.removeCondition);
   const { run, dialog } = useGameAction();
+  const t = useTerms();
+  const options = SRD_CONDITIONS.map((s) => ({ key: s.key, label: t.condition(s.key) }));
+  // En español se respeta el orden de la lista; en inglés se ordena por lo que se lee.
+  if (t.lang === 'en') options.sort((a, b) => a.label.localeCompare(b.label, 'en'));
   const [key, setKey] = useState<string>(SRD_CONDITIONS[0].key);
   const [level, setLevel] = useState('1');
   const [customName, setCustomName] = useState('');
@@ -62,7 +67,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
       duration = { kind, combatantId: whoId as Id<'combatants'> };
     } else if (kind === 'untilSave') {
       const n = int(dc);
-      if (!(n >= 1 && n <= 30)) return setFormError('La CD debe ser un entero entre 1 y 30.');
+      if (!(n >= 1 && n <= 30)) return setFormError(`La ${t.dc} debe ser un entero entre 1 y 30.`);
       duration = { kind, ability, dc: n };
     }
     if (key === CUSTOM_CONDITION_KEY && customName.trim() === '') {
@@ -72,7 +77,9 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
     if (key === EXHAUSTION_KEY) {
       lvl = int(level);
       if (!(lvl >= 1 && lvl <= EXHAUSTION_MAX)) {
-        return setFormError(`El nivel de Cansancio va de 1 a ${EXHAUSTION_MAX}.`);
+        return setFormError(
+          `El nivel de ${t.condition(EXHAUSTION_KEY)} va de 1 a ${EXHAUSTION_MAX}.`,
+        );
       }
     }
     const done = await run(() =>
@@ -101,7 +108,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
       ) : (
         <ul className={styles.chips}>
           {c.conditions.map((cond) => {
-            const text = durationText(cond.duration, nameOf);
+            const text = durationText(cond.duration, nameOf, t);
             const rounds = cond.duration.kind === 'rounds' ? cond.duration.n : null;
             return (
               <li key={cond._id} className={styles.chipItem}>
@@ -109,12 +116,12 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
                   className={styles.pill}
                   style={cond.custom?.color ? { borderColor: cond.custom.color } : undefined}
                 >
-                  <span>{condLabel(cond)}</span>
+                  <span>{condLabel(cond, t)}</span>
                   {rounds !== null ? <em aria-label={text}>{rounds}</em> : null}
                   {rounds === null && text ? <small>{text}</small> : null}
                   <button
                     type="button"
-                    aria-label={`Quitar ${condLabel(cond)} a ${c.name}`}
+                    aria-label={`Quitar ${condLabel(cond, t)} a ${c.name}`}
                     onClick={() => void run(() => removeCondition({ conditionId: cond._id }))}
                   >
                     <Icon name="x" size={14} />
@@ -140,9 +147,9 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
           value={key}
           onChange={(e) => setKey(e.target.value)}
         >
-          {SRD_CONDITIONS.map((s) => (
+          {options.map((s) => (
             <option key={s.key} value={s.key}>
-              {s.name}
+              {s.label}
             </option>
           ))}
           <option value={CUSTOM_CONDITION_KEY}>Personalizado…</option>
@@ -154,7 +161,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
             min={1}
             max={EXHAUSTION_MAX}
             inputMode="numeric"
-            aria-label="Nivel de Cansancio"
+            aria-label={`Nivel de ${t.condition(EXHAUSTION_KEY)}`}
             value={level}
             onChange={(e) => setLevel(e.target.value)}
           />
@@ -236,7 +243,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
             >
               {ABILITIES.map((a) => (
                 <option key={a.key} value={a.key}>
-                  {a.label}
+                  {t.ability(a.key)}
                 </option>
               ))}
             </select>
@@ -246,7 +253,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
               min={1}
               max={30}
               inputMode="numeric"
-              aria-label="CD de la salvación"
+              aria-label={`${t.dc} de la salvación`}
               value={dc}
               onChange={(e) => setDc(e.target.value)}
             />

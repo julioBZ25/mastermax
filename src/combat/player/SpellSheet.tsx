@@ -4,6 +4,7 @@ import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { availableCastLevels } from '../../../convex/rules/slots';
 import { levelLabel, resolutionText } from '../../content/catalog';
+import { useTerms } from '../../content/terms';
 import ui from '../../ui/ui.module.css';
 import type { SheetSpell, Sheet } from './model';
 import styles from './player.module.css';
@@ -37,7 +38,9 @@ export function SpellSheet({ spell, sheet, blocked, onClose, onCast }: Props) {
   }, [onClose]);
 
   const noSlots = spell.level > 0 && levels.length === 0;
-  const resolution = resolutionText(spell.resolution, spell.saveAbility);
+  const t = useTerms();
+  const names = t.spell(spell);
+  const resolution = resolutionText(spell.resolution, spell.saveAbility, t);
   const d = full ?? null;
 
   async function cast() {
@@ -52,10 +55,11 @@ export function SpellSheet({ spell, sheet, blocked, onClose, onCast }: Props) {
   return (
     <>
       <div className={styles.scrim} onClick={onClose} aria-hidden="true" />
-      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={spell.nameEs}>
-        <h3 className={styles.sheetTitle}>{spell.nameEs}</h3>
+      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={names.primary}>
+        <h3 className={styles.sheetTitle}>{names.primary}</h3>
+        {names.secondary === null ? null : <p className={styles.meta}>{names.secondary}</p>}
         <p className={styles.meta}>
-          {levelLabel(spell.level)} · {spell.school}
+          {levelLabel(spell.level)} · {t.school(spell.school)}
         </p>
         <dl className={styles.kv}>
           <dt>Tiempo</dt>
@@ -76,7 +80,7 @@ export function SpellSheet({ spell, sheet, blocked, onClose, onCast }: Props) {
             <>
               <dt>Daño</dt>
               <dd>
-                <b>{spell.damage}</b> {spell.damageType ?? ''}
+                <b>{spell.damage}</b> {t.damageType(spell.damageType ?? '')}
               </dd>
             </>
           ) : null}

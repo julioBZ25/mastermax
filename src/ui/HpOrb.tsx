@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useTerms } from '../content/terms';
 import styles from './hpOrb.module.css';
 
 type Props = { hp: number; hpMax: number; hpTemp?: number; size?: number };
@@ -6,6 +7,7 @@ type Props = { hp: number; hpMax: number; hpTemp?: number; size?: number };
 /** Orbe de PV (DISENO §8): esfera de cristal con líquido rojo y, si hay, anillo azul de PV temporales. */
 export function HpOrb({ hp, hpMax, hpTemp = 0, size = 118 }: Props) {
   const uid = useId().replace(/:/g, '');
+  const t = useTerms();
   const pct = hpMax > 0 ? Math.min(Math.max(hp / hpMax, 0), 1) : 0;
   const ly = 127 - 122 * pct;
   return (
@@ -13,7 +15,7 @@ export function HpOrb({ hp, hpMax, hpTemp = 0, size = 118 }: Props) {
       className={styles.orb}
       style={{ width: size, height: size, ['--k' as string]: size / 118 }}
       role="img"
-      aria-label={`Puntos de golpe: ${hp} de ${hpMax}${hpTemp > 0 ? `, más ${hpTemp} temporales` : ''}`}
+      aria-label={`${t.hitPoints}: ${hp} de ${hpMax}${hpTemp > 0 ? `, más ${hpTemp} temporales` : ''}`}
     >
       <svg width={size} height={size} viewBox="0 0 132 132" aria-hidden="true">
         <defs>

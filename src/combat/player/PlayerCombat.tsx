@@ -168,8 +168,8 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
           {setup ? <InitiativeCard view={view} me={me} openDice={openDice} /> : null}
           <Hero me={me} sheet={sheet} mine={isMine} />
           <HpControl me={me} />
-          <Conditions me={me} />
-          <Pending me={me} openDice={openDice} />
+          <Conditions me={me} sheet={sheet ?? undefined} />
+          <Pending me={me} sheet={sheet ?? undefined} openDice={openDice} />
         </div>
 
         <div className={styles.seg} role="tablist" aria-label="Secciones">

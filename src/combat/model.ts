@@ -1,6 +1,6 @@
 import type { FunctionReturnType } from 'convex/server';
 import type { api } from '../../convex/_generated/api';
-import { conditionName } from '../../convex/rules/conditions';
+import { ES_TERMS, type Terms } from '../content/terms';
 
 /** Lo que `combat.masterView` entrega al Master (ESPECIFICACION §10.3). */
 export type MasterView = FunctionReturnType<typeof api.combat.masterView>;
@@ -78,27 +78,14 @@ export const moveBy = <T>(ids: readonly T[], id: T, delta: -1 | 1): T[] =>
 export const sameOrder = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((x, i) => x === b[i]);
 
-export const ABILITY_SHORT: Record<string, string> = {
-  str: 'FUE',
-  dex: 'DES',
-  con: 'CON',
-  int: 'INT',
-  wis: 'SAB',
-  cha: 'CAR',
-};
-export const ABILITY_NAME: Record<string, string> = {
-  str: 'Fuerza',
-  dex: 'Destreza',
-  con: 'Constitución',
-  int: 'Inteligencia',
-  wis: 'Sabiduría',
-  cha: 'Carisma',
-};
-
 export const roundsText = (n: number) => `${n} ${n === 1 ? 'ronda' : 'rondas'}`;
 
 /** Cuándo termina un estado, en una frase corta (§6.4). Vacío si no tiene límite. */
-export function durationText(d: Cond['duration'], nameOf: (id: string) => string): string {
+export function durationText(
+  d: Cond['duration'],
+  nameOf: (id: string) => string,
+  terms: Terms = ES_TERMS,
+): string {
   switch (d.kind) {
     case 'none':
       return '';
@@ -109,12 +96,12 @@ export function durationText(d: Cond['duration'], nameOf: (id: string) => string
     case 'untilEndOfTurn':
       return `hasta el final del turno de ${nameOf(d.combatantId)}`;
     case 'untilSave':
-      return `hasta superar salvación de ${ABILITY_SHORT[d.ability] ?? d.ability} CD ${d.dc}`;
+      return `hasta superar salvación de ${terms.abilityShort(d.ability)} ${terms.dc} ${d.dc}`;
   }
 }
 
-export const condLabel = (c: Cond) =>
-  conditionName(c.conditionKey, c.custom) + (c.level !== undefined ? ` ${c.level}` : '');
+export const condLabel = (c: Cond, terms: Terms = ES_TERMS) =>
+  terms.condition(c.conditionKey, c.custom) + (c.level !== undefined ? ` ${c.level}` : '');
 
 /** Estado de un combatiente para la franja y el panel. */
 export function statusOf(c: Combatant): 'dead' | 'defeated' | 'retired' | 'stable' | 'down' | null {

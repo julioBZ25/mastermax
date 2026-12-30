@@ -26,6 +26,7 @@ const MAX_TEXT = 8000;
 
 export type CustomSpellInput = {
   name: string;
+  nameEn?: string;
   level: number;
   school: string;
   time: string;
@@ -54,6 +55,7 @@ const short = (label: string, value: string, required: boolean) => {
 /** Valida y normaliza un conjuro propio (ESPECIFICACION §9.2). Lanza ConvexError en español. */
 export function validateCustomSpell(input: CustomSpellInput) {
   const name = short('El nombre', input.name, true);
+  const nameEn = short('El nombre en inglés', input.nameEn ?? '', false) || undefined;
   if (!Number.isInteger(input.level) || input.level < 0 || input.level > 9) {
     return fail('El nivel debe estar entre 0 (truco) y 9.');
   }
@@ -94,6 +96,7 @@ export function validateCustomSpell(input: CustomSpellInput) {
   const material = short('El material', input.material ?? '', false) || undefined;
   return {
     nameEs: name,
+    nameEn,
     level: input.level,
     school,
     time: short('El tiempo de lanzamiento', input.time, true),

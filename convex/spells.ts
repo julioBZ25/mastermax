@@ -12,6 +12,8 @@ import { validateCustomSpell } from './lib/spells';
  */
 const spellArgs = {
   name: v.string(),
+  // Opcional: la web publicada antes de §9.3 no lo envía.
+  nameEn: v.optional(v.string()),
   level: v.number(),
   school: v.string(),
   time: v.string(),
@@ -37,7 +39,7 @@ export const createCustom = mutation({
     return await ctx.db.insert('spellsCustom', {
       ownerId,
       ...spell,
-      searchText: buildSearchText(spell.nameEs),
+      searchText: buildSearchText(spell.nameEs, spell.nameEn),
     });
   },
 });
@@ -53,15 +55,15 @@ async function ownSpell(ctx: MutationCtx, spellId: Id<'spellsCustom'>) {
 export const updateCustom = mutation({
   args: { spellId: v.id('spellsCustom'), ...spellArgs },
   handler: async (ctx, { spellId, ...args }) => {
-    await ownSpell(ctx, spellId);
-    const spell = validateCustomSpell(args);
+    const current = await ownSpell(ctx, spellId);
+    // Sin `nameEn` (cliente anterior) se conserva el que había; vacío lo borra.
+    const spell = validateCustomSpell({ ...args, nameEn: args.nameEn ?? current.nameEn });
     // `replace` quita los campos opcionales que el formulario dejó vacíos.
-    const current = (await ctx.db.get('spellsCustom', spellId))!;
     await ctx.db.replace('spellsCustom', spellId, {
       ownerId: current.ownerId,
       sharedCampaignId: current.sharedCampaignId,
       ...spell,
-      searchText: buildSearchText(spell.nameEs),
+      searchText: buildSearchText(spell.nameEs, spell.nameEn),
     });
   },
 });

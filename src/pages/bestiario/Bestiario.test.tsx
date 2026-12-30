@@ -171,8 +171,8 @@ describe('editor de monstruos', () => {
     await user.type(screen.getByLabelText('Tipo'), 'Monstruosidad');
     await user.clear(screen.getByLabelText('Clase de armadura (CA)'));
     await user.type(screen.getByLabelText('Clase de armadura (CA)'), '14');
-    await user.clear(screen.getByLabelText('Puntos de golpe (PV)'));
-    await user.type(screen.getByLabelText('Puntos de golpe (PV)'), '30');
+    await user.clear(screen.getByLabelText('Puntos de vida (PV)'));
+    await user.type(screen.getByLabelText('Puntos de vida (PV)'), '30');
     await user.type(screen.getByLabelText('Fórmula de PV'), '4d8+8');
     expect(screen.getByText(/De 12 a 40/)).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Valor de desafío (VD)'), '1/2');
@@ -181,7 +181,7 @@ describe('editor de monstruos', () => {
     await user.type(within(action).getByLabelText('Nombre'), 'Garras');
     await user.type(within(action).getByLabelText('Bono de ataque'), '4');
     await user.type(within(action).getByLabelText('Dados de daño'), '1d6+2');
-    await user.type(within(action).getByLabelText('Tipo de daño'), 'cortante');
+    await user.selectOptions(within(action).getByLabelText('Tipo de daño'), 'cortante');
     await user.click(screen.getByRole('button', { name: 'Crear monstruo' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/bestiario/m9'), {
@@ -283,6 +283,62 @@ describe('editor de monstruos', () => {
         },
       ],
     });
+  });
+
+  const goblin = (damageType: string) => ({
+    ...emptyLike(),
+    id: 'm1',
+    name: 'Goblin',
+    type: 'Feérico',
+    ac: 15,
+    hp: 10,
+    abilities: { str: 8, dex: 15, con: 10, int: 10, wis: 8, cha: 8 },
+    resist: [],
+    vuln: [],
+    immune: [],
+    condImmune: [],
+    xp: 50,
+    traits: [],
+    actions: [{ name: 'Garras', description: '', damage: '1d6', damageType }],
+    bonusActions: [],
+    reactions: [],
+    legendaryActions: [],
+    legendaryIntro: null,
+    basedOnSrd: false,
+    token,
+    tokenKind: 'pool',
+  });
+  const savedAction = () => mutationMocks.get('monsters:update')!.mock.calls[0]![0].actions[0];
+
+  it('tipo de daño: "Otro…" con texto propio', async () => {
+    const user = userEvent.setup();
+    queryResults.set('bestiary:get', goblin(''));
+    renderAt('/bestiario/m1/editar');
+    const select = await screen.findByLabelText('Tipo de daño');
+    expect(select).toHaveDisplayValue('Sin tipo');
+    await user.selectOptions(select, 'Otro…');
+    await user.type(screen.getByLabelText('Escribe el tipo de daño'), 'sombra');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(savedAction()).toMatchObject({ damageType: 'sombra' }));
+  });
+
+  it('tipo de daño: edita un valor propio ya guardado y puede quitarlo', async () => {
+    const user = userEvent.setup();
+    queryResults.set('bestiary:get', goblin('sombra'));
+    renderAt('/bestiario/m1/editar');
+    expect(await screen.findByLabelText('Tipo de daño')).toHaveDisplayValue('Otro…');
+    expect(screen.getByLabelText('Escribe el tipo de daño')).toHaveValue('sombra');
+    await user.selectOptions(screen.getByLabelText('Tipo de daño'), 'Sin tipo');
+    expect(screen.queryByLabelText('Escribe el tipo de daño')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(savedAction()).not.toHaveProperty('damageType'));
+  });
+
+  it('tipo de daño: "Cortante" guardado selecciona "cortante"', async () => {
+    queryResults.set('bestiary:get', goblin('Cortante'));
+    renderAt('/bestiario/m1/editar');
+    expect(await screen.findByLabelText('Tipo de daño')).toHaveValue('cortante');
+    expect(screen.queryByLabelText('Escribe el tipo de daño')).not.toBeInTheDocument();
   });
 
   it('un monstruo ajeno o inexistente no se puede editar', async () => {

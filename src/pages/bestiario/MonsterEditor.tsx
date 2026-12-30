@@ -7,11 +7,13 @@ import type { Id } from '../../../convex/_generated/dataModel';
 import { diceRange } from '../../../convex/rules/dice';
 import { CR_VALUES, CR_XP, MONSTER_LIMITS, MONSTER_SIZES } from '../../../convex/rules/monsters';
 import { defaultMonsterToken } from '../../../convex/rules/monsterToken';
-import { ABILITIES, SRD_LABEL } from '../../content/catalog';
+import { ABILITIES, DAMAGE_TYPES, SRD_LABEL } from '../../content/catalog';
 import { uploadBlob } from '../../tokens/image';
+import { useTerms, ES_TERMS, type Terms } from '../../content/terms';
 import { Token } from '../../tokens/Token';
 import { TokenPicker, type TokenSelection } from '../../tokens/TokenPicker';
 import { Icon } from '../../ui/icons';
+import { SelectOrOther } from '../../ui/SelectOrOther';
 import ui from '../../ui/ui.module.css';
 import { errorMessage, toInt } from '../personajes/shared';
 import styles from './bestiario.module.css';
@@ -170,18 +172,18 @@ function featureArgs(items: FeatureDraft[]) {
 }
 
 /** Convierte el formulario en los argumentos de `monsters.create` / `monsters.update`. */
-export function draftToArgs(d: Draft) {
+export function draftToArgs(d: Draft, t: Terms = ES_TERMS) {
   const saves: Record<string, number> = {};
   for (const [k, v] of Object.entries(d.saves)) {
     if (v.trim() !== '') saves[k] = toInt(v, 'La salvación');
   }
   const abilities = Object.fromEntries(
-    ABILITIES.map((a) => [a.key, toInt(d.abilities[a.key] ?? '', a.label)]),
+    ABILITIES.map((a) => [a.key, toInt(d.abilities[a.key] ?? '', t.ability(a.key)!)]),
   ) as Record<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', number>;
   return {
     name: d.name.trim(),
-    ac: toInt(d.ac, 'La CA'),
-    hp: toInt(d.hp, 'Los PV'),
+    ac: toInt(d.ac, `La ${t.ac}`),
+    hp: toInt(d.hp, `Los ${t.hp}`),
     hpFormula: d.hpFormula.trim() || undefined,
     type: d.type.trim() || undefined,
     size: d.size.trim() || undefined,
@@ -250,6 +252,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function MonsterForm({ monster }: { monster: Loaded | null }) {
   const navigate = useNavigate();
+  const t = useTerms();
   const create = useMutation(api.monsters.create);
   const update = useMutation(api.monsters.update);
   const generateUploadUrl = useMutation(api.monsters.generateUploadUrl);
@@ -308,7 +311,7 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
     setBusy(true);
     setError(null);
     try {
-      const args = draftToArgs(draft);
+      const args = draftToArgs(draft, t);
       let tokenArg:
         | { kind: 'pool'; key: string; color: string }
         | { kind: 'upload'; storageId: Id<'_storage'> }
@@ -400,7 +403,7 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
         <Section title="Combate">
           <div className={styles.grid2}>
             <label className={ui.field}>
-              Clase de armadura (CA)
+              {t.armorClass} ({t.ac})
               <input
                 className={ui.input}
                 type="number"
@@ -412,7 +415,7 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
               />
             </label>
             <label className={ui.field}>
-              Puntos de golpe (PV)
+              {t.hitPointsField}
               <input
                 className={ui.input}
                 type="number"
@@ -424,7 +427,7 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
               />
             </label>
             <label className={ui.field}>
-              Fórmula de PV
+              Fórmula de {t.hp}
               <input
                 className={ui.input}
                 value={draft.hpFormula}
@@ -436,14 +439,14 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
                 <span className={ui.meta}>
                   De {Math.max(1, range.min)} a {range.max}.{' '}
                   <button type="button" className={ui.link} onClick={useAverage}>
-                    Usar el promedio como PV
+                    Usar el promedio como {t.hp}
                   </button>
                 </span>
               ) : null}
             </label>
             {text('Velocidad', 'speed', { placeholder: '9 m, volar 18 m' })}
             <label className={ui.field}>
-              Valor de desafío (VD)
+              {t.challenge} ({t.cr})
               <select
                 className={ui.input}
                 value={draft.cr}
@@ -475,14 +478,14 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
           <div className={styles.abilityGrid}>
             {ABILITIES.map((a) => (
               <label key={a.key} className={ui.field}>
-                {a.short}
+                {t.abilityShort(a.key)}
                 <input
                   className={ui.input}
                   type="number"
                   inputMode="numeric"
                   min={MONSTER_LIMITS.abilityMin}
                   max={MONSTER_LIMITS.abilityMax}
-                  aria-label={a.label}
+                  aria-label={t.ability(a.key)!}
                   value={draft.abilities[a.key] ?? ''}
                   onChange={(e) =>
                     set('abilities', { ...draft.abilities, [a.key]: e.target.value })
@@ -492,17 +495,18 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
             ))}
           </div>
           <p className={ui.meta}>
-            Bonificador de salvación (déjalo vacío si no tiene competencia).
+            Bonificador de salvación (déjalo vacío si{' '}
+            {t.lang === 'en' ? `no es ${t.proficient}` : 'no tiene competencia'}).
           </p>
           <div className={styles.abilityGrid}>
             {ABILITIES.map((a) => (
               <label key={a.key} className={ui.field}>
-                Salv. {a.short}
+                Salv. {t.abilityShort(a.key)}
                 <input
                   className={ui.input}
                   type="number"
                   inputMode="numeric"
-                  aria-label={`Salvación de ${a.label}`}
+                  aria-label={`Salvación de ${t.ability(a.key)}`}
                   value={draft.saves[a.key] ?? ''}
                   onChange={(e) => set('saves', { ...draft.saves, [a.key]: e.target.value })}
                 />
@@ -614,15 +618,18 @@ function MonsterForm({ monster }: { monster: Loaded | null }) {
                         onChange={(e) => setFeature(kind, f.key, { damage: e.target.value })}
                       />
                     </label>
-                    <label className={ui.field}>
-                      Tipo de daño
-                      <input
-                        className={ui.input}
-                        value={f.damageType}
-                        placeholder="cortante"
-                        onChange={(e) => setFeature(kind, f.key, { damageType: e.target.value })}
-                      />
-                    </label>
+                    <SelectOrOther
+                      label="Tipo de daño"
+                      otherLabel="Escribe el tipo de daño"
+                      emptyLabel="Sin tipo"
+                      otherOptionLabel="Otro…"
+                      ignoreCase
+                      options={DAMAGE_TYPES}
+                      labelOf={t.damageType}
+                      value={f.damageType}
+                      maxLength={30}
+                      onChange={(damageType) => setFeature(kind, f.key, { damageType })}
+                    />
                   </div>
                 ) : null}
                 <label className={ui.field}>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import { levelLabel, resolutionText, sourceFromUrl } from '../../content/catalog';
+import { useTerms } from '../../content/terms';
 import ui from '../../ui/ui.module.css';
 import styles from './catalog.module.css';
 import { BackLink, Loading, Origin, Paragraphs, errorText } from './shared';
@@ -15,6 +16,9 @@ export function SpellDetail() {
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = useTerms();
+  const names = spell ? t.spell(spell) : null;
+  const resolution = spell ? resolutionText(spell.resolution, spell.saveAbility, t) : null;
 
   async function onDelete() {
     if (!spell) return;
@@ -46,10 +50,10 @@ export function SpellDetail() {
         ) : (
           <article className={`${ui.frame} ${ui.stack}`}>
             <header className={styles.heading}>
-              <h1 className={ui.title}>{spell.nameEs}</h1>
-              {spell.nameEn ? <p className={ui.meta}>{spell.nameEn}</p> : null}
+              <h1 className={ui.title}>{names!.primary}</h1>
+              {names!.secondary === null ? null : <p className={ui.meta}>{names!.secondary}</p>}
               <p className={ui.text}>
-                {levelLabel(spell.level)} · {spell.school}
+                {levelLabel(spell.level)} · {t.school(spell.school)}
               </p>
               <ul className={styles.chips}>
                 <li>
@@ -59,15 +63,11 @@ export function SpellDetail() {
                   <li className={`${styles.chip} ${styles.chipMana}`}>Concentración</li>
                 ) : null}
                 {spell.ritual ? <li className={styles.chip}>Ritual</li> : null}
-                {resolutionText(spell.resolution, spell.saveAbility) ? (
-                  <li className={styles.chip}>
-                    {resolutionText(spell.resolution, spell.saveAbility)}
-                  </li>
-                ) : null}
+                {resolution ? <li className={styles.chip}>{resolution}</li> : null}
                 {spell.damage ? (
                   <li className={styles.chip}>
                     Daño {spell.damage}
-                    {spell.damageType ? ` ${spell.damageType}` : ''}
+                    {spell.damageType ? ` ${t.damageType(spell.damageType)}` : ''}
                   </li>
                 ) : null}
               </ul>
@@ -92,7 +92,7 @@ export function SpellDetail() {
               {spell.classes.length > 0 ? (
                 <div className={styles.fact}>
                   <dt>Clases</dt>
-                  <dd>{spell.classes.join(', ')}</dd>
+                  <dd>{spell.classes.map(t.className).join(', ')}</dd>
                 </div>
               ) : null}
             </dl>
@@ -141,7 +141,7 @@ export function SpellDetail() {
                 Borrar conjuro
               </h2>
               <p className={ui.text}>
-                ¿Borrar “{spell.nameEs}”? Los personajes que lo tengan lo perderán. No se puede
+                ¿Borrar “{names!.primary}”? Los personajes que lo tengan lo perderán. No se puede
                 deshacer.
               </p>
               <div className={ui.row}>

@@ -34,7 +34,7 @@ beforeEach(() => {
   signOut.mockClear();
   navigate.mockClear();
   localStorage.clear();
-  useSettingsStore.setState({ vibration: true, sound: true });
+  useSettingsStore.setState({ vibration: true, sound: true, terms: 'es' });
   queryResults.set('profiles:me', { userId: 'u1', displayName: 'Ana', email: 'ana@example.com' });
 });
 
@@ -67,12 +67,20 @@ describe('Ajustes', () => {
     expect(outside).not.toMatch(/Wizards/);
   });
 
-  it('el idioma es solo Español y está deshabilitado', () => {
+  it('Términos del juego: Español por defecto, se puede pasar a Inglés y se guarda', async () => {
     setup();
-    const select = screen.getByLabelText('Idioma');
-    expect(select).toBeDisabled();
+    const select = screen.getByLabelText('Términos del juego');
+    expect(select).toBeEnabled();
     expect(select).toHaveValue('es');
-    expect(within(select).getAllByRole('option')).toHaveLength(1);
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Español', 'Inglés']);
+    expect(select).toHaveAccessibleDescription(/Para quien tiene el manual en inglés/);
+    await userEvent.selectOptions(select, 'en');
+    expect(useSettingsStore.getState().terms).toBe('en');
+    expect(JSON.parse(localStorage.getItem('mastermax.settings')!).state.terms).toBe('en');
   });
 
   it('Vibración y Sonido se guardan en localStorage', async () => {
@@ -84,6 +92,7 @@ describe('Ajustes', () => {
     expect(JSON.parse(localStorage.getItem('mastermax.settings')!).state).toEqual({
       vibration: false,
       sound: false,
+      terms: 'es',
     });
   });
 

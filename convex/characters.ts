@@ -398,6 +398,7 @@ export const get = query({
         source: srd ? ('srd' as const) : ('custom' as const),
         id: s._id as string,
         nameEs: s.nameEs,
+        nameEn: s.nameEn ?? null,
         level: s.level,
         school: s.school,
         time: s.time,

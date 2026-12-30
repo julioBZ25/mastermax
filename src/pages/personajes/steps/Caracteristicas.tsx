@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ABILITIES } from '../../../content/catalog';
+import { useTerms } from '../../../content/terms';
 import { LIMITS, abilityMod, formatBonus, type Abilities } from '../../../rules/sheet';
 import ui from '../../../ui/ui.module.css';
 import styles from '../personajes.module.css';
@@ -17,12 +18,14 @@ export function Caracteristicas({ character, onSave, onBack }: Props) {
     Object.fromEntries(ABILITIES.map((a) => [a.key, String(character.abilities[a.key])])),
   );
 
+  const t = useTerms();
+
   async function submit() {
     const out = {} as Abilities;
     for (const a of ABILITIES) {
-      const n = toInt(values[a.key] ?? '', a.label);
+      const n = toInt(values[a.key] ?? '', t.ability(a.key)!);
       if (n < LIMITS.abilityMin || n > LIMITS.abilityMax) {
-        throw new Error(`${a.label}: de ${LIMITS.abilityMin} a ${LIMITS.abilityMax}.`);
+        throw new Error(`${t.ability(a.key)}: de ${LIMITS.abilityMin} a ${LIMITS.abilityMax}.`);
       }
       out[a.key] = n;
     }
@@ -43,8 +46,8 @@ export function Caracteristicas({ character, onSave, onBack }: Props) {
           return (
             <label key={a.key} className={styles.ability}>
               <span className={styles.abilityTop}>
-                <span>{a.label}</span>
-                <output className={styles.mod} aria-label={`Modificador de ${a.label}`}>
+                <span>{t.ability(a.key)}</span>
+                <output className={styles.mod} aria-label={`Modificador de ${t.ability(a.key)}`}>
                   {valid ? formatBonus(abilityMod(n)) : '–'}
                 </output>
               </span>
@@ -55,7 +58,7 @@ export function Caracteristicas({ character, onSave, onBack }: Props) {
                 min={LIMITS.abilityMin}
                 max={LIMITS.abilityMax}
                 value={values[a.key]}
-                aria-label={a.label}
+                aria-label={t.ability(a.key)!}
                 onChange={(e) => setValues((v) => ({ ...v, [a.key]: e.target.value }))}
               />
             </label>

@@ -1,4 +1,6 @@
 /** Etiquetas y opciones del catálogo (T04). El texto de reglas viene del servidor. */
+import { ABILITY_KEYS } from '../../convex/rules/sheet';
+import { ES_TERMS, type Terms } from './terms';
 
 export const SRD_LABEL = 'SRD 5.2.1';
 export const OWN_LABEL = 'Propio';
@@ -35,16 +37,12 @@ export const CLASSES = [
 
 export const levelLabel = (level: number) => (level === 0 ? 'Truco' : `Nivel ${level}`);
 
-export const ABILITIES = [
-  { key: 'str', label: 'Fuerza', short: 'FUE' },
-  { key: 'dex', label: 'Destreza', short: 'DES' },
-  { key: 'con', label: 'Constitución', short: 'CON' },
-  { key: 'int', label: 'Inteligencia', short: 'INT' },
-  { key: 'wis', label: 'Sabiduría', short: 'SAB' },
-  { key: 'cha', label: 'Carisma', short: 'CAR' },
-] as const;
-export const abilityLabel = (key: string | null) =>
-  ABILITIES.find((a) => a.key === key)?.label ?? null;
+/** Las seis características en español; en pantalla, los nombres salen de `useTerms()`. */
+export const ABILITIES = ABILITY_KEYS.map((key) => ({
+  key,
+  label: ES_TERMS.ability(key)!,
+  short: ES_TERMS.abilityShort(key),
+}));
 
 export const RESOLUTIONS = [
   { value: 'attack', label: 'Tirada de ataque' },
@@ -56,10 +54,11 @@ export const RESOLUTIONS = [
 export function resolutionText(
   resolution: string | null,
   saveAbility: string | null,
+  terms: Terms = ES_TERMS,
 ): string | null {
   if (resolution === 'attack') return 'Ataque de conjuro';
   if (resolution === 'save') {
-    const a = abilityLabel(saveAbility);
+    const a = saveAbility === null ? null : terms.ability(saveAbility);
     return a ? `Salvación de ${a}` : 'Tirada de salvación';
   }
   if (resolution === 'auto') return 'Impacto automático';

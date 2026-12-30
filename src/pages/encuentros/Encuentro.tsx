@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { SRD_LABEL } from '../../content/catalog';
+import { useTerms } from '../../content/terms';
 import { Token } from '../../tokens/Token';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { Icon } from '../../ui/icons';
@@ -58,6 +59,7 @@ export function Encuentro() {
 
 /** Un encuentro que ya empezó o terminó: no se edita; se vuelve al combate o a la campaña. */
 function Played({ data }: { data: EncounterData }) {
+  const t = useTerms();
   const { encounter, campaign, combatants } = data;
   const active = encounter.status === 'active';
   return (
@@ -93,7 +95,7 @@ function Played({ data }: { data: EncounterData }) {
               <p className={ui.text}>
                 El combate terminó
                 {encounter.round > 0 ? ` en la ronda ${encounter.round}` : ''}. Los personajes
-                conservan los PV con los que acabaron.
+                conservan los {t.hp} con los que acabaron.
               </p>
               <Link to={`/campanas/${campaign._id}`} className={`${ui.btn} ${ui.block}`}>
                 Volver a la campaña
@@ -117,6 +119,7 @@ function Builder({ data }: { data: EncounterData }) {
   const duplicate = useMutation(api.encounters.duplicate);
   const remove = useMutation(api.encounters.remove);
   const rollHp = useMutation(api.encounters.rollHp);
+  const t = useTerms();
   const [name, setName] = useState(encounter.name);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -221,18 +224,18 @@ function Builder({ data }: { data: EncounterData }) {
                     <button
                       type="button"
                       className={ui.btn}
-                      aria-label={`Tirar PV de todos: ${g.title}`}
+                      aria-label={`Tirar ${t.hp} de todos: ${g.title}`}
                       onClick={() =>
                         void act(
                           () =>
                             g.monsterId
                               ? rollHp({ encounterId, monsterId: g.monsterId })
                               : Promise.resolve(),
-                          'PV tirados.',
+                          `${t.hp} tirados.`,
                         )
                       }
                     >
-                      <Icon name="dice" size={18} /> Tirar PV (todos)
+                      <Icon name="dice" size={18} /> Tirar {t.hp} (todos)
                     </button>
                   ) : null}
                 </div>
@@ -371,6 +374,7 @@ function InstanceRow({
   const setHidden = useMutation(api.encounters.setHidden);
   const revealAc = useMutation(api.encounters.revealAc);
   const rollHp = useMutation(api.encounters.rollHp);
+  const t = useTerms();
   const removeCombatant = useMutation(api.encounters.removeCombatant);
   const [name, setName] = useState(c.name);
   const [hp, setHp] = useState(String(c.hp));
@@ -402,13 +406,15 @@ function InstanceRow({
           inputMode="numeric"
           min={1}
           max={999}
-          aria-label={`PV de ${c.name}`}
+          aria-label={`${t.hp} de ${c.name}`}
           value={hp}
           onChange={(e) => setHp(e.target.value)}
           onBlur={saveHp}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         />
-        <span className={ui.meta}>CA {c.ac}</span>
+        <span className={ui.meta}>
+          {t.ac} {c.ac}
+        </span>
       </div>
       <div className={styles.instTools}>
         <button
@@ -424,19 +430,19 @@ function InstanceRow({
           type="button"
           className={`${ui.btn} ${styles.iconBtn} ${c.acRevealed ? styles.on : ''}`}
           aria-pressed={c.acRevealed}
-          aria-label={`CA revelada: ${c.name}`}
+          aria-label={`${t.ac} revelada: ${c.name}`}
           onClick={() => void act(() => revealAc({ combatantId: c._id, revealed: !c.acRevealed }))}
         >
-          <Icon name="shield" size={18} /> {c.acRevealed ? 'CA revelada' : 'Revelar CA'}
+          <Icon name="shield" size={18} /> {c.acRevealed ? `${t.ac} revelada` : `Revelar ${t.ac}`}
         </button>
         {c.hpFormula ? (
           <button
             type="button"
             className={`${ui.btn} ${styles.iconBtn}`}
-            aria-label={`Tirar PV de ${c.name}`}
+            aria-label={`Tirar ${t.hp} de ${c.name}`}
             onClick={() => void act(() => rollHp({ encounterId, combatantId: c._id }))}
           >
-            <Icon name="dice" size={18} /> Tirar PV
+            <Icon name="dice" size={18} /> Tirar {t.hp}
           </button>
         ) : null}
         <button
@@ -469,10 +475,14 @@ function AddMonsters({
   const [asHidden, setAsHidden] = useState(false);
   const term = search.trim();
   const [shown, setShown] = useState(PICKER_PAGE);
+  const t = useTerms();
+  const sort = t.lang === 'en' ? { lang: t.lang } : {};
   // Sin búsqueda: solo mi bestiario (6). Con búsqueda: bestiario y SRD juntos (12, con "Mostrar más").
   const res = useQuery(
     api.bestiary.picker,
-    term === '' ? { ownOnly: true, limit: PICKER_EMPTY_LIMIT } : { search: term, limit: shown },
+    term === ''
+      ? { ...sort, ownOnly: true, limit: PICKER_EMPTY_LIMIT }
+      : { ...sort, search: term, limit: shown },
   );
   const addMonsters = useMutation(api.encounters.addMonsters);
   const [note, setNote] = useState<string | null>(null);
@@ -556,36 +566,38 @@ function AddMonsters({
         <p className={ui.text}>Ningún monstruo coincide.</p>
       ) : (
         <ul className={`${styles.rows} ${styles.scroll}`}>
-          {res.items.map((m) => (
-            <li key={`${m.source}-${m.id}`} className={styles.srdRow}>
-              <Token token={m.token} size={44} />
-              <span className={styles.cardText}>
-                <span className={styles.cardName}>{m.name}</span>
-                <span className={ui.meta}>
-                  {m.type} · VD {m.cr} · CA {m.ac} · PV {m.hp}
-                </span>
-                <span className={styles.tags}>
-                  <span className={`${styles.tag} ${m.source === 'own' ? styles.tagOwn : ''}`}>
-                    {m.source === 'own' ? 'Tu bestiario' : SRD_LABEL}
+          {res.items
+            .map((i) => ({ ...i, name: t.monster(i.name, i.nameEn, i.renamed).primary }))
+            .map((m) => (
+              <li key={`${m.source}-${m.id}`} className={styles.srdRow}>
+                <Token token={m.token} size={44} />
+                <span className={styles.cardText}>
+                  <span className={styles.cardName}>{m.name}</span>
+                  <span className={ui.meta}>
+                    {m.type} · {t.cr} {m.cr} · {t.ac} {m.ac} · {t.hp} {m.hp}
                   </span>
-                  {m.inBestiary ? (
-                    <span className={`${styles.tag} ${styles.tagOwn}`}>
-                      Ya está en tu bestiario
+                  <span className={styles.tags}>
+                    <span className={`${styles.tag} ${m.source === 'own' ? styles.tagOwn : ''}`}>
+                      {m.source === 'own' ? 'Tu bestiario' : SRD_LABEL}
                     </span>
-                  ) : null}
+                    {m.inBestiary ? (
+                      <span className={`${styles.tag} ${styles.tagOwn}`}>
+                        Ya está en tu bestiario
+                      </span>
+                    ) : null}
+                  </span>
                 </span>
-              </span>
-              <button
-                type="button"
-                className={`${ui.btn} ${ui.primary}`}
-                disabled={full}
-                aria-label={`Añadir ${m.name}${m.source === 'srd' ? ' (SRD)' : ''}`}
-                onClick={() => void add(m.id, m.name)}
-              >
-                <Icon name="plus" size={18} /> Añadir
-              </button>
-            </li>
-          ))}
+                <button
+                  type="button"
+                  className={`${ui.btn} ${ui.primary}`}
+                  disabled={full}
+                  aria-label={`Añadir ${m.name}${m.source === 'srd' ? ' (SRD)' : ''}`}
+                  onClick={() => void add(m.id, m.name)}
+                >
+                  <Icon name="plus" size={18} /> Añadir
+                </button>
+              </li>
+            ))}
         </ul>
       )}
       {res !== undefined && term === '' ? (

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
-import { ABILITIES, levelLabel } from '../../content/catalog';
+import { levelLabel } from '../../content/catalog';
+import { byPrimary, useTerms } from '../../content/terms';
 import {
   ABILITY_KEYS,
   SKILLS,
@@ -20,14 +21,12 @@ import {
 } from '../../rules/sheet';
 import { Token } from '../../tokens/Token';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
+import { DualName } from '../../ui/DualName';
 import { HpOrb } from '../../ui/HpOrb';
 import { Icon } from '../../ui/icons';
 import ui from '../../ui/ui.module.css';
 import styles from './personajes.module.css';
 import { errorMessage } from './shared';
-
-const classLine = (classes: { name: string; level: number }[]) =>
-  classes.map((c) => `${c.name} ${c.level}`).join(' / ');
 
 /** /personajes/:id: hoja de solo lectura (§5, DISENO §8). */
 export function Ficha() {
@@ -37,6 +36,7 @@ export function Ficha() {
   const remove = useMutation(api.characters.remove);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = useTerms();
 
   if (c === undefined) {
     return (
@@ -65,7 +65,11 @@ export function Ficha() {
   const pb = proficiencyBonus(c.level);
   const ability = c.spellAbility && isAbilityKey(c.spellAbility) ? c.spellAbility : null;
   const slotLevels = Object.entries(c.slots).sort(([a], [b]) => Number(a) - Number(b));
-  const spellLevels = [...new Set(c.spells.map((s) => s.level))];
+  const spells = c.spells
+    .map((s) => ({ ...s, names: t.spell(s) }))
+    .sort((a, b) => a.level - b.level || byPrimary(a.names, b.names));
+  const spellLevels = [...new Set(spells.map((s) => s.level))];
+  const classLine = c.classes.map((k) => `${t.className(k.name)} ${k.level}`).join(' / ');
   const hitDice = Object.entries(c.hitDice).map(
     ([die, d]) => `${d.total - d.used}/${d.total} ${die}`,
   );
@@ -99,7 +103,9 @@ export function Ficha() {
               <Token token={c.token} size={92} label={`Token de ${c.name}`} />
               <h1 className={styles.name}>{c.name}</h1>
               <p className={ui.meta}>
-                {[c.species, classLine(c.classes)].filter(Boolean).join(' · ')}
+                {[c.species === null ? null : t.species(c.species), classLine]
+                  .filter(Boolean)
+                  .join(' · ')}
                 {c.classes.length > 0 ? ` · Nivel ${c.level}` : ''}
               </p>
               {c.status === 'draft' ? <span className={styles.badge}>Borrador</span> : null}
@@ -111,7 +117,7 @@ export function Ficha() {
               <span>
                 <Icon name="shield" /> <b>{c.ac}</b>
               </span>
-              <small>CA</small>
+              <small>{t.ac}</small>
             </div>
             <div className={styles.statBox}>
               <span>
@@ -124,7 +130,7 @@ export function Ficha() {
                 <span style={{ color: 'var(--mana)' }}>
                   <Icon name="star4" /> <b>{spellSaveDc(c.abilities, ability, c.level)}</b>
                 </span>
-                <small>CD de conjuros</small>
+                <small>{t.dc} de conjuros</small>
               </div>
             ) : null}
             <div className={styles.statBox}>
@@ -161,16 +167,16 @@ export function Ficha() {
               Características
             </h2>
             <div className={styles.tiles}>
-              {ABILITIES.map((a) => (
-                <div key={a.key} className={styles.tile}>
-                  {a.short}
-                  <b>{formatBonus(abilityMod(c.abilities[a.key]))}</b>
-                  {c.abilities[a.key]}
+              {ABILITY_KEYS.map((k) => (
+                <div key={k} className={styles.tile}>
+                  {t.abilityShort(k)}
+                  <b>{formatBonus(abilityMod(c.abilities[k]))}</b>
+                  {c.abilities[k]}
                 </div>
               ))}
             </div>
             <p className={ui.meta} style={{ marginTop: 'var(--space-3)' }}>
-              Competencia {formatBonus(pb)} · Percepción pasiva{' '}
+              {t.proficiency} {formatBonus(pb)} · {t.passivePerception}{' '}
               {passivePerception(c.abilities, c.skillProfs, c.level)}
             </p>
           </section>
@@ -183,7 +189,7 @@ export function Ficha() {
               <div key={k} className={styles.line}>
                 <span>
                   <span className={styles.mark}>{c.saveProfs.includes(k) ? '●' : ''}</span>
-                  {ABILITIES.find((a) => a.key === k)!.label}
+                  {t.ability(k)}
                 </span>
                 <b className={styles.bonus}>
                   {formatBonus(saveBonus(c.abilities, k, c.saveProfs, c.level))}
@@ -203,11 +209,11 @@ export function Ficha() {
                   <span>
                     <span
                       className={styles.mark}
-                      title={rank === 2 ? 'Pericia' : rank === 1 ? 'Competente' : undefined}
+                      title={rank === 2 ? t.expertise : rank === 1 ? t.proficient : undefined}
                     >
                       {rank === 2 ? '◆' : rank === 1 ? '●' : ''}
                     </span>
-                    {s.label}
+                    {t.skill(s.key)}
                   </span>
                   <b className={styles.bonus}>
                     {formatBonus(skillBonus(c.abilities, s.key, c.skillProfs, c.level))}
@@ -231,7 +237,7 @@ export function Ficha() {
                 <span>
                   <b className={styles.bonus}>{formatBonus(a.bonus)}</b>{' '}
                   <span className={ui.text}>
-                    {a.damage} {a.damageType}
+                    {a.damage} {t.damageType(a.damageType)}
                   </span>
                 </span>
               </div>
@@ -245,8 +251,8 @@ export function Ficha() {
               </h2>
               {ability ? (
                 <p className={ui.text}>
-                  {ABILITIES.find((a) => a.key === ability)!.label} · Ataque{' '}
-                  {formatBonus(spellAttackBonus(c.abilities, ability, c.level))} · CD{' '}
+                  {t.ability(ability)} · Ataque{' '}
+                  {formatBonus(spellAttackBonus(c.abilities, ability, c.level))} · {t.dc}{' '}
                   {spellSaveDc(c.abilities, ability, c.level)}
                 </p>
               ) : null}
@@ -261,7 +267,7 @@ export function Ficha() {
               {spellLevels.map((level) => (
                 <div key={level}>
                   <h3 className={styles.levelTitle}>{levelLabel(level)}</h3>
-                  {c.spells
+                  {spells
                     .filter((s) => s.level === level)
                     .map((s) => (
                       <div key={`${s.source}:${s.id}`} className={styles.line}>
@@ -272,7 +278,7 @@ export function Ficha() {
                           >
                             {s.prepared ? '●' : ''}
                           </span>
-                          {s.nameEs}
+                          <DualName names={s.names} />
                         </span>
                         <span className={ui.meta}>{s.damage ?? ''}</span>
                       </div>

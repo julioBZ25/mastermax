@@ -1,8 +1,10 @@
-import { useMutation } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
 import { api } from '../../convex/_generated/api';
+import type { Id } from '../../convex/_generated/dataModel';
 import { adjustDamage } from '../../convex/rules/hp';
 import { DAMAGE_TYPES } from '../../convex/rules/sheet';
+import { useTerms } from '../content/terms';
 import { Token } from '../tokens/Token';
 import { Icon } from '../ui/icons';
 import ui from '../ui/ui.module.css';
@@ -12,7 +14,6 @@ import { DeathSavesPanel } from './DeathSavesPanel';
 import type { DiceRequest } from './DiceModal';
 import { HpBar } from './HpBar';
 import {
-  ABILITY_NAME,
   attackIcon,
   condLabel,
   isOut,
@@ -43,7 +44,6 @@ const STATUS_TEXT: Record<string, string> = {
   defeated: 'Derrotado',
   retired: 'Retirado',
   stable: 'Estable',
-  down: 'A 0 PV',
 };
 
 const toInt = (s: string): number | null => {
@@ -55,6 +55,18 @@ const toInt = (s: string): number | null => {
 export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
   const { run, dialog } = useGameAction();
   const toast = useToast();
+  const t = useTerms();
+  // La concentración se guarda con el nombre en español: el inglés sale de la hoja del PJ.
+  const caster = useQuery(
+    api.characters.get,
+    t.lang === 'en' && c.characterId !== undefined && c.concentration !== undefined
+      ? { characterId: c.characterId as Id<'characters'> }
+      : 'skip',
+  );
+  const spellTerm = (name: string) => {
+    const s = caster?.spells?.find((x) => x.nameEs === name);
+    return s ? t.spell(s).primary : name;
+  };
   const applyDamage = useMutation(api.combat.applyDamage);
   const heal = useMutation(api.combat.heal);
   const setTempHp = useMutation(api.combat.setTempHp);
@@ -119,9 +131,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
   async function onTemp(replace: boolean) {
     const n = toInt(temp);
     if (n === null || n < (replace ? 0 : 1)) {
-      setError(
-        replace ? 'Escribe los PV temporales (0 o más).' : 'Escribe los PV temporales (1 o más).',
-      );
+      setError(`Escribe los ${t.tempHp} (${replace ? 0 : 1} o más).`);
       return;
     }
     setError(null);
@@ -132,7 +142,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
 
   async function onSetHp() {
     const n = toInt(hpField);
-    if (n === null || n < 0) return setError('Los PV deben ser un entero de 0 o más.');
+    if (n === null || n < 0) return setError(`Los ${t.hp} deben ser un entero de 0 o más.`);
     setError(null);
     if ((await run(() => setHp({ combatantId: c._id, hp: n }))) !== undefined) setHpField('');
   }
@@ -172,17 +182,17 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
             ) : null}
           </h2>
           <p className={styles.sub}>
-            {c.sub}
-            {status ? ` · ${STATUS_TEXT[status]}` : ''}
+            {t.combatantSub(c.kind, c.sub)}
+            {status ? ` · ${status === 'down' ? `A 0 ${t.hp}` : STATUS_TEXT[status]}` : ''}
           </p>
         </div>
         <div className={styles.stats}>
           <div className={styles.stb}>
             <span>
               <Icon name="shield" size={20} />
-              <b aria-label={`Armadura ${c.ac}`}>{c.ac}</b>
+              <b aria-label={`${t.lang === 'en' ? t.armorClass : t.armor} ${c.ac}`}>{c.ac}</b>
             </span>
-            <small>{c.kind === 'monster' && c.acRevealed ? 'CA revelada' : 'Armadura'}</small>
+            <small>{c.kind === 'monster' && c.acRevealed ? `${t.ac} revelada` : t.armor}</small>
           </div>
           <div className={styles.stb}>
             <span>
@@ -220,12 +230,12 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
         hpMax={c.hpMax}
         hpTemp={c.hpTemp}
         size="big"
-        label={`Puntos de golpe de ${c.name}`}
+        label={`${t.hitPoints} de ${c.name}`}
       />
       {c.hpTemp > 0 ? (
         <p className={styles.tempRow}>
           <span className={styles.tempRing} aria-hidden="true" />
-          <b>{c.hpTemp}</b> PV temporales
+          <b>{c.hpTemp}</b> {t.tempHp}
         </p>
       ) : null}
 
@@ -250,11 +260,14 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
           }}
         >
           <option value="">Sin tipo de daño</option>
-          {DAMAGE_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {t[0]!.toUpperCase() + t.slice(1)}
-            </option>
-          ))}
+          {DAMAGE_TYPES.map((type) => {
+            const label = t.damageType(type);
+            return (
+              <option key={type} value={type}>
+                {label[0]!.toUpperCase() + label.slice(1)}
+              </option>
+            );
+          })}
         </select>
         <button type="button" className={`${ui.btn} ${styles.dmg}`} onClick={() => void onDamage()}>
           Daño
@@ -289,13 +302,13 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
           type="number"
           min={0}
           inputMode="numeric"
-          placeholder="PV temp."
-          aria-label="PV temporales"
+          placeholder={t.tempHpShort}
+          aria-label={t.tempHp}
           value={temp}
           onChange={(e) => setTemp(e.target.value)}
         />
         <button type="button" className={ui.btn} onClick={() => void onTemp(false)}>
-          Dar PV temporales
+          Dar {t.tempHp}
         </button>
         <button
           type="button"
@@ -311,7 +324,9 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
 
       {c.concentration !== undefined ? (
         <div className={styles.line}>
-          <span className={`${styles.pill} ${styles.conc}`}>Concentrado: {c.concentration}</span>
+          <span className={`${styles.pill} ${styles.conc}`}>
+            Concentrado: {spellTerm(c.concentration)}
+          </span>
           <button
             type="button"
             className={ui.btn}
@@ -331,13 +346,13 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
                 p.kind === 'condition'
                   ? c.conditions.find((x) => x._id === p.conditionId)
                   : undefined;
-              const condText = cond ? condLabel(cond) : 'un estado';
+              const condText = cond ? condLabel(cond, t) : 'un estado';
               const label =
                 p.kind === 'death'
                   ? 'Salvación contra muerte'
                   : p.kind === 'concentration'
-                    ? `Salvación de concentración${p.spell ? ` (${p.spell})` : ''} · CON, CD ${p.dc}`
-                    : `Salvación de ${ABILITY_NAME[p.ability] ?? p.ability} contra ${condText} · CD ${p.dc}`;
+                    ? `Salvación de concentración${p.spell ? ` (${spellTerm(p.spell)})` : ''} · ${t.abilityShort('con')}, ${t.dc} ${p.dc}`
+                    : `Salvación de ${t.ability(p.ability) ?? p.ability} contra ${condText} · ${t.dc} ${p.dc}`;
               return (
                 <li
                   key={p.kind === 'condition' ? `c-${p.conditionId}` : p.kind}
@@ -423,13 +438,13 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
             type="number"
             min={0}
             inputMode="numeric"
-            placeholder={`PV (${c.hp})`}
-            aria-label="Fijar PV actuales"
+            placeholder={`${t.hp} (${c.hp})`}
+            aria-label={`Fijar ${t.hp} actuales`}
             value={hpField}
             onChange={(e) => setHpField(e.target.value)}
           />
           <button type="button" className={ui.btn} onClick={() => void onSetHp()}>
-            Fijar PV
+            Fijar {t.hp}
           </button>
         </div>
         <div className={styles.line}>
@@ -467,7 +482,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
               }
             >
               <Icon name="shield" size={18} />
-              {c.acRevealed ? 'Ocultar CA' : 'Revelar CA'}
+              {c.acRevealed ? `Ocultar ${t.ac}` : `Revelar ${t.ac}`}
             </button>
           </>
         ) : null}

@@ -331,12 +331,22 @@ Se aplica tal como está en `DISENO.md` §15:
 
 ### 9.2 Contenido propio
 - **Hechizo propio:**
-  - Campos: nombre, nivel (truco a 9), escuela, tiempo de lanzamiento, alcance, componentes, duración, concentración y cómo se resuelve (ataque, salvación de X, impacto automático o ninguna).
+  - Campos: nombre, nombre en inglés (opcional), nivel (truco a 9), escuela, tiempo de lanzamiento, alcance, componentes, duración, concentración y cómo se resuelve (ataque, salvación de X, impacto automático o ninguna).
   - También: dados y tipo de daño, escalado por nivel superior y descripción.
   - Lleva la etiqueta **"Propio"**.
 - **Monstruo propio:** los mismos campos que un monstruo del SRD. Se puede duplicar uno del SRD para editarlo.
 - El contenido propio pertenece a su autor y se puede compartir con una campaña (fase 2).
 - **No se incluye ni se sugiere** contenido protegido fuera del SRD.
+
+### 9.3 Términos del juego: español o inglés
+Para quien tiene el manual en inglés. No es una traducción de la app: solo cambian los términos del juego.
+
+- **Ajuste por dispositivo** ("Términos del juego": Español, por defecto, o Inglés), en Ajustes. Sustituye al selector "Idioma". No se guarda en el servidor: en la misma mesa cada persona puede ver los suyos.
+- **Cambian:** las siglas (PV → HP, CA → AC, CD → DC, VD → CR, FUE… → STR…), características, habilidades, competencia y pericia, especies, clases, escuelas, tipos de daño, y los nombres de conjuros, monstruos y estados del SRD.
+- **Siguen en español:** botones, menús, ayudas, descripciones, el registro de combate y todo lo escrito a mano (incluidos los nombres de los combatientes).
+- **Conjuros, siempre con los dos nombres:** el del idioma elegido va como principal y el otro debajo, más pequeño, sea cual sea el ajuste. Se buscan por cualquiera de los dos.
+- **Hechizo propio:** nombre y, opcional, "Nombre en inglés". Si falta, se muestra el único que hay.
+- **Lo guardado no cambia:** especies, clases y tipos de daño se guardan en español; el inglés es solo presentación. Un valor propio se muestra tal cual.
 
 ---
 
@@ -445,7 +455,7 @@ events               (encounterId, sessionId, actorUserId, type, payload{},
 7. **Combate, vista jugador:** como el prototipo, más la pestaña Hoja y el panel de salvaciones contra muerte.
 8. **Pantalla compartida** (fase 2): una vista de solo lectura para TV o laptop en la mesa, con la iniciativa grande, la ronda y los sucesos públicos.
 9. **Inventario y botín** (fase 2).
-10. **Ajustes:** perfil, idioma, vibración y sonido, "Acerca de" con la atribución del SRD, y borrar la cuenta.
+10. **Ajustes:** perfil, términos del juego (§9.3), vibración y sonido, "Acerca de" con la atribución del SRD, y borrar la cuenta.
 
 ---
 

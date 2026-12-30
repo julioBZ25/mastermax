@@ -9,6 +9,7 @@ import { Token } from '../../tokens/Token';
 import { uploadBlob } from '../../tokens/image';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import ui from '../../ui/ui.module.css';
+import { useTerms, type Terms } from '../../content/terms';
 import { BestiarySection, EncountersSection } from '../encuentros/EncountersSection';
 import { errorMessage } from '../personajes/shared';
 import { CampaignImageField, type PickedImage } from './CampaignImageField';
@@ -17,10 +18,13 @@ import styles from './campanas.module.css';
 
 type CampaignDoc = NonNullable<FunctionReturnType<typeof api.campaigns.get>>;
 
-const classLine = (c: { species: string | null; classes: { name: string }[]; level: number }) =>
+const classLine = (
+  c: { species: string | null; classes: { name: string }[]; level: number },
+  t: Terms,
+) =>
   [
-    c.species,
-    c.classes.length > 0 ? c.classes.map((k) => k.name).join(' / ') : null,
+    c.species === null ? null : t.species(c.species),
+    c.classes.length > 0 ? c.classes.map((k) => t.className(k.name)).join(' / ') : null,
     `Nivel ${c.level}`,
   ]
     .filter(Boolean)
@@ -89,6 +93,7 @@ export function Campana() {
 function MasterView({ campaign }: { campaign: CampaignDoc }) {
   const navigate = useNavigate();
   const campaignId = campaign._id;
+  const t = useTerms();
   const openSession = useMutation(api.sessions.open);
   // Si hay un combate en curso, la campaña ofrece volver a él.
   const encounters = useQuery(api.encounters.listForCampaign, { campaignId });
@@ -170,7 +175,7 @@ function MasterView({ campaign }: { campaign: CampaignDoc }) {
                     <span className={styles.personText}>
                       <span className={styles.personName}>{c.name}</span>
                       <span className={ui.meta}>
-                        {classLine(c)} · de {c.ownerName}
+                        {classLine(c, t)} · de {c.ownerName}
                       </span>
                     </span>
                     <span className={ui.meta}>Ver hoja</span>
@@ -333,6 +338,7 @@ function Settings({ campaign }: { campaign: CampaignDoc }) {
   const generateUploadUrl = useMutation(api.campaigns.generateUploadUrl);
   const setShowMonsterAc = useMutation(api.campaigns.setShowMonsterAc);
   const remove = useMutation(api.campaigns.remove);
+  const t = useTerms();
   const [name, setName] = useState(campaign.name);
   const [image, setPicked] = useState<PickedImage | null>(null);
   const [busy, setBusy] = useState(false);
@@ -439,9 +445,9 @@ function Settings({ campaign }: { campaign: CampaignDoc }) {
       </form>
       <label className={ui.switchRow}>
         <span>
-          Mostrar CA de monstruos
+          Mostrar {t.ac} de monstruos
           <span className={ui.meta} style={{ display: 'block' }}>
-            Por defecto la CA de los monstruos está oculta para los jugadores.
+            Por defecto la {t.ac} de los monstruos está oculta para los jugadores.
           </span>
         </span>
         <input
@@ -485,6 +491,7 @@ function Settings({ campaign }: { campaign: CampaignDoc }) {
 function PlayerView({ campaign }: { campaign: CampaignDoc }) {
   const navigate = useNavigate();
   const mine = useQuery(api.characters.listMine);
+  const t = useTerms();
   const link = useMutation(api.campaigns.linkCharacter);
   const unlink = useMutation(api.campaigns.unlinkCharacter);
   const leave = useMutation(api.campaigns.leave);
@@ -548,7 +555,7 @@ function PlayerView({ campaign }: { campaign: CampaignDoc }) {
                   <Token token={c.token} size={48} />
                   <span className={styles.personText}>
                     <span className={styles.personName}>{c.name}</span>
-                    <span className={ui.meta}>{classLine(c)}</span>
+                    <span className={ui.meta}>{classLine(c, t)}</span>
                   </span>
                   <button
                     type="button"
@@ -590,7 +597,7 @@ function PlayerView({ campaign }: { campaign: CampaignDoc }) {
                   <Token token={c.token} size={48} />
                   <span className={styles.personText}>
                     <span className={styles.personName}>{c.name}</span>
-                    <span className={ui.meta}>{classLine(c)}</span>
+                    <span className={ui.meta}>{classLine(c, t)}</span>
                   </span>
                   <button
                     type="button"
@@ -637,7 +644,7 @@ function PlayerView({ campaign }: { campaign: CampaignDoc }) {
                   <span className={styles.personText}>
                     <span className={styles.personName}>{c.name}</span>
                     <span className={ui.meta}>
-                      {classLine(c)} · de {c.ownerName}
+                      {classLine(c, t)} · de {c.ownerName}
                     </span>
                   </span>
                 </li>

@@ -1,3 +1,4 @@
+import { useTerms } from '../content/terms';
 import { hpPercent } from './model';
 import styles from './combat.module.css';
 
@@ -11,14 +12,15 @@ type Props = {
 };
 
 /** Barra de vida con aspecto de videojuego (DISENO §5). El Master siempre ve valores exactos. */
-export function HpBar({ hp, hpMax, hpTemp = 0, size = 'sm', label = 'Puntos de golpe' }: Props) {
+export function HpBar({ hp, hpMax, hpTemp = 0, size = 'sm', label }: Props) {
+  const t = useTerms();
   const pct = hpPercent({ hp, hpMax });
   const big = size === 'big';
   return (
     <div
       className={`${styles.hpbar} ${big ? styles.hpbarBig : styles.hpbarSm}`}
       role={big ? 'progressbar' : undefined}
-      aria-label={big ? label : undefined}
+      aria-label={big ? (label ?? t.hitPoints) : undefined}
       aria-valuemin={big ? 0 : undefined}
       aria-valuemax={big ? hpMax : undefined}
       aria-valuenow={big ? hp : undefined}

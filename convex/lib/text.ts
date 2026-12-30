@@ -1,3 +1,5 @@
+import { v } from 'convex/values';
+
 /** Minúsculas, sin acentos y con todo lo que no sea letra o número convertido en espacios. */
 export function normalizeText(s: string): string {
   return s
@@ -23,3 +25,6 @@ export function matchesSearch(searchText: string, query: string): boolean {
   const words = searchText.split(' ');
   return terms.every((t) => words.some((w) => w.startsWith(t)) || searchText.includes(t));
 }
+
+/** Argumento opcional de las listas que recortan: por qué nombre ordenar (§9.3). */
+export const sortLang = v.optional(v.union(v.literal('es'), v.literal('en')));

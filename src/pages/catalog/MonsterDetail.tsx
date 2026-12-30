@@ -2,6 +2,7 @@ import { useQuery } from 'convex/react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import { ABILITIES, SRD_LABEL, modifier, signed } from '../../content/catalog';
+import { useTerms } from '../../content/terms';
 import { Token } from '../../tokens/Token';
 import ui from '../../ui/ui.module.css';
 import styles from './catalog.module.css';
@@ -45,9 +46,12 @@ function Line({ label, value }: { label: string; value: string | null }) {
 
 export function MonsterDetail() {
   const { id } = useParams();
+  const t = useTerms();
   const m = useQuery(api.catalog.getMonster, id ? { id } : 'skip');
   // Misma ficha para el catálogo (/catalogo/monstruos/:id) y para mi bestiario (/bestiario/:id).
   const inBestiary = useLocation().pathname.startsWith('/bestiario');
+  const names = m ? t.monster(m.nameEs, m.nameEn, m.renamed) : null;
+  const damageList = (list: string[]) => list.map(t.damageType).join(', ') || null;
   return (
     <main className={ui.shell}>
       <div className={styles.wide}>
@@ -66,10 +70,12 @@ export function MonsterDetail() {
           <article className={`${ui.frame} ${ui.stack}`}>
             <header className={styles.heading}>
               <div className={ui.row}>
-                {m.mine ? <Token token={m.token} size={72} label={`Token de ${m.nameEs}`} /> : null}
-                <h1 className={ui.title}>{m.nameEs}</h1>
+                {m.mine ? (
+                  <Token token={m.token} size={72} label={`Token de ${names!.primary}`} />
+                ) : null}
+                <h1 className={ui.title}>{names!.primary}</h1>
               </div>
-              {m.nameEn ? <p className={ui.meta}>{m.nameEn}</p> : null}
+              {names!.secondary === null ? null : <p className={ui.meta}>{names!.secondary}</p>}
               <p className={ui.text}>
                 {[m.type, m.size, m.tags ? `(${m.tags})` : null].filter(Boolean).join(' ')}
                 {m.alignment ? `, ${m.alignment}` : ''}
@@ -85,11 +91,11 @@ export function MonsterDetail() {
 
             <div className={styles.bigStats}>
               <div className={styles.bigStat}>
-                <small>CA</small>
+                <small>{t.ac}</small>
                 <span>{m.ac}</span>
               </div>
               <div className={styles.bigStat}>
-                <small>PV</small>
+                <small>{t.hp}</small>
                 <span>{m.hp}</span>
                 {m.hpFormula ? <small>({m.hpFormula})</small> : null}
               </div>
@@ -100,7 +106,7 @@ export function MonsterDetail() {
                 </div>
               ) : null}
               <div className={styles.bigStat}>
-                <small>VD</small>
+                <small>{t.cr}</small>
                 <span>{m.cr}</span>
                 {m.xp !== null ? (
                   <small>
@@ -121,7 +127,7 @@ export function MonsterDetail() {
                 const save = m.saves[a.key];
                 return (
                   <div key={a.key} className={styles.ability} role="listitem">
-                    <small>{a.short}</small>
+                    <small>{t.abilityShort(a.key)}</small>
                     <strong>{score}</strong>
                     <span>{signed(modifier(score))}</span>
                     {save !== undefined ? <span>Salv. {signed(save)}</span> : null}
@@ -131,11 +137,14 @@ export function MonsterDetail() {
             </div>
 
             <dl className={styles.facts}>
-              <Line label="Habilidades" value={m.skills} />
-              <Line label="Resistencias" value={m.resist.join(', ') || null} />
-              <Line label="Vulnerabilidades" value={m.vuln.join(', ') || null} />
-              <Line label="Inmunidades al daño" value={m.immune.join(', ') || null} />
-              <Line label="Inmunidades a estados" value={m.condImmune.join(', ') || null} />
+              <Line label="Habilidades" value={m.skills === null ? null : t.skillList(m.skills)} />
+              <Line label="Resistencias" value={damageList(m.resist)} />
+              <Line label="Vulnerabilidades" value={damageList(m.vuln)} />
+              <Line label="Inmunidades al daño" value={damageList(m.immune)} />
+              <Line
+                label="Inmunidades a estados"
+                value={m.condImmune.map(t.conditionByName).join(', ') || null}
+              />
               <Line label="Equipo" value={m.gear} />
               <Line label="Sentidos" value={m.senses} />
               <Line label="Idiomas" value={m.languages} />

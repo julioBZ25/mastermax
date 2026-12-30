@@ -1,5 +1,6 @@
 import type { FunctionReturnType } from 'convex/server';
 import type { api } from '../../../convex/_generated/api';
+import { ES_TERMS, type Terms } from '../../content/terms';
 import type { DiceTarget } from '../DiceModal';
 
 /** Lo que `combat.playerView` entrega a un jugador (ESPECIFICACION §7, §10.3). */
@@ -82,8 +83,11 @@ export function diceTargets(view: PlayerView): DiceTarget[] {
   }));
 }
 
-export const classLine = (s: Sheet) =>
-  [s.species, s.classes.map((k) => `${k.name} ${k.level}`).join(' / ')]
+export const classLine = (s: Sheet, terms: Terms = ES_TERMS) =>
+  [
+    s.species === null ? null : terms.species(s.species),
+    s.classes.map((k) => `${terms.className(k.name)} ${k.level}`).join(' / '),
+  ]
     .filter((x) => x !== null && x !== '')
     .join(' · ');
 

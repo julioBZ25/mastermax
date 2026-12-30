@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthStatusContext } from '../../auth/status';
 import { routes } from '../../routes';
+import { useSettingsStore } from '../../store/settings';
 import { mutationMocks, queryResults, resetConvexMock } from '../../test/convexMock';
 import { PlayerCombat, UNDO_CHIP_MS } from './PlayerCombat';
 
@@ -817,5 +818,51 @@ describe('hoja', () => {
       expect.objectContaining({ kind: 'save', bonus: 5, label: 'Salvación de Constitución' }),
     );
     expect(screen.getByText('Recuperación arcana.')).toBeInTheDocument();
+  });
+});
+
+describe('términos en inglés (§9.3)', () => {
+  beforeEach(() => useSettingsStore.setState({ terms: 'en' }));
+  afterEach(() => useSettingsStore.setState({ terms: 'es' }));
+
+  it('muestra siglas, estados, conjuros y habilidades; la tirada se envía en español', async () => {
+    const user = userEvent.setup();
+    setSheet({ spells: [SPELL({ nameEn: 'Fireball' })] });
+    setView({
+      combatants: [
+        lyra({
+          hpTemp: 5,
+          concentration: 'Bola de fuego',
+          conditions: [{ conditionKey: 'poisoned', duration: { kind: 'none' } }],
+        }),
+      ],
+    });
+    view();
+    expect(screen.getByRole('group', { name: 'Armor Class 16' })).toHaveTextContent('AC');
+    expect(screen.getByText('Poisoned')).toBeInTheDocument();
+    expect(screen.getByText('Concentrado: Fireball')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Temp HP' })).toBeInTheDocument();
+    expect(screen.getByText('Elf · Wizard 5')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Hechizos' }));
+    expect(screen.getByRole('button', { name: 'Fireball, Nivel 3' })).toHaveTextContent(
+      'Bola de fuego',
+    );
+    expect(screen.getByText('8d6 fire')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Hoja' }));
+    await user.click(screen.getByRole('button', { name: /Salvación de Wisdom/ }));
+    expect(within(modalOf()).getByRole('heading', { name: 'Salvación de Wisdom' })).toBeVisible();
+    mutation('roll').mockResolvedValueOnce({
+      eventId: 'e-s',
+      kept: 10,
+      rolls: [10],
+      total: 11,
+      critical: false,
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('roll')).toHaveBeenCalledWith(
+      expect.objectContaining({ label: 'Salvación de Sabiduría' }),
+    );
   });
 });

@@ -2,8 +2,7 @@ import { useMutation } from 'convex/react';
 import { useState } from 'react';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
-import { conditionName } from '../../../convex/rules/conditions';
-import { ABILITY_NAME } from '../model';
+import { useTerms } from '../../content/terms';
 import { formatBonus, isAbilityKey, spellSaveDc } from '../../rules/sheet';
 import { Token } from '../../tokens/Token';
 import { HpOrb } from '../../ui/HpOrb';
@@ -132,6 +131,7 @@ export function InitiativeCard({
 /* 4. Héroe ----------------------------------------------------------------- */
 
 export function Hero({ me, sheet, mine }: { me: Me; sheet: Sheet | undefined; mine: boolean }) {
+  const t = useTerms();
   const ability = sheet?.spellAbility ?? null;
   const dc =
     sheet !== undefined && ability !== null && isAbilityKey(ability)
@@ -143,13 +143,15 @@ export function Hero({ me, sheet, mine }: { me: Me; sheet: Sheet | undefined; mi
         <div className={styles.heroLeft}>
           <Token token={me.portrait} size={92} current={mine} label={`Token de ${me.name}`} />
           <h2 className={styles.heroName}>{me.name}</h2>
-          <p className={styles.sub}>{sheet === undefined ? '' : classLine(sheet) || 'Personaje'}</p>
+          <p className={styles.sub}>
+            {sheet === undefined ? '' : classLine(sheet, t) || 'Personaje'}
+          </p>
         </div>
         <HpOrb hp={me.hp} hpMax={me.hpMax} hpTemp={me.hpTemp} size={132} />
       </div>
       <div className={styles.stats}>
-        <span className={styles.stat} role="group" aria-label={`Clase de armadura ${me.ac}`}>
-          <Icon name="shield" /> <b>{me.ac}</b> <small>CA</small>
+        <span className={styles.stat} role="group" aria-label={`${t.armorClass} ${me.ac}`}>
+          <Icon name="shield" /> <b>{me.ac}</b> <small>{t.ac}</small>
         </span>
         <span
           className={styles.stat}
@@ -162,9 +164,9 @@ export function Hero({ me, sheet, mine }: { me: Me; sheet: Sheet | undefined; mi
           <span
             className={`${styles.stat} ${styles.statMana}`}
             role="group"
-            aria-label={`CD de conjuros ${dc}`}
+            aria-label={`${t.dc} de conjuros ${dc}`}
           >
-            <Icon name="star4" /> <b>{dc}</b> <small>CD</small>
+            <Icon name="star4" /> <b>{dc}</b> <small>{t.dc}</small>
           </span>
         ) : null}
       </div>
@@ -179,6 +181,7 @@ export function HpControl({ me, onActed }: { me: Me; onActed?: () => void }) {
   const heal = useMutation(api.combat.heal);
   const setTempHp = useMutation(api.combat.setTempHp);
   const { run, dialog } = useGameAction();
+  const t = useTerms();
   const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -201,7 +204,7 @@ export function HpControl({ me, onActed }: { me: Me; onActed?: () => void }) {
   }
 
   return (
-    <section aria-label="Mis puntos de golpe">
+    <section aria-label={`Mis ${t.lang === 'en' ? t.hitPoints : 'puntos de golpe'}`}>
       <div className={styles.hpRow}>
         <input
           className={ui.input}
@@ -232,7 +235,7 @@ export function HpControl({ me, onActed }: { me: Me; onActed?: () => void }) {
           className={`${ui.btn} ${styles.tempBtn}`}
           onClick={() => void go((n) => setTempHp({ combatantId: me._id, amount: n }))}
         >
-          PV temporales
+          {t.tempHp}
         </button>
       </div>
       {error ? (
@@ -247,10 +250,20 @@ export function HpControl({ me, onActed }: { me: Me; onActed?: () => void }) {
 
 /* 5. Estados y concentración ----------------------------------------------- */
 
-const condLabel = (c: PCond) =>
-  conditionName(c.conditionKey, c.custom) + (c.level !== undefined ? ` ${c.level}` : '');
+/** Nombre principal de un conjuro de la hoja a partir del que guarda el combate (en español). */
+function useSheetSpellName(sheet: Sheet | undefined) {
+  const t = useTerms();
+  return (name: string) => {
+    const s = sheet?.spells.find((x) => x.nameEs === name);
+    return s ? t.spell(s).primary : name;
+  };
+}
 
-export function Conditions({ me }: { me: Me }) {
+export function Conditions({ me, sheet }: { me: Me; sheet?: Sheet }) {
+  const t = useTerms();
+  const spellName = useSheetSpellName(sheet);
+  const condLabel = (c: PCond) =>
+    t.condition(c.conditionKey, c.custom) + (c.level !== undefined ? ` ${c.level}` : '');
   if (me.conditions.length === 0 && me.concentration === undefined) return null;
   return (
     <section aria-label="Estados">
@@ -269,7 +282,7 @@ export function Conditions({ me }: { me: Me }) {
         {me.concentration !== undefined ? (
           <li>
             <span className={`${styles.pill} ${styles.pillMana}`}>
-              Concentrado: {me.concentration}
+              Concentrado: {spellName(me.concentration)}
             </span>
           </li>
         ) : null}
@@ -280,7 +293,17 @@ export function Conditions({ me }: { me: Me }) {
 
 /* 6. Tiradas pendientes y salvaciones contra muerte -------------------------- */
 
-export function Pending({ me, openDice }: { me: Me; openDice: (r: DiceRequest) => void }) {
+export function Pending({
+  me,
+  sheet,
+  openDice,
+}: {
+  me: Me;
+  sheet?: Sheet;
+  openDice: (r: DiceRequest) => void;
+}) {
+  const t = useTerms();
+  const spellName = useSheetSpellName(sheet);
   const actor = { id: me._id, name: me.name };
   const pending = pendingOf(me).filter((p) => p.kind !== 'death');
   const death = pendingOf(me).some((p) => p.kind === 'death');
@@ -308,7 +331,7 @@ export function Pending({ me, openDice }: { me: Me; openDice: (r: DiceRequest) =
             <>
               <p className={styles.cardText}>
                 d20, sin ventaja. 10 o más es éxito; un 1 cuenta como dos fallos; un 20 te levanta
-                con 1 PV.
+                con 1 {t.hp}.
               </p>
               <button
                 type="button"
@@ -337,10 +360,12 @@ export function Pending({ me, openDice }: { me: Me; openDice: (r: DiceRequest) =
             className={styles.card}
             aria-label="Salvación de concentración pendiente"
           >
-            <h2 className={styles.cardTitle}>Concentración · CD {p.dc}</h2>
+            <h2 className={styles.cardTitle}>
+              Concentración · {t.dc} {p.dc}
+            </h2>
             <p className={styles.cardText}>
-              Recibiste daño: tira una salvación de Constitución para mantener
-              {p.spell ? ` ${p.spell}` : ' el conjuro'}.
+              Recibiste daño: tira una salvación de {t.ability('con')} para mantener
+              {p.spell ? ` ${spellName(p.spell)}` : ' el conjuro'}.
             </p>
             <button
               type="button"
@@ -362,10 +387,10 @@ export function Pending({ me, openDice }: { me: Me; openDice: (r: DiceRequest) =
         ) : (
           <section key={`s${i}`} className={styles.card} aria-label="Salvación pendiente">
             <h2 className={styles.cardTitle}>
-              {p.name ?? 'Estado'} · CD {p.dc}
+              {t.conditionByName(p.name ?? 'Estado')} · {t.dc} {p.dc}
             </h2>
             <p className={styles.cardText}>
-              Tira una salvación de {ABILITY_NAME[p.ability ?? ''] ?? p.ability} para librarte.
+              Tira una salvación de {t.ability(p.ability ?? '') ?? p.ability} para librarte.
             </p>
             <button
               type="button"
@@ -374,7 +399,7 @@ export function Pending({ me, openDice }: { me: Me; openDice: (r: DiceRequest) =
                 openDice({
                   type: 'pending',
                   actor,
-                  title: `Salvación: ${p.name ?? 'estado'}`,
+                  title: `Salvación: ${t.conditionByName(p.name ?? 'estado')}`,
                   pending: {
                     kind: 'condition',
                     conditionId: p.conditionId as Id<'combatantConditions'>,

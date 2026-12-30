@@ -8,7 +8,7 @@ import { normalizeDamage } from '../rules/sheet';
 import { isHeroKey, isMonsterKey, isSwatchKey } from '../rules/tokens';
 import { fail } from './access';
 import { MAX_MONSTERS_PER_OWNER } from './limits';
-import { buildSearchText } from './text';
+import { buildSearchText, normalizeText } from './text';
 import { assertValidUploadedToken, resolveToken } from './tokens';
 
 /** Campos editables de un monstruo propio (T07). Los opcionales vacíos se quitan al guardar. */
@@ -250,6 +250,33 @@ export async function copySrdMonster(
     searchText: buildSearchText(srd.name, srd.nameEn),
   });
 }
+
+/** Nombre original de los monstruos del SRD de los que se copiaron `monsters`, por `srdKey`. */
+export async function originalNames(ctx: QueryCtx, monsters: Doc<'monsters'>[]) {
+  const names = new Map<string, string>();
+  for (const key of new Set(monsters.map((m) => m.basedOnSrdKey))) {
+    if (key === undefined) continue;
+    const srd = await ctx.db
+      .query('monsters')
+      .withIndex('by_srdKey', (q) => q.eq('srdKey', key))
+      .first();
+    if (srd !== null) names.set(key, srd.name);
+  }
+  return names;
+}
+
+/**
+ * ¿Es una copia del SRD con el nombre cambiado? Entonces manda el escrito a mano, no el
+ * inglés heredado de la copia (§9.3).
+ */
+export function isRenamed(m: Doc<'monsters'>, originals: Map<string, string>): boolean {
+  const original = m.basedOnSrdKey === undefined ? undefined : originals.get(m.basedOnSrdKey);
+  return original !== undefined && m.name !== original;
+}
+
+/** Nombre por el que se ordena una lista que se recorta. */
+export const sortName = (m: Doc<'monsters'>, lang: 'es' | 'en' | undefined, renamed: boolean) =>
+  normalizeText(lang === 'en' && !renamed ? (m.nameEn ?? m.name) : m.name);
 
 /** Token a mostrar: el guardado o, si falta, el que toca por su tipo. */
 export async function monsterTokenView(ctx: QueryCtx, m: Doc<'monsters'>) {

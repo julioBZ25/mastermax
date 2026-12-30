@@ -410,3 +410,32 @@ describe('contenido del SRD frente a la validación', () => {
     }
   });
 });
+
+describe('nombre en inglés de los monstruos (§9.3)', () => {
+  test('una copia del SRD lo conserva; renombrada, manda el nombre escrito y ordena por él', async () => {
+    const { ana, t } = await world();
+    const srdId = await srdMonsterId(t, 'goblin-warrior');
+    const id = await ana.as.mutation(api.monsters.importSrd, { monsterId: srdId });
+    const row = async () => (await ana.as.query(api.bestiary.list, {})).items[0]!;
+    expect(await row()).toMatchObject({ nameEn: 'Goblin Warrior', renamed: false });
+    await ana.as.mutation(api.monsters.update, { monsterId: id, name: 'Zarpa', ac: 15, hp: 10 });
+    expect(await row()).toMatchObject({ name: 'Zarpa', renamed: true });
+    expect(await ana.as.query(api.catalog.getMonster, { id })).toMatchObject({ renamed: true });
+    const picked = await ana.as.query(api.bestiary.picker, { ownOnly: true, lang: 'en' });
+    expect(picked.items[0]).toMatchObject({ name: 'Zarpa', renamed: true });
+  });
+
+  test('con lang "en" las listas recortadas ordenan por el inglés; sin él, como antes', async () => {
+    const { ana } = await world();
+    const english = (
+      await ana.as.query(api.bestiary.srdList, { lang: 'en', limit: 400 })
+    ).items.map((m) => m.nameEn!);
+    expect(english).toEqual([...english].sort((a, b) => a.localeCompare(b, 'en')));
+    const catalog = await ana.as.query(api.catalog.listMonsters, { lang: 'en', limit: 1 });
+    expect(catalog.items[0]!.nameEn).toBe(english[0]);
+    const spanish = (await ana.as.query(api.bestiary.srdList, { limit: 400 })).items.map(
+      (m) => m.name,
+    );
+    expect(spanish).toEqual([...spanish].sort((a, b) => a.localeCompare(b, 'es')));
+  });
+});

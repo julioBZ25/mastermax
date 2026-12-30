@@ -3,9 +3,9 @@ import type { Doc } from './_generated/dataModel';
 import { query } from './_generated/server';
 import { requireUser } from './lib/access';
 import { MAX_MONSTERS_PER_OWNER } from './lib/limits';
-import { monsterTokenView, ownedMonsters } from './lib/monster';
+import { isRenamed, monsterTokenView, originalNames, ownedMonsters, sortName } from './lib/monster';
 import { crValue } from './rules/monsters';
-import { matchesSearch, normalizeText } from './lib/text';
+import { matchesSearch, normalizeText, sortLang } from './lib/text';
 import { defaultMonsterToken } from './rules/monsterToken';
 
 /**
@@ -40,10 +40,13 @@ export const list = query({
       return cr >= lo && cr <= hi && matches(m, args.search);
     });
     filtered.sort((a, b) => normalizeText(a.name).localeCompare(normalizeText(b.name)));
+    const originals = await originalNames(ctx, filtered);
     const items = await Promise.all(
       filtered.map(async (m) => ({
         id: m._id as string,
         name: m.name,
+        nameEn: m.nameEn ?? null,
+        renamed: isRenamed(m, originals),
         type: m.type,
         size: m.size ?? null,
         cr: m.cr,
@@ -118,6 +121,7 @@ export const srdList = query({
     search: v.optional(v.string()),
     type: v.optional(v.string()),
     limit: v.optional(v.number()),
+    lang: sortLang,
   },
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx);
@@ -139,7 +143,9 @@ export const srdList = query({
     const filtered = srd.filter(
       (m) => (args.type === undefined || m.type === args.type) && matches(m, args.search),
     );
-    filtered.sort((a, b) => normalizeText(a.name).localeCompare(normalizeText(b.name)));
+    filtered.sort((a, b) =>
+      sortName(a, args.lang, false).localeCompare(sortName(b, args.lang, false)),
+    );
     const limit = clamp(args.limit, 40, 400);
     return {
       total: filtered.length,
@@ -149,6 +155,7 @@ export const srdList = query({
         return {
           id: m._id as string,
           name: m.name,
+          nameEn: m.nameEn ?? null,
           type: m.type,
           cr: m.cr,
           ac: m.ac,
@@ -169,19 +176,21 @@ export const picker = query({
     limit: v.optional(v.number()),
     // Sin búsqueda: solo mi bestiario (el SRD aparece al escribir).
     ownOnly: v.optional(v.boolean()),
+    lang: sortLang,
   },
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx);
     const own = await ownedMonsters(ctx, userId);
     const copyKeys = new Set(own.map((m) => m.basedOnSrdKey).filter((k) => k !== undefined));
     const limit = clamp(args.limit, 30, 100);
-    const byName = (a: Doc<'monsters'>, b: Doc<'monsters'>) =>
-      normalizeText(a.name).localeCompare(normalizeText(b.name));
-    const mine = own.filter((m) => matches(m, args.search)).sort(byName);
     const srdAll = await ctx.db
       .query('monsters')
       .withIndex('by_source', (q) => q.eq('source', 'srd'))
       .collect();
+    const originals = new Map(srdAll.map((m) => [m.srdKey ?? '', m.name]));
+    const key = (m: Doc<'monsters'>) => sortName(m, args.lang, isRenamed(m, originals));
+    const byName = (a: Doc<'monsters'>, b: Doc<'monsters'>) => key(a).localeCompare(key(b));
+    const mine = own.filter((m) => matches(m, args.search)).sort(byName);
     const srd =
       args.ownOnly === true ? [] : srdAll.filter((m) => matches(m, args.search)).sort(byName);
     const all = [
@@ -193,6 +202,8 @@ export const picker = query({
         id: m._id as string,
         source,
         name: m.name,
+        nameEn: m.nameEn ?? null,
+        renamed: isRenamed(m, originals),
         type: m.type,
         cr: m.cr,
         ac: m.ac,

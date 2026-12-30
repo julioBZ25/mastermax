@@ -1,7 +1,9 @@
 import { useQuery } from 'convex/react';
 import { useEffect, useState } from 'react';
 import { api } from '../../../../convex/_generated/api';
-import { ABILITIES, OWN_LABEL, SRD_LABEL, levelLabel } from '../../../content/catalog';
+import { OWN_LABEL, SRD_LABEL, levelLabel } from '../../../content/catalog';
+import { byPrimary, useTerms } from '../../../content/terms';
+import { DualName } from '../../../ui/DualName';
 import {
   ABILITY_KEYS,
   LIMITS,
@@ -17,7 +19,7 @@ import { StepShell, toInt, type CharacterDoc } from '../shared';
 
 export type SpellRef = { source: 'srd' | 'custom'; id: string; prepared: boolean };
 
-type Chosen = SpellRef & { nameEs: string; level: number };
+type Chosen = SpellRef & { nameEs: string; nameEn: string | null; level: number };
 
 type Props = {
   character: CharacterDoc;
@@ -43,7 +45,10 @@ function SpellSearch({
     const t = setTimeout(() => setQ(text), 200);
     return () => clearTimeout(t);
   }, [text]);
+  const t = useTerms();
   const res = useQuery(api.catalog.listSpells, {
+    // Solo se envía en inglés: el servidor ordena por ese nombre antes de recortar.
+    ...(t.lang === 'en' ? { lang: t.lang } : {}),
     search: q || undefined,
     level: level === '' ? undefined : Number(level),
     limit: 30,
@@ -90,7 +95,7 @@ function SpellSearch({
           {res.items.map((s) => (
             <li key={`${s.source}:${s.id}`} className={styles.found}>
               <span className={styles.spellName}>
-                {s.nameEs}{' '}
+                <DualName names={t.spell(s)} />{' '}
                 <span className={ui.meta}>
                   {levelLabel(s.level)} · {s.source === 'srd' ? SRD_LABEL : OWN_LABEL}
                 </span>
@@ -99,9 +104,15 @@ function SpellSearch({
                 type="button"
                 className={ui.btn}
                 disabled={has(s.source, s.id)}
-                aria-label={`Añadir ${s.nameEs}`}
+                aria-label={`Añadir ${t.spell(s).primary}`}
                 onClick={() =>
-                  onAdd({ source: s.source, id: s.id, nameEs: s.nameEs, level: s.level })
+                  onAdd({
+                    source: s.source,
+                    id: s.id,
+                    nameEs: s.nameEs,
+                    nameEn: s.nameEn,
+                    level: s.level,
+                  })
                 }
               >
                 {has(s.source, s.id) ? 'Añadido' : 'Añadir'}
@@ -135,6 +146,7 @@ export function Conjuros({ character, onSave, onBack }: Props) {
       source: s.source,
       id: s.id,
       nameEs: s.nameEs,
+      nameEn: s.nameEn,
       level: s.level,
       prepared: s.prepared,
     })),
@@ -157,9 +169,10 @@ export function Conjuros({ character, onSave, onBack }: Props) {
     });
   }
 
-  const sorted = [...chosen].sort(
-    (a, b) => a.level - b.level || a.nameEs.localeCompare(b.nameEs, 'es'),
-  );
+  const t = useTerms();
+  const sorted = chosen
+    .map((s) => ({ ...s, names: t.spell(s) }))
+    .sort((a, b) => a.level - b.level || byPrimary(a.names, b.names));
 
   return (
     <StepShell
@@ -174,7 +187,7 @@ export function Conjuros({ character, onSave, onBack }: Props) {
           <option value="">Ninguna</option>
           {ABILITY_KEYS.map((k) => (
             <option key={k} value={k}>
-              {ABILITIES.find((a) => a.key === k)!.label}
+              {t.ability(k)}
             </option>
           ))}
         </select>
@@ -188,8 +201,8 @@ export function Conjuros({ character, onSave, onBack }: Props) {
             </b>
           </div>
           <div className={styles.stat}>
-            <span>CD de salvación</span>
-            <b className={styles.num} aria-label="CD de conjuros">
+            <span>{t.dc} de salvación</span>
+            <b className={styles.num} aria-label={`${t.dc} de conjuros`}>
               {spellSaveDc(character.abilities, ability, character.level)}
             </b>
           </div>
@@ -227,13 +240,13 @@ export function Conjuros({ character, onSave, onBack }: Props) {
           {sorted.map((s) => (
             <li key={`${s.source}:${s.id}`} className={styles.found}>
               <span className={styles.spellName}>
-                {s.nameEs} <span className={ui.meta}>{levelLabel(s.level)}</span>
+                <DualName names={s.names} /> <span className={ui.meta}>{levelLabel(s.level)}</span>
               </span>
               <label className={styles.check}>
                 <input
                   type="checkbox"
                   checked={s.prepared}
-                  aria-label={`${s.nameEs}: preparado`}
+                  aria-label={`${s.names.primary}: preparado`}
                   onChange={(e) =>
                     setChosen((cs) =>
                       cs.map((c) =>
@@ -249,7 +262,7 @@ export function Conjuros({ character, onSave, onBack }: Props) {
               <button
                 type="button"
                 className={`${ui.btn} ${ui.danger}`}
-                aria-label={`Quitar ${s.nameEs}`}
+                aria-label={`Quitar ${s.names.primary}`}
                 onClick={() =>
                   setChosen((cs) => cs.filter((c) => !(c.source === s.source && c.id === s.id)))
                 }

@@ -1,9 +1,11 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DAMAGE_TYPES } from '../../../convex/rules/sheet';
 import { AuthStatusContext } from '../../auth/status';
 import { routes } from '../../routes';
+import { useSettingsStore } from '../../store/settings';
 import { mutationMocks, queryResults, resetConvexMock } from '../../test/convexMock';
 
 vi.mock('convex/react', async () => {
@@ -154,12 +156,119 @@ describe('editor: pasos', () => {
     queryResults.set('characters:get', character({ editorStep: 5 }));
     renderAt('/personajes/c1/editar');
     await screen.findByText('Paso 5 de 8: Ataques');
-    const damage = screen.getByLabelText('Daño 1');
+    const damage = attackGroup(1).getByLabelText('Daño');
     await user.clear(damage);
     await user.type(damage, 'mucho');
     await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('el daño debe ser como 1d8+3 o 2d6');
     expect(mutationMocks.get('characters:saveStep')).not.toHaveBeenCalled();
+  });
+
+  const attackGroup = (n: number) => within(screen.getByRole('group', { name: `Ataque ${n}` }));
+  const findAttackGroup = async (n: number) =>
+    within(await screen.findByRole('group', { name: `Ataque ${n}` }));
+  const attack = (damageType: string) =>
+    character({
+      editorStep: 5,
+      attacks: [{ name: 'Hacha', bonus: 6, damage: '1d12+3', damageType, note: null }],
+    });
+  const savedType = (damageType: string) => ({
+    characterId: 'c1',
+    data: expect.objectContaining({
+      step: 5,
+      attacks: [expect.objectContaining({ damageType })],
+    }),
+  });
+
+  it('paso 5: cada ataque es un grupo con etiquetas sin número y ayudas', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', attack('cortante'));
+    renderAt('/personajes/c1/editar');
+    await user.click(await screen.findByRole('button', { name: /Añadir ataque/ }));
+
+    for (const n of [1, 2]) {
+      const group = attackGroup(n);
+      expect(group.getByRole('heading', { name: `Ataque ${n}` })).toBeVisible();
+      for (const label of ['Nombre', 'Bono de ataque', 'Daño', 'Tipo de daño', 'Nota']) {
+        expect(group.getByLabelText(label)).toBeInTheDocument();
+      }
+      expect(group.getByLabelText('Bono de ataque')).toHaveAccessibleDescription(
+        'Lo que sumas al d20 para acertar: característica + competencia.',
+      );
+      expect(group.getByLabelText('Daño')).toHaveAccessibleDescription(
+        'Dados + característica, sin la competencia. Ej.: 1d8+3.',
+      );
+      expect(group.getByRole('button', { name: `Quitar ataque ${n}` })).toBeInTheDocument();
+    }
+  });
+
+  it('paso 5: un ataque nuevo empieza en "cortante" y ofrece todos los tipos del SRD', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ editorStep: 5, attacks: [] }));
+    renderAt('/personajes/c1/editar');
+    await user.click(await screen.findByRole('button', { name: /Añadir ataque/ }));
+    const select = attackGroup(1).getByLabelText('Tipo de daño');
+    expect(select).toHaveValue('cortante');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([...DAMAGE_TYPES, 'Otro…']);
+  });
+
+  it('paso 5: elegir un tipo de la lista y guardarlo', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', attack('cortante'));
+    renderAt('/personajes/c1/editar');
+    await user.selectOptions((await findAttackGroup(1)).getByLabelText('Tipo de daño'), 'fuego');
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await waitFor(() =>
+      expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith(savedType('fuego')),
+    );
+  });
+
+  it('paso 5: "Otro…" exige texto y guarda el tipo propio', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', attack('cortante'));
+    renderAt('/personajes/c1/editar');
+    await user.selectOptions((await findAttackGroup(1)).getByLabelText('Tipo de daño'), 'Otro…');
+    expect(attackGroup(1).getByLabelText('Escribe el tipo de daño')).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hacha: escribe el tipo de daño.');
+    expect(mutationMocks.get('characters:saveStep')).not.toHaveBeenCalled();
+
+    await user.type(attackGroup(1).getByLabelText('Escribe el tipo de daño'), 'sombra');
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await waitFor(() =>
+      expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith(savedType('sombra')),
+    );
+  });
+
+  it('paso 5: edita un tipo propio ya guardado', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', attack('sombra'));
+    renderAt('/personajes/c1/editar');
+    expect((await findAttackGroup(1)).getByLabelText('Tipo de daño')).toHaveDisplayValue('Otro…');
+    const own = attackGroup(1).getByLabelText('Escribe el tipo de daño');
+    expect(own).toHaveValue('sombra');
+    await user.clear(own);
+    await user.type(own, 'vacío');
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await waitFor(() =>
+      expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith(savedType('vacío')),
+    );
+  });
+
+  it('paso 5: "Cortante" guardado selecciona "cortante" sin cambiar lo guardado', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', attack('Cortante'));
+    renderAt('/personajes/c1/editar');
+    expect((await findAttackGroup(1)).getByLabelText('Tipo de daño')).toHaveValue('cortante');
+    expect(attackGroup(1).queryByLabelText('Escribe el tipo de daño')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await waitFor(() =>
+      expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith(savedType('Cortante')),
+    );
   });
 
   it('paso 1 nuevo: crea el borrador con la identidad y el token de galería', async () => {
@@ -374,5 +483,78 @@ describe('hoja de solo lectura', () => {
     queryResults.set('characters:get', null);
     renderAt('/personajes/zzz');
     expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos este personaje.');
+  });
+});
+
+describe('términos en inglés (§9.3)', () => {
+  beforeEach(() => useSettingsStore.setState({ terms: 'en' }));
+  afterEach(() => useSettingsStore.setState({ terms: 'es' }));
+
+  it('la Ficha muestra siglas, nombres y los dos nombres de cada conjuro', async () => {
+    queryResults.set(
+      'characters:get',
+      character({
+        status: 'complete',
+        species: 'Elfo',
+        classes: [{ name: 'Mago', level: 5 }],
+        spellAbility: 'int',
+        spells: [
+          {
+            source: 'srd',
+            id: 's1',
+            nameEs: 'Bola de fuego',
+            nameEn: 'Fireball',
+            level: 3,
+            damage: '8d6',
+            prepared: true,
+          },
+        ],
+      }),
+    );
+    renderAt('/personajes/c1');
+    expect(await screen.findByText(/Elf · Wizard 5/)).toBeInTheDocument();
+    expect(screen.getByText('AC')).toBeInTheDocument();
+    expect(screen.getByText('DC de conjuros')).toBeInTheDocument();
+    expect(screen.getByText(/Proficiency \+3 · Passive Perception/)).toBeInTheDocument();
+    expect(screen.getByText('Athletics')).toBeInTheDocument();
+    expect(screen.getAllByText('Strength').length).toBeGreaterThan(0);
+    expect(screen.getByText(/1d12\+3 slashing/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Hit Points: 30 de 44/ })).toBeInTheDocument();
+    expect(screen.getByText('Fireball')).toBeInTheDocument();
+    expect(screen.getByText('Bola de fuego')).toBeInTheDocument();
+  });
+
+  it('el editor muestra especie, clase y daño en inglés y envía el valor en español', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ editorStep: 1 }));
+    renderAt('/personajes/c1/editar?paso=1');
+    const species = await screen.findByLabelText('Especie');
+    expect(species).toHaveDisplayValue('Dwarf');
+    expect(screen.getByLabelText('Clase 1')).toHaveDisplayValue('Fighter');
+    await user.selectOptions(species, 'Elf');
+    await user.selectOptions(screen.getByLabelText('Clase 1'), 'Wizard');
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ species: 'Elfo', classes: [{ name: 'Mago', level: 5 }] }),
+      }),
+    );
+  });
+
+  it('al guardar un ataque se envía el tipo de daño en español', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ editorStep: 5 }));
+    renderAt('/personajes/c1/editar?paso=5');
+    const type = await screen.findByLabelText('Tipo de daño');
+    expect(type).toHaveDisplayValue('slashing');
+    await user.selectOptions(type, 'fire');
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          attacks: [expect.objectContaining({ damageType: 'fuego' })],
+        }),
+      }),
+    );
   });
 });

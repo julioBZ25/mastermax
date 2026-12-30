@@ -2,9 +2,10 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConvexError } from 'convex/values';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthStatusContext } from '../auth/status';
 import { routes } from '../routes';
+import { useSettingsStore } from '../store/settings';
 import { mutationMocks, queryResults, resetConvexMock } from '../test/convexMock';
 
 vi.mock('convex/react', async () => {
@@ -876,5 +877,40 @@ describe('atajos documentados', () => {
     expect(hint).toHaveAttribute('title', expect.stringContaining('N = siguiente turno'));
     expect(hint).toHaveAttribute('title', expect.stringContaining('Ctrl/Cmd + Z = deshacer'));
     void act;
+  });
+});
+
+describe('términos en inglés (§9.3)', () => {
+  beforeEach(() => useSettingsStore.setState({ terms: 'en' }));
+  afterEach(() => useSettingsStore.setState({ terms: 'es' }));
+
+  it('la vista del Master muestra los términos y envía los valores en español', async () => {
+    const user = userEvent.setup();
+    setView({
+      current: 'g1',
+      combatants: [
+        monster('g1', 'Guerrero goblin A', {
+          conditions: [{ _id: 'x1', conditionKey: 'prone', duration: { kind: 'none' } }],
+        }),
+      ],
+    });
+    renderAt();
+    await pick(user, /Guerrero goblin A/);
+    expect(screen.getByText('Feérico · CR 1/4')).toBeInTheDocument();
+    expect(
+      screen.getByRole('progressbar', { name: 'Hit Points de Guerrero goblin A' }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Dar Temp HP' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Revelar AC' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Quitar Prone a Guerrero goblin A' })).toBeVisible();
+    expect(
+      within(screen.getByLabelText('Estado')).getByRole('option', { name: 'Blinded' }),
+    ).toHaveValue('blinded');
+    await user.type(screen.getByLabelText('Cantidad'), '3');
+    await user.selectOptions(screen.getByLabelText('Tipo de daño'), 'Fire');
+    await user.click(screen.getByRole('button', { name: 'Daño' }));
+    expect(mutation('applyDamage')).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 3, damageType: 'fuego' }),
+    );
   });
 });

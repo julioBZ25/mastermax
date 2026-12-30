@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
+import { byPrimary, useTerms } from '../content/terms';
 import { Token } from '../tokens/Token';
 import { Icon } from '../ui/icons';
 import ui from '../ui/ui.module.css';
@@ -18,6 +19,10 @@ export function Bestiary({ encounterId }: { encounterId: Id<'encounters'> }) {
   const addCombatant = useMutation(api.combat.addCombatant);
   const { run, dialog } = useGameAction();
   const toast = useToast();
+  const t = useTerms();
+  const items = (list?.items ?? [])
+    .map((m) => ({ ...m, names: t.monster(m.name, m.nameEn, m.renamed) }))
+    .sort((a, b) => byPrimary(a.names, b.names));
 
   async function add(monsterId: string, name: string) {
     const r = await run(() =>
@@ -57,21 +62,21 @@ export function Bestiary({ encounterId }: { encounterId: Id<'encounters'> }) {
         </p>
       ) : (
         <ul className={styles.bgrid}>
-          {list.items.map((m) => (
+          {items.map((m) => (
             <li key={m.id} className={styles.bi}>
               <Token token={m.token} size={48} />
               <div>
-                <b>{m.name}</b>
+                <b>{m.names.primary}</b>
                 <span className={styles.metaText}>
-                  CA {m.ac} · {m.hp} PV
+                  {t.ac} {m.ac} · {m.hp} {t.hp}
                 </span>
               </div>
               <button
                 type="button"
                 className={`${ui.btn} ${styles.sq}`}
-                aria-label={`Añadir ${m.name} al combate`}
+                aria-label={`Añadir ${m.names.primary} al combate`}
                 title="Añadir al combate (oculto)"
-                onClick={() => void add(m.id, m.name)}
+                onClick={() => void add(m.id, m.names.primary)}
               >
                 <Icon name="plus" />
               </button>
