@@ -635,10 +635,16 @@ describe('columna derecha', () => {
 });
 
 describe('diálogo de dados', () => {
-  const open = async (user: ReturnType<typeof userEvent.setup>, attack = 'Cimitarra') => {
+  const open = async (
+    user: ReturnType<typeof userEvent.setup>,
+    target: RegExp | null = /^Lyra/,
+    attack = 'Cimitarra',
+  ) => {
     await pick(user, 'Guerrero goblin A');
     await user.click(screen.getByRole('button', { name: `Tirar ${attack}` }));
-    return screen.getByRole('dialog');
+    const dlg = screen.getByRole('dialog');
+    if (target !== null) await user.click(within(dlg).getByRole('button', { name: target }));
+    return dlg;
   };
   const attackRoll = (over: Record<string, unknown> = {}) => ({
     eventId: 'ev-a',
@@ -650,7 +656,112 @@ describe('diálogo de dados', () => {
     ...over,
   });
 
-  it('ataque con el dado de la app, daño y aplicar daño al objetivo (un enemigo por defecto)', async () => {
+  it('primero pide el objetivo, sin preselección, con CA y PV; "Cambiar" vuelve a la lista', async () => {
+    const user = userEvent.setup();
+    renderAt();
+    const dlg = await open(user, null);
+    expect(within(dlg).getByRole('heading', { name: '¿A quién atacas?' })).toBeInTheDocument();
+    expect(within(dlg).queryByRole('button', { name: 'Tirar en la app' })).not.toBeInTheDocument();
+    const enemies = within(within(dlg).getByRole('group', { name: 'Enemigos' })).getAllByRole(
+      'button',
+    );
+    expect(enemies.map((b) => b.textContent)).toEqual([
+      'Lyra CA 16 · PV 20/30',
+      'Thorin CA 16 · PV 20/30',
+    ]);
+    expect(enemies[0]).toHaveFocus();
+    const allies = within(dlg).getByRole('group', { name: 'Aliados' });
+    expect(within(allies).getByRole('button', { name: /^Ogro A/ })).toHaveTextContent(
+      'CA 11 · PV 59/59 (oculto)',
+    );
+    expect(within(allies).queryByRole('button', { name: /goblin A/ })).not.toBeInTheDocument();
+
+    await user.click(enemies[1]!);
+    expect(within(dlg).getByText('Thorin').closest('span')).toHaveTextContent('Contra Thorin');
+    await user.click(within(dlg).getByRole('button', { name: 'Cambiar' }));
+    await user.click(within(dlg).getByRole('button', { name: /^Lyra/ }));
+    expect(within(dlg).getByText('Lyra').closest('span')).toHaveTextContent('Contra Lyra');
+    mutation('roll').mockResolvedValueOnce(attackRoll({ hit: true }));
+    await user.click(within(dlg).getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('roll')).toHaveBeenCalledWith(
+      expect.objectContaining({ targetCombatantId: 'lyra' }),
+    );
+    expect(await within(dlg).findByText('Acierta')).toBeInTheDocument();
+    expect(within(dlg).queryByRole('button', { name: 'Cambiar' })).not.toBeInTheDocument();
+  });
+
+  it('no lista muertos ni retirados, y sin enemigos lo dice', async () => {
+    const user = userEvent.setup();
+    setView({
+      combatants: [
+        person('lyra', 'Lyra', { dead: true }),
+        person('thorin', 'Thorin', { retired: true }),
+        monster('g1', 'Guerrero goblin A'),
+      ],
+    });
+    renderAt();
+    const dlg = await open(user, null);
+    expect(within(dlg).getByText('No quedan enemigos en pie.')).toBeInTheDocument();
+    expect(within(dlg).queryByRole('button', { name: /Lyra|Thorin/ })).not.toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: 'Sin objetivo' })).toHaveFocus();
+  });
+
+  it('"Sin objetivo": no compara, y las filas salen al aplicar el daño', async () => {
+    const user = userEvent.setup();
+    renderAt();
+    const dlg = await open(user, /^Sin objetivo$/);
+    mutation('roll').mockResolvedValueOnce(attackRoll());
+    await user.click(within(dlg).getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('roll').mock.lastCall![0]).toHaveProperty('targetCombatantId', undefined);
+    expect(within(dlg).queryByText(/Acierta|Falla/)).not.toBeInTheDocument();
+    mutation('roll').mockResolvedValueOnce({ eventId: 'ev-d', total: 7, formula: '1d6+2' });
+    await user.click(within(dlg).getByRole('button', { name: 'Tirar daño en la app' }));
+    await user.click(await within(dlg).findByRole('button', { name: /^Thorin/ }));
+    mutation('applyDamage').mockResolvedValueOnce({ adjusted: 7, effect: 'none' });
+    await user.click(within(dlg).getByRole('button', { name: 'Aplicar 7 a Thorin' }));
+    expect(mutation('applyDamage')).toHaveBeenCalledWith(
+      expect.objectContaining({ combatantId: 'thorin' }),
+    );
+  });
+
+  it('si falla ofrece Cerrar o tirar daño igualmente', async () => {
+    const user = userEvent.setup();
+    renderAt();
+    const dlg = await open(user);
+    mutation('roll').mockResolvedValueOnce(attackRoll({ hit: false }));
+    await user.click(within(dlg).getByRole('button', { name: 'Tirar en la app' }));
+    expect(await within(dlg).findByText('Falla')).toBeInTheDocument();
+    expect(within(dlg).getAllByRole('button', { name: 'Cerrar' })).toHaveLength(1);
+    expect(within(dlg).getByRole('button', { name: 'Cerrar' })).toHaveFocus();
+    expect(
+      within(dlg).queryByRole('button', { name: 'Tirar daño en la app' }),
+    ).not.toBeInTheDocument();
+    await user.click(within(dlg).getByRole('button', { name: 'Tirar daño igualmente' }));
+    expect(within(dlg).getByRole('button', { name: 'Tirar daño en la app' })).toHaveFocus();
+  });
+
+  it('si el elegido cae antes de tirar, hay que elegir otra vez', async () => {
+    const user = userEvent.setup();
+    renderAt();
+    const dlg = await open(user);
+    setView({
+      combatants: [
+        person('lyra', 'Lyra', { retired: true }),
+        person('thorin', 'Thorin'),
+        monster('g1', 'Guerrero goblin A'),
+      ],
+      current: 'g1',
+    });
+    // El mock no es reactivo: cambiar de idioma y volver repinta la pantalla.
+    act(() => useSettingsStore.setState({ terms: 'en' }));
+    act(() => useSettingsStore.setState({ terms: 'es' }));
+    expect(
+      await within(dlg).findByRole('heading', { name: '¿A quién atacas?' }),
+    ).toBeInTheDocument();
+    expect(within(dlg).queryByText(/Contra/)).not.toBeInTheDocument();
+  });
+
+  it('ataque con el dado de la app, daño y aplicar daño al objetivo elegido', async () => {
     const user = userEvent.setup();
     renderAt();
     const dlg = await open(user);
@@ -668,6 +779,7 @@ describe('diálogo de dados', () => {
       labelEn: 'Cimitarra',
       bonus: 4,
       dc: undefined,
+      targetCombatantId: 'lyra',
       source: 'app',
       mode: 'normal',
       physical: undefined,
@@ -695,14 +807,27 @@ describe('diálogo de dados', () => {
       physicalDice: undefined,
     });
 
-    // El objetivo por defecto es un PJ (el bando contrario), no un compañero.
-    const target = await within(dlg).findByRole('combobox', { name: 'Objetivo' });
-    expect(target).toHaveValue('lyra');
-    expect(
-      within(target).queryByRole('option', { name: 'Guerrero goblin A' }),
-    ).not.toBeInTheDocument();
-    mutation('applyDamage').mockResolvedValueOnce({ adjusted: 7, effect: 'none' });
-    await user.click(within(dlg).getByRole('button', { name: 'Aplicar daño' }));
+    // "Cambiar objetivo" enseña las mismas filas y vuelve a aplicar.
+    await user.click(await within(dlg).findByRole('button', { name: 'Cambiar objetivo' }));
+    expect(within(dlg).queryByRole('button', { name: /^Guerrero goblin A/ })).toBeNull();
+    expect(within(dlg).queryByRole('button', { name: 'Sin objetivo' })).toBeNull();
+    await user.click(within(dlg).getByRole('button', { name: /^Thorin/ }));
+    expect(within(dlg).getByRole('button', { name: 'Aplicar 7 a Thorin' })).toBeInTheDocument();
+    await user.click(within(dlg).getByRole('button', { name: 'Cambiar objetivo' }));
+    await user.click(within(dlg).getByRole('button', { name: /^Lyra/ }));
+    expect(within(dlg).queryByRole('combobox')).not.toBeInTheDocument();
+    // El objetivo cae con el golpe: el aviso lo sigue nombrando.
+    mutation('applyDamage').mockImplementationOnce(async () => {
+      setView({
+        combatants: [
+          person('lyra', 'Lyra', { dead: true }),
+          person('thorin', 'Thorin'),
+          monster('g1', 'Guerrero goblin A'),
+        ],
+      });
+      return { adjusted: 7, effect: 'none' };
+    });
+    await user.click(within(dlg).getByRole('button', { name: 'Aplicar 7 a Lyra' }));
     expect(mutation('applyDamage')).toHaveBeenCalledWith({
       combatantId: 'lyra',
       rollEventId: 'ev-d',
@@ -1021,8 +1146,18 @@ describe('términos en inglés (§9.3)', () => {
     setBilingual();
     renderAt();
     await user.click(await screen.findByRole('button', { name: 'Roll Scimitar' }));
+    expect(screen.getByRole('heading', { name: 'Who are you attacking?' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Enemies' })).toHaveTextContent('AC 16 · HP');
     expect(spanishLeftovers(OWN)).toEqual([]);
-    mutation('roll').mockResolvedValueOnce({ eventId: 'e', kept: 10, rolls: [10], total: 14 });
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Lyra/ }));
+    expect(spanishLeftovers(OWN)).toEqual([]);
+    mutation('roll').mockResolvedValueOnce({
+      eventId: 'e',
+      kept: 10,
+      rolls: [10],
+      total: 14,
+      hit: false,
+    });
     await user.click(screen.getByRole('button', { name: 'Roll in the app' }));
     expect(mutation('roll')).toHaveBeenCalledWith(
       expect.objectContaining({ label: 'Cimitarra', labelEn: 'Scimitar' }),
@@ -1079,6 +1214,7 @@ describe('términos en inglés (§9.3)', () => {
     expect(screen.getByText('Lyra recibe 4 de daño.')).toBeInTheDocument();
     // La etiqueta en inglés se envía también con los términos en español.
     await user.click(screen.getByRole('button', { name: 'Tirar Cimitarra' }));
+    await user.click(screen.getByRole('button', { name: 'Sin objetivo' }));
     mutation('roll').mockResolvedValueOnce({ eventId: 'e', kept: 10, rolls: [10], total: 14 });
     await user.click(screen.getByRole('button', { name: 'Tirar en la app' }));
     expect(mutation('roll')).toHaveBeenCalledWith(

@@ -429,6 +429,16 @@ describe('acciones: atacar y aplicar daño', () => {
     view();
     expect(screen.getByText('Ataque furtivo', { exact: false })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Daga/ }));
+    // Primero el objetivo, sin preselección; del monstruo solo su estado.
+    const enemies = within(modalOf()).getByRole('group', { name: 'Enemigos' });
+    expect(
+      within(enemies)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Guerrero goblin A Herido']);
+    expect(within(modalOf()).getByRole('group', { name: 'Aliados' })).toHaveTextContent('Thorin');
+    expect(within(modalOf()).queryByRole('button', { name: 'Tirar en la app' })).toBeNull();
+    await user.click(within(enemies).getByRole('button', { name: /goblin A/ }));
     mutation('roll').mockResolvedValueOnce({
       eventId: 'e-a',
       kept: 15,
@@ -446,15 +456,10 @@ describe('acciones: atacar y aplicar daño', () => {
     await user.click(
       await within(modalOf()).findByRole('button', { name: 'Tirar daño en la app' }),
     );
-    const select = await within(modalOf()).findByLabelText('Objetivo');
-    const options = within(select)
-      .getAllByRole('option')
-      .map((o) => o.textContent);
-    // Primero un enemigo visible, con su estado; el derrotado no aparece.
-    expect(options[0]).toBe('Guerrero goblin A · Herido');
-    expect(options).not.toContain(expect.stringContaining('goblin B'));
     mutation('applyDamage').mockResolvedValueOnce({ adjusted: 6, effect: 'none' });
-    await user.click(within(modalOf()).getByRole('button', { name: 'Aplicar daño' }));
+    await user.click(
+      await within(modalOf()).findByRole('button', { name: 'Aplicar 6 a Guerrero goblin A' }),
+    );
     expect(mutation('applyDamage')).toHaveBeenCalledWith({
       combatantId: 'g1',
       rollEventId: 'e-d',
@@ -462,8 +467,67 @@ describe('acciones: atacar y aplicar daño', () => {
     });
     expect(mutation('roll')).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ kind: 'attack', combatantId: 'lyra', bonus: 5 }),
+      expect.objectContaining({
+        kind: 'attack',
+        combatantId: 'lyra',
+        bonus: 5,
+        targetCombatantId: 'g1',
+      }),
     );
+  });
+
+  it('sin enemigos a la vista lo dice y deja atacar sin objetivo', async () => {
+    const user = userEvent.setup();
+    setView({ combatants: [lyra(), pc('thorin', 'Thorin')] });
+    view();
+    await user.click(screen.getByRole('button', { name: /Daga/ }));
+    expect(
+      within(modalOf()).getByText('No hay enemigos a la vista. El Master puede revelarlos.'),
+    ).toBeInTheDocument();
+    await user.click(within(modalOf()).getByRole('button', { name: 'Sin objetivo' }));
+    expect(within(modalOf()).getByRole('button', { name: 'Tirar en la app' })).toHaveFocus();
+  });
+
+  it('el objetivo, el fallo y el aplicar van enteros en inglés', async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ terms: 'en' });
+    setSheet({
+      attacks: [
+        { name: 'Dagger', bonus: 5, damage: '1d4+3', damageType: 'perforante', note: null },
+      ],
+      spells: [],
+      features: '',
+    });
+    setView({
+      combatants: [lyra(), mon('g1', 'Guerrero goblin A', 'herido', { nameEn: 'Goblin A' })],
+    });
+    queryResults.set('combat:playerLog', []);
+    view();
+    await user.click(screen.getByRole('button', { name: /Dagger/ }));
+    expect(
+      within(modalOf()).getByRole('heading', { name: 'Who are you attacking?' }),
+    ).toBeInTheDocument();
+    expect(spanishLeftovers()).toEqual([]);
+    await user.click(within(modalOf()).getByRole('button', { name: 'Goblin A Wounded' }));
+    mutation('roll').mockResolvedValueOnce({
+      eventId: 'e-a',
+      kept: 2,
+      rolls: [2],
+      total: 7,
+      critical: false,
+      hit: false,
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Roll in the app' }));
+    expect(within(modalOf()).getByText('Misses')).toBeInTheDocument();
+    expect(spanishLeftovers()).toEqual([]);
+    await user.click(within(modalOf()).getByRole('button', { name: 'Roll damage anyway' }));
+    mutation('roll').mockResolvedValueOnce({ eventId: 'e-d', total: 6, formula: '1d4+3' });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Roll Damage in the app' }));
+    expect(
+      within(modalOf()).getByRole('button', { name: 'Apply 6 to Goblin A' }),
+    ).toBeInTheDocument();
+    expect(spanishLeftovers()).toEqual([]);
+    useSettingsStore.setState({ terms: 'es' });
   });
 });
 
@@ -523,7 +587,9 @@ describe('hechizos', () => {
       replaceConcentration: undefined,
     });
     // Salvación: sin d20, directo al daño, con la CD en la nota.
-    expect(await screen.findByRole('button', { name: 'Tirar daño en la app' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '¿A quién afecta?' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sin objetivo' }));
+    expect(screen.getByRole('button', { name: 'Tirar daño en la app' })).toBeInTheDocument();
     expect(screen.getByText(/salvación de Destreza contra tu CD 15/)).toBeInTheDocument();
   });
 
@@ -623,7 +689,8 @@ describe('hechizos', () => {
     expect(mutation('castSpell')).toHaveBeenCalledWith(
       expect.objectContaining({ castLevel: undefined }),
     );
-    // Ataque de conjuro: empieza por el d20.
+    // Ataque de conjuro: tras el objetivo, empieza por el d20.
+    await user.click(await screen.findByRole('button', { name: 'Sin objetivo' }));
     expect(await screen.findByRole('button', { name: 'Tirar en la app' })).toBeInTheDocument();
   });
 

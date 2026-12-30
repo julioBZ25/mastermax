@@ -700,13 +700,17 @@ async function run() {
   await dana.page.viewport(1440, 900);
   await dana.page.go(`/campanas/${campaignId}/encuentros/${encounterId}/combate`);
   await dana.page.click('button[aria-label="Tirar Cimitarra"]');
+  await dana.page.click('[role=dialog] button', 'Mirelle');
   // Ataque con un d20 físico alto, para que la captura muestre siempre un golpe que acierta.
   await dana.page.type('input[aria-label="Resultado del d20 físico"]', '17');
   await dana.page.click('[role=dialog] button', 'Usar dado físico');
   await dana.page.waitText('Ataque ');
   await dana.page.click('[role=dialog] button', 'Tirar daño en la app');
   await waitFor(
-    () => dana.page.eval('Boolean(document.querySelector("select[aria-label=Objetivo]"))'),
+    () =>
+      dana.page.eval(
+        'document.querySelector("[role=dialog]").innerText.includes("Cambiar objetivo")',
+      ),
     'el daño tirado',
   );
   await sleep(1500);

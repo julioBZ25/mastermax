@@ -176,14 +176,87 @@
 .applyRow {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
-  align-items: center;
+  margin-top: 16px;
 }
 
-.applyRow select {
-  flex: 1 1 200px;
+.applyRow button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.against {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--text-2);
+}
+
+.against span {
   min-width: 0;
-  width: auto;
+  overflow-wrap: anywhere;
+}
+
+.against b {
+  color: var(--text);
+}
+
+/* Filas de objetivo (DISENO §10). */
+.targets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.groupName {
+  margin: 0;
+  font: 600 var(--fs-meta) var(--font-ui);
+  color: var(--text-2);
+}
+
+.target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+  color: var(--text);
+  font: 600 15px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.target:hover {
+  background: var(--stone-3);
+}
+
+.target svg {
+  flex: none;
+}
+
+.targetName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.target .meta {
+  max-width: 50%;
+  font-weight: 400;
+  text-align: right;
+}
+
+.noTarget {
+  width: 100%;
 }
 
 .dmgBtn {
@@ -193,7 +266,9 @@
 
 .closeRow {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 16px;
 }
 

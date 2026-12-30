@@ -14,6 +14,8 @@ import {
 import { normalizeDamage } from '../../convex/rules/sheet';
 import { damageTypeName, useCombatPhrases, type CombatPhrases } from '../content/phrases/combat';
 import { useTerms } from '../content/terms';
+import type { TokenView } from '../tokens/keys';
+import { Token } from '../tokens/Token';
 import { signed } from './model';
 import { D20 } from './D20';
 import { useGameAction } from './useGameAction';
@@ -22,7 +24,7 @@ import ui from '../ui/ui.module.css';
 
 /** Quien tira. */
 export type DiceActor = { id: Id<'combatants'>; name: string };
-/** A quién se puede aplicar el daño. */
+/** A quién se puede atacar o aplicar el daño. */
 export type DiceTarget = {
   id: Id<'combatants'>;
   name: string;
@@ -31,6 +33,9 @@ export type DiceTarget = {
   defeated?: boolean;
   /** Estado cualitativo de un monstruo (Ileso, Herido…): lo único que ve un jugador (§7). */
   status?: string;
+  token?: TokenView | null;
+  /** CA y PV exactos: solo los tiene la lista del Master. */
+  stats?: { ac: number; hp: number; hpMax: number };
 };
 
 export type PendingRef =
@@ -101,6 +106,8 @@ type D20Result = {
   fumble: boolean;
   success?: boolean;
   dc?: number;
+  /** Solo si se atacó a un objetivo. */
+  hit?: boolean;
   source: Source;
   mode: RollMode;
   outcome?: string;
@@ -120,13 +127,13 @@ type Props = {
   encounterId: Id<'encounters'>;
   request: DiceRequest;
   targets?: DiceTarget[];
-  /** Objetivo propuesto; por defecto, el primer enemigo (de otro bando que quien tira). */
-  defaultTargetId?: Id<'combatants'>;
+  /** Cambia el aviso cuando no quedan enemigos. */
+  master?: boolean;
   onClose: () => void;
 };
 
-/** Diálogo único de tiradas (DISENO §10): ventaja, dado de la app o físico, daño y aplicar. */
-export function DiceModal({ encounterId, request, targets = [], defaultTargetId, onClose }: Props) {
+/** Diálogo único de tiradas (DISENO §10): objetivo, ventaja, dado de la app o físico, daño y aplicar. */
+export function DiceModal({ encounterId, request, targets = [], master = false, onClose }: Props) {
   const titleId = useId();
   const t = useTerms();
   const p = useCombatPhrases();
@@ -139,7 +146,17 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
   const [mode, setMode] = useState<RollMode>('normal');
   const [d20, setD20] = useState<D20Result | null>(null);
   const [dmg, setDmg] = useState<DamageResult | null>(null);
-  const [applied, setApplied] = useState<{ adjusted: number; effect: string } | null>(null);
+  const [applied, setApplied] = useState<{
+    adjusted: number;
+    effect: string;
+    name: string;
+  } | null>(null);
+  // Mientras se aplica: el objetivo puede caer y salir de la lista antes de la respuesta.
+  const [applying, setApplying] = useState<DiceTarget | null>(null);
+  // `undefined`: sin elegir; `null`: "Sin objetivo".
+  const [choice, setChoice] = useState<Id<'combatants'> | null | undefined>(undefined);
+  const [changing, setChanging] = useState(false);
+  const [rollAnyway, setRollAnyway] = useState(false);
   const [phys, setPhys] = useState<[string, string]>(['', '']);
   const [physDmg, setPhysDmg] = useState('');
   // Se guarda cómo armar el mensaje: así cambia con el ajuste.
@@ -149,17 +166,11 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
   const firstRef = useRef<HTMLButtonElement>(null);
 
   const { actor } = request;
-  const options = useMemo(() => {
-    const list = targets.filter((t) => t.id !== actor.id && t.defeated !== true);
-    // Primero los del otro bando: por defecto, un enemigo.
-    const actorKind = targets.find((t) => t.id === actor.id)?.kind;
-    return list.sort((a, b) => Number(a.kind === actorKind) - Number(b.kind === actorKind));
-  }, [targets, actor.id]);
-  const [targetId, setTargetId] = useState<string>(
-    defaultTargetId !== undefined && defaultTargetId !== actor.id
-      ? defaultTargetId
-      : (options[0]?.id ?? ''),
+  const options = useMemo(
+    () => targets.filter((t) => t.id !== actor.id && t.defeated !== true),
+    [targets, actor.id],
   );
+  const actorKind = targets.find((t) => t.id === actor.id)?.kind ?? 'pc';
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -179,16 +190,23 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
     formula === null ? '' : critical ? (criticalFormula(formula) ?? formula) : formula;
 
   const damageOnly = request.type === 'attack' && request.damageOnly === true;
-  const phase: 'd20' | 'damage' | 'apply' | 'done' =
-    d20 === null && !damageOnly
-      ? 'd20'
-      : request.type !== 'attack' || d20?.fumble === true
-        ? 'done'
-        : formula !== null && dmg === null
-          ? 'damage'
-          : dmg !== null && applied === null && options.length > 0
-            ? 'apply'
-            : 'done';
+  const picked = applying ?? options.find((o) => o.id === choice);
+  // Si el elegido desaparece o cae, cuenta como sin elegir.
+  const chosen = choice === null ? null : picked?.id;
+  const rolled = d20 !== null || dmg !== null;
+  const needsTarget = request.type === 'attack' && (!damageOnly || formula !== null);
+
+  const phase: 'target' | 'd20' | 'miss' | 'damage' | 'pick' | 'apply' | 'done' = (() => {
+    if (needsTarget && !rolled && (chosen === undefined || changing)) return 'target';
+    if (d20 === null && !damageOnly) return 'd20';
+    if (request.type !== 'attack' || d20?.fumble === true) return 'done';
+    if (dmg === null) {
+      if (d20?.hit === false && !rollAnyway) return 'miss';
+      return formula !== null ? 'damage' : 'done';
+    }
+    if (applied !== null || (options.length === 0 && applying === null)) return 'done';
+    return picked === undefined || changing ? 'pick' : 'apply';
+  })();
 
   // Cada fase empieza con el foco en su botón principal.
   useEffect(() => {
@@ -275,11 +293,13 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
             labelEn: request.titleEn ?? request.title,
             bonus: request.bonus,
             dc: request.type === 'check' ? request.dc : undefined,
+            targetCombatantId: request.type === 'attack' ? (chosen ?? undefined) : undefined,
             ...base,
           }),
         );
         if (r === undefined) return;
         setD20({
+          hit: r.hit,
           kept: r.kept ?? 0,
           rolls: r.rolls ?? [],
           total: r.total,
@@ -343,26 +363,74 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
   }
 
   async function apply() {
-    if (dmg === null || targetId === '') return;
+    if (dmg === null || picked === undefined) return;
+    const to = picked;
     setBusy(true);
+    setApplying(to);
     try {
       const r = await run(() =>
         applyDamage({
-          combatantId: targetId as Id<'combatants'>,
+          combatantId: to.id,
           rollEventId: dmg.eventId,
           sourceCombatantId: actor.id,
         }),
       );
-      if (r !== undefined) setApplied({ adjusted: r.adjusted, effect: r.effect });
+      if (r !== undefined) setApplied({ adjusted: r.adjusted, effect: r.effect, name: to.name });
     } finally {
+      setApplying(null);
       setBusy(false);
     }
   }
 
+  function choose(id: Id<'combatants'> | null) {
+    setChoice(id);
+    setChanging(false);
+  }
+
+  const targetRows = () => {
+    const enemies = options.filter((o) => o.kind !== actorKind);
+    const groups = [
+      { label: p.enemies, list: enemies },
+      { label: p.allies, list: options.filter((o) => o.kind === actorKind) },
+    ];
+    const first = (enemies[0] ?? options[0])?.id;
+    return (
+      <>
+        {enemies.length === 0 ? (
+          <p className={styles.note}>{master ? p.noEnemiesMaster : p.noEnemiesPlayer}</p>
+        ) : null}
+        {groups.map(({ label, list }) =>
+          list.length === 0 ? null : (
+            <div key={label} className={styles.targets} role="group" aria-label={label}>
+              <h5 className={styles.groupName}>{label}</h5>
+              {list.map((o) => (
+                <button
+                  key={o.id}
+                  ref={o.id === first ? firstRef : undefined}
+                  type="button"
+                  className={styles.target}
+                  disabled={busy}
+                  onClick={() => choose(o.id)}
+                >
+                  <Token token={o.token} size={32} hidden={o.hidden} />
+                  <span className={styles.targetName}>{o.name}</span>{' '}
+                  <span className={styles.meta}>
+                    {o.stats ? p.targetStats(o.stats.ac, o.stats.hp, o.stats.hpMax) : o.status}
+                    {o.hidden ? p.hiddenSuffix : ''}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ),
+        )}
+      </>
+    );
+  };
+
   const breakdown = (r: D20Result) => {
     const sign = r.bonus < 0 ? '−' : '+';
-    const picked = r.rolls.length > 1 ? `${r.rolls.join(p.and)} → ${r.kept}` : `${r.kept}`;
-    return `${picked}${r.bonus === 0 && isPending ? '' : ` ${sign} ${Math.abs(r.bonus)}`} · ${p.source[r.source]}${p.modeSuffix[r.mode]}`;
+    const dice = r.rolls.length > 1 ? `${r.rolls.join(p.and)} → ${r.kept}` : `${r.kept}`;
+    return `${dice}${r.bonus === 0 && isPending ? '' : ` ${sign} ${Math.abs(r.bonus)}`} · ${p.source[r.source]}${p.modeSuffix[r.mode]}`;
   };
 
   const abilityText =
@@ -375,7 +443,6 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
           ? 'check'
           : 'save'
     ];
-  const target = options.find((t) => t.id === targetId);
   const physInputs = d20Count(effectiveMode);
 
   return (
@@ -390,9 +457,43 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
             <p className={styles.note}>{toFeet(request.note, t.lang)}</p>
           ) : null}
 
-          <div key={spin} className={styles.dieWrap}>
-            <D20 value={shown} rolling={spin > 0} critical={critical && dmg === null} />
-          </div>
+          {applied !== null || (needsTarget && phase !== 'target' && chosen !== undefined) ? (
+            <div className={styles.against}>
+              <span>
+                {applied !== null || picked !== undefined ? (
+                  <>
+                    {p.against} <b>{applied?.name ?? picked?.name}</b>
+                  </>
+                ) : (
+                  p.noTarget
+                )}
+              </span>
+              {!rolled ? (
+                <button type="button" className={ui.btn} onClick={() => setChanging(true)}>
+                  {p.change}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {phase === 'target' ? (
+            <>
+              <h4 className={styles.h4}>{damageOnly ? p.whoAffected : p.whoAttack}</h4>
+              {targetRows()}
+              <button
+                ref={options.length === 0 ? firstRef : undefined}
+                type="button"
+                className={`${ui.btn} ${styles.noTarget}`}
+                onClick={() => choose(null)}
+              >
+                {p.noTarget}
+              </button>
+            </>
+          ) : (
+            <div key={spin} className={styles.dieWrap}>
+              <D20 value={shown} rolling={spin > 0} critical={critical && dmg === null} />
+            </div>
+          )}
 
           {d20 !== null ? (
             <>
@@ -415,6 +516,11 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
                     : ''}
                   {d20.stable ? p.becomesStable : ''}
                   {d20.dead ? p.dies : ''}
+                </p>
+              ) : null}
+              {d20.hit !== undefined && !d20.fumble ? (
+                <p className={`${styles.res} ${d20.hit ? styles.good : styles.bad}`} role="status">
+                  {d20.hit ? p.hits : p.misses}
                 </p>
               ) : null}
               {d20.critical ? <p className={`${styles.res} ${styles.crt}`}>{p.critical}</p> : null}
@@ -555,6 +661,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
           !damageOnly &&
           d20 !== null &&
           !d20.fumble &&
+          d20.hit !== false &&
           formula === null ? (
             <p className={styles.note}>{p.noValidDamage}</p>
           ) : null}
@@ -565,46 +672,53 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
             </p>
           ) : null}
 
-          {phase === 'apply' ? (
+          {phase === 'pick' ? (
             <>
               <h4 className={styles.h4}>{p.applyTo}</h4>
-              <div className={styles.applyRow}>
-                <select
-                  className={ui.input}
-                  aria-label={p.target}
-                  value={targetId}
-                  onChange={(e) => setTargetId(e.target.value)}
-                >
-                  {options.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                      {t.hidden ? p.hiddenSuffix : ''}
-                      {t.status ? ` · ${t.status}` : ''}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className={`${ui.btn} ${styles.dmgBtn}`}
-                  disabled={busy || target === undefined}
-                  onClick={() => void apply()}
-                >
-                  {p.applyDamage}
-                </button>
-              </div>
-              <p className={styles.note}>{p.applyHint}</p>
+              {targetRows()}
             </>
+          ) : null}
+          {phase === 'apply' && dmg !== null && picked !== undefined ? (
+            <div className={styles.applyRow}>
+              <button
+                ref={firstRef}
+                type="button"
+                className={`${ui.btn} ${styles.dmgBtn}`}
+                disabled={busy}
+                onClick={() => void apply()}
+              >
+                {p.applyDamageTo(dmg.total, picked.name)}
+              </button>
+              <button
+                type="button"
+                className={ui.btn}
+                disabled={busy}
+                onClick={() => setChanging(true)}
+              >
+                {p.changeTarget}
+              </button>
+            </div>
           ) : null}
           {applied !== null ? (
             <p className={`${styles.res} ${styles.good}`} role="status">
-              {p.appliedTo(target?.name ?? null)}
+              {p.appliedTo(applied.name)}
               {applied.adjusted}
               {p.effectShort[applied.effect] ?? ''}
             </p>
           ) : null}
 
           <div className={styles.closeRow}>
-            <button type="button" className={ui.btn} onClick={onClose}>
+            {phase === 'miss' && formula !== null ? (
+              <button type="button" className={ui.btn} onClick={() => setRollAnyway(true)}>
+                {p.rollAnyway}
+              </button>
+            ) : null}
+            <button
+              ref={phase === 'miss' || phase === 'done' ? firstRef : undefined}
+              type="button"
+              className={phase === 'miss' ? `${ui.btn} ${ui.primary}` : ui.btn}
+              onClick={onClose}
+            >
               {p.close}
             </button>
           </div>

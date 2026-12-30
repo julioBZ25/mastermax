@@ -144,7 +144,10 @@ Top to bottom:
 - **d20**: 140px, an icosahedron drawn as faceted metal: hexagon outline, central triangle and the 9 visible facets filled in 4 tones (`#d8b67a`, `#a7834c`, `#6e5430`, `#3d2e19`) as if lit from the top-left; 1px dark edges `#1a1206`; the number in the center triangle in Barlow Condensed 700, `#1a1206`. Before rolling it shows "?". Roll animation: tumble 0.7s (rotate + scale from .5); reduced motion: none. On a natural 20: the number turns white, the die gets the only modal glow (`drop-shadow 0 0 18px rgba(229,199,143,.8)`) and the text "¡Crítico!"; on a natural 1: "Pifia" in `--hp-hi`.
 - Under the die, result lines: "Ataque **21**" (number Barlow Condensed 700 22px) with the breakdown in text-2 (16 + 5 · dado de la app).
 - Choice: two side-by-side cards (one column under 400px): "Tirar en la app" (primary button) | "Mi dado físico" (input + ghost button "Usar"). Same element ids and behavior as today.
-- Target select + "Aplicar daño" (danger), then "Cerrar" (ghost).
+- **Target step first** (attacks and damage spells): heading "¿A quién atacas?", then full-width target rows (min-height 52px, stone-2, 1px `--edge`): token 32px, name, and on the right the status word (player view) or "CA · PV" (Master view). Groups "Enemigos" and "Aliados". One tap selects and advances. Last row: "Sin objetivo" (ghost).
+- After choosing: a "Contra **Goblin A**" line under the title, with a "Cambiar" button until the first die is rolled.
+- After the d20: "Acierta" in heal green or "Falla" in `#ff8a80`. On a miss: "Cerrar" primary, "Tirar daño igualmente" ghost.
+- Apply: danger button "Aplicar 7 a Goblin A" + "Cambiar objetivo" (reopens the rows), then "Cerrar" (ghost).
 
 ## 11. Page chrome
 Header small: "MasterMax" (Marcellus 30px) + one line in text-2: "Prototipo: pantalla del Master y celular del jugador, conectados en vivo." + "Datos de ejemplo" (13px text-3). No hero illustration, no big die. Device labels above each device in 13px text-3. Layout: Master left, phone right (400px); stacked under 1000px.

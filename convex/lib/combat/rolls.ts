@@ -1,5 +1,5 @@
 import { v, type ObjectType } from 'convex/values';
-import type { Doc } from '../../_generated/dataModel';
+import type { Doc, Id } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import { saveSucceeds } from '../../rules/concentration';
 import { resolveDeathSave } from '../../rules/deathSaves';
@@ -24,6 +24,7 @@ import {
   loadCombatant,
   requireActive,
   requireMasterOrOwner,
+  type Actor,
 } from './access';
 import { damageText } from './damage';
 import { d20Args, describeD20, resolveD20, signed } from './d20';
@@ -118,6 +119,8 @@ type RollResult = {
   critical: boolean;
   fumble?: boolean;
   success?: boolean;
+  /** Solo con objetivo. La CA nunca se devuelve (§7). */
+  hit?: boolean;
   hint?: string;
 };
 
@@ -151,6 +154,23 @@ export async function saveBonusOf(
   return 0;
 }
 
+/** El objetivo de un ataque. Para un jugador, un oculto "no existe" (mismo error). */
+async function loadTarget(
+  ctx: MutationCtx,
+  actor: Actor,
+  attacker: Combatant,
+  kind: keyof typeof KIND_NAMES,
+  targetId: Id<'combatants'>,
+): Promise<Combatant> {
+  if (kind !== 'attack') return fail('Solo las tiradas de ataque tienen objetivo.');
+  const target = await loadCombatant(ctx, actor, targetId);
+  if (target._id === attacker._id) return fail('No puedes atacarte a ti mismo.');
+  if (target.retired === true) return fail('El objetivo está retirado del combate.');
+  if (target.dead === true) return fail('El objetivo está muerto.');
+  if (target.defeated) return fail('El objetivo está derrotado.');
+  return target;
+}
+
 /* ------------------------------------------------------------------ */
 /* roll (§4.7, §6.1, §10.4)                                            */
 /* ------------------------------------------------------------------ */
@@ -164,6 +184,8 @@ export const rollArgs = {
   labelEn: v.optional(v.string()),
   // Modificador del d20 (ataque, salvación, prueba).
   bonus: v.optional(v.number()),
+  // Ataque: objetivo elegido antes de tirar; el servidor compara con su CA (§4.7).
+  targetCombatantId: v.optional(v.id('combatants')),
   // Daño: fórmula (`1d8+3`), crítico y tipo. Con dado físico, `physicalDice` es la suma de los dados.
   formula: v.optional(v.string()),
   critical: v.optional(v.boolean()),
@@ -182,6 +204,10 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
   if (!actor.isMaster && hasPending(c, 'death')) {
     return fail('Antes debes tirar la salvación contra muerte.');
   }
+  const target =
+    args.targetCombatantId === undefined
+      ? null
+      : await loadTarget(ctx, actor, c, args.kind, args.targetCombatantId);
   const label = args.label?.trim().slice(0, 60) || undefined;
   const labelEn = args.labelEn?.trim().slice(0, 60) || undefined;
   const source = args.source ?? 'app';
@@ -246,6 +272,8 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
       return fail('La CD debe ser un entero entre 1 y 40.');
     }
     const success = dc === undefined || attack ? undefined : saveSucceeds(total, dc);
+    // 1 natural siempre falla y 20 natural siempre acierta.
+    const hit = target === null ? undefined : !fumble && (critical || total >= target.ac);
     payload = {
       combatantId: c._id,
       kind: args.kind,
@@ -261,6 +289,8 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
       fumble,
       dc,
       success,
+      targetCombatantId: target?._id,
+      hit,
     };
     const crit = critical ? bi(' ¡Crítico!', ' Critical Hit!') : NOTHING;
     const verdict =
@@ -270,22 +300,38 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
           ? bi(' Supera la CD.', ' Meets the DC.')
           : bi(' No supera la CD.', ' Does not meet the DC.');
     const die = describeD20(d20);
+    const vs =
+      target === null
+        ? NOTHING
+        : bi(` contra ${nameOf(target).es}`, ` against ${nameOf(target).en}`);
+    // Con pifia no se repite que falla: el texto de la pifia ya lo dice.
+    const outcome =
+      hit === undefined || fumble
+        ? NOTHING
+        : hit
+          ? bi(' Acierta.', ' Hits.')
+          : bi(' Falla.', ' Misses.');
+    // Si el objetivo está oculto, el texto público omite objetivo y resultado (§7).
+    const shown = target !== null && !target.hidden;
     privateText = joinBi([
       bi(
-        `${who.es}: ${what.es}, ${total} (d20 ${die.es} ${signed(bonus)}; ${origin.es}).`,
-        `${who.en}: ${what.en}, ${total} (d20 ${die.en} ${signed(bonus)}; ${origin.en}).`,
+        `${who.es}: ${what.es}${vs.es}, ${total} (d20 ${die.es} ${signed(bonus)}; ${origin.es}).`,
+        `${who.en}: ${what.en}${vs.en}, ${total} (d20 ${die.en} ${signed(bonus)}; ${origin.en}).`,
       ),
       crit,
       fumble ? bi(' Pifia: falla automáticamente.', ' Natural 1: automatic miss.') : NOTHING,
       verdict,
+      outcome,
+      target === null ? NOTHING : bi(` (CA ${target.ac})`, ` (AC ${target.ac})`),
     ]);
     publicBody = joinBi([
       bi(
-        `${who.es}: ${what.es}, ${total} (${origin.es}).`,
-        `${who.en}: ${what.en}, ${total} (${origin.en}).`,
+        `${who.es}: ${what.es}${shown ? vs.es : ''}, ${total} (${origin.es}).`,
+        `${who.en}: ${what.en}${shown ? vs.en : ''}, ${total} (${origin.en}).`,
       ),
       crit,
       fumble ? bi(' Pifia.', ' Natural 1.') : NOTHING,
+      shown ? outcome : NOTHING,
     ]);
     result = {
       kept: d20.kept,
@@ -294,6 +340,7 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
       critical,
       fumble,
       success,
+      hit,
       // Con dado físico, un crítico pide tirar el doble de dados de daño.
       hint: critical && source === 'physical' ? 'Tira el doble de dados.' : undefined,
     };

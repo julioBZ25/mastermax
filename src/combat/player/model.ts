@@ -77,6 +77,7 @@ export function diceTargets(view: PlayerView, terms: Terms = ES_TERMS): DiceTarg
     kind: c.kind,
     defeated: isOut(c),
     status: monsterStatus(c, terms) ?? undefined,
+    token: c.portrait,
   }));
 }
 

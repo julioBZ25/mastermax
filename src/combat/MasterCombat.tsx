@@ -208,6 +208,8 @@ function Screen({
         kind: c.kind,
         hidden: c.hidden,
         defeated: c.defeated || c.dead === true || c.retired === true,
+        token: c.tokenView,
+        stats: { ac: c.ac, hp: c.hp, hpMax: c.hpMax },
       })),
     [combatants, terms],
   );
@@ -285,6 +287,7 @@ function Screen({
           encounterId={encounterId}
           request={dice}
           targets={targets}
+          master
           onClose={() => setDice(null)}
         />
       ) : null}

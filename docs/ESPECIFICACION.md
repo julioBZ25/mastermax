@@ -126,11 +126,17 @@ En v1 el editor no aplica las reglas de creación de personaje; el jugador escri
 
 ### 4.7 Tiradas
 Diálogo único para ataques, conjuros, salvaciones y pruebas:
-1. Elegir **ventaja, normal o desventaja**.
-2. Tirar con el **dado de la app** o **escribir el resultado del dado físico**. Con el dado físico, el jugador escribe el d20 crudo o la suma de los dados de daño, y la app añade el modificador.
-3. Ataque → si hay daño, tirada de daño. Con un 20 natural es crítico: se duplican los dados.
-4. **Aplicar a** un objetivo. Por defecto se propone un enemigo.
-5. Todo queda en el registro, con el origen de la tirada: "dado de la app" o "dado físico".
+1. **Elegir objetivo** (solo ataques y conjuros con daño): lo primero que se ve es "¿A quién atacas?", con los enemigos primero y los aliados después. Un toque elige y pasa a la tirada. No hay objetivo preseleccionado. Vale igual para jugadores y para los monstruos que lleva el Master.
+   - No salen quien ataca, los derrotados, los muertos ni los retirados. Un jugador no ve a los monstruos ocultos; si no hay enemigos a la vista, se le dice.
+   - El objetivo queda a la vista durante toda la tirada, con "Cambiar" hasta que se tira el d20 (o el daño, si no hay d20).
+   - "Sin objetivo" permite tirar igualmente; entonces no se compara con la CA y el objetivo se elige al aplicar el daño.
+2. Elegir **ventaja, normal o desventaja**.
+3. Tirar con el **dado de la app** o **escribir el resultado del dado físico**. Con el dado físico, el jugador escribe el d20 crudo o la suma de los dados de daño, y la app añade el modificador.
+4. **Acierto o fallo:** el servidor compara el total con la CA del objetivo. Acierta si es igual o mayor; un 20 natural siempre acierta y es crítico (se duplican los dados), y un 1 natural siempre falla.
+   - Al jugador se le dice "Acierta" o "Falla", **nunca la CA** (§7), ni en la respuesta ni en el registro.
+   - Si falla, el botón principal es "Cerrar", y "Tirar daño igualmente" permite anularlo (cobertura, reacciones, decisión del Master). Con una pifia no se ofrece.
+5. Acierto → tirada de daño → **"Aplicar N a \<objetivo\>"** con un toque. Ahí todavía se puede cambiar el objetivo.
+6. Todo queda en el registro, con el origen de la tirada: "dado de la app" o "dado físico".
 
 ---
 
@@ -263,6 +269,7 @@ Base: SRD 5.2.1 (reglas de 2024). Toda regla automática debe poder **anularse a
 - El texto público nunca nombra a un combatiente oculto.
 - Si el sujeto del evento está oculto al escribirlo, no hay texto público.
 - Si solo el origen está oculto (un monstruo oculto daña a un PJ), el texto público omite el origen: "Lyra recibe 7 de daño".
+- Un ataque con objetivo lo nombra: "Lyra: ataque con Arco corto contra Goblin A, 17. Acierta.". Si el objetivo está oculto, el texto público omite el objetivo y el resultado.
 - Las tiradas de monstruos son privadas (solo el Master); el resultado que importa al jugador llega con el daño aplicado.
 - Revelar un monstruo en combate escribe "Aparece Ogro A". Ocultarlo no tiene texto público.
 
