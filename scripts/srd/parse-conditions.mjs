@@ -22,7 +22,7 @@ const CFG = {
 const isHead = (l) => l.sans && l.size === 12 && l.runs[0]?.bold && l.runs.length === 1;
 
 /** Devuelve { conditions, listed } : los estados con tag y la lista de nombres de la entrada "Estado". */
-export function parseConditions(lines, lang) {
+export function parseConditions(lines, lang, { blocks = paragraphs } = {}) {
   const cfg = CFG[lang];
   const start = lines.findIndex((l) => l.size >= 26 && cfg.start.test(l.text));
   if (start < 0) throw new Error('No encuentro el glosario');
@@ -38,7 +38,7 @@ export function parseConditions(lines, lang) {
     const body = G.slice(heads[h] + 1, h + 1 < heads.length ? heads[h + 1] : G.length);
     const tag = cfg.tag.exec(text);
     if (tag) {
-      const paras = paragraphs(body);
+      const paras = blocks(body);
       conditions.push({
         name: tag[1],
         description: paras.map((p) => p.text).join('\n'),

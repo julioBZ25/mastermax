@@ -10,6 +10,8 @@ type Props = {
   error?: string | null;
   /** Texto del botón mientras trabaja (por defecto, "Borrando…"). */
   busyLabel?: string;
+  /** Texto del botón de cancelar (por defecto, "Cancelar"). */
+  cancelLabel?: string;
 };
 
 /** Confirmación sencilla para acciones destructivas (Cancelar / confirmar). */
@@ -21,6 +23,7 @@ export function ConfirmDialog({
   onCancel,
   error,
   busyLabel = 'Borrando…',
+  cancelLabel = 'Cancelar',
 }: Props) {
   const [busy, setBusy] = useState(false);
   const titleId = useId();
@@ -68,7 +71,7 @@ export function ConfirmDialog({
               disabled={busy}
               autoFocus
             >
-              Cancelar
+              {cancelLabel}
             </button>
             <button
               type="button"

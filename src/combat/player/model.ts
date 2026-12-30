@@ -1,7 +1,9 @@
 import type { FunctionReturnType } from 'convex/server';
 import type { api } from '../../../convex/_generated/api';
+import { COMBAT_PHRASES } from '../../content/phrases/combat';
 import { ES_TERMS, type Terms } from '../../content/terms';
 import type { DiceTarget } from '../DiceModal';
+import { primaryName } from '../names';
 
 /** Lo que `combat.playerView` entrega a un jugador (ESPECIFICACION §7, §10.3). */
 export type PlayerView = NonNullable<FunctionReturnType<typeof api.combat.playerView>>;
@@ -15,9 +17,11 @@ export type PendingItem = {
   kind: 'concentration' | 'death' | 'condition';
   dc?: number;
   spell?: string;
+  spellEn?: string | null;
   conditionId?: string;
   ability?: string;
   name?: string;
+  nameEn?: string;
 };
 
 /** Lo pendiente de MI personaje (el servidor solo lo entrega al dueño). */
@@ -36,16 +40,9 @@ export const findMe = (view: PlayerView): Me | undefined =>
 export const isOut = (c: PCombatant) =>
   c.retired || c.defeated || (c.kind === 'pc' && c.dead === true);
 
-export const STATUS_WORD = {
-  ileso: 'Ileso',
-  herido: 'Herido',
-  ensangrentado: 'Ensangrentado',
-  derrotado: 'Derrotado',
-} as const;
-
 /** Palabra de estado de un monstruo (§7): nunca PV exactos. */
-export function monsterStatus(c: PCombatant): string | null {
-  return c.kind === 'monster' ? STATUS_WORD[c.hpStatus] : null;
+export function monsterStatus(c: PCombatant, terms: Terms = ES_TERMS): string | null {
+  return c.kind === 'monster' ? COMBAT_PHRASES[terms.lang].monsterStatus[c.hpStatus] : null;
 }
 
 export type TurnState = 'mine' | 'next' | 'enemies' | 'other' | 'passing' | 'setup';
@@ -73,13 +70,13 @@ export function afterEndTurn(view: PlayerView): PlayerView {
 }
 
 /** Objetivos del diálogo de tiradas: solo visibles, con la palabra de estado de los monstruos. */
-export function diceTargets(view: PlayerView): DiceTarget[] {
+export function diceTargets(view: PlayerView, terms: Terms = ES_TERMS): DiceTarget[] {
   return view.combatants.map((c) => ({
     id: c._id,
-    name: c.name,
+    name: primaryName(terms, c),
     kind: c.kind,
     defeated: isOut(c),
-    status: monsterStatus(c) ?? undefined,
+    status: monsterStatus(c, terms) ?? undefined,
   }));
 }
 

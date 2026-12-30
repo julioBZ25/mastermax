@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,6 +38,16 @@ beforeEach(() => {
 });
 
 describe('Acceso', () => {
+  it('firma al pie con el enlace del autor', () => {
+    setup();
+    const credit = screen.getByTestId('credit');
+    expect(credit).toHaveTextContent('© 2026 Hyus. Todos los derechos reservados.');
+    const link = within(credit).getByRole('link', { name: 'Hyus' });
+    expect(link).toHaveAttribute('href', 'https://hyus.dev');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
   it('envía el enlace y muestra "Revisa tu correo"', async () => {
     sendMagicLink.mockResolvedValue({ success: true });
     setup();

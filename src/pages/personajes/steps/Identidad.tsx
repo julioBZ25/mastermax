@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCharacterPhrases } from '../../../content/phrases/characters';
 import { useTerms } from '../../../content/terms';
 import { CLASS_SUGGESTIONS, LIMITS, SPECIES_SUGGESTIONS, totalLevel } from '../../../rules/sheet';
 import { Icon } from '../../../ui/icons';
@@ -29,6 +30,7 @@ const CLASS_NAMES: readonly string[] = CLASS_SUGGESTIONS.map((c) => c.name);
 /** Paso 1: nombre, especie, clases con nivel y token (solo héroes + subida). */
 export function Identidad({ character, onSave }: Props) {
   const t = useTerms();
+  const p = useCharacterPhrases();
   const [name, setName] = useState(character?.name ?? '');
   const [species, setSpecies] = useState(character?.species ?? '');
   const [rows, setRows] = useState<Row[]>(() =>
@@ -49,12 +51,12 @@ export function Identidad({ character, onSave }: Props) {
   async function submit() {
     const classes = rows.map((r) => ({
       name: r.name.trim(),
-      level: toInt(r.level, 'El nivel'),
+      level: toInt(r.level, p.levelValue, p),
     }));
-    if (name.trim() === '') throw new Error('El personaje necesita un nombre.');
-    if (classes.some((c) => c.name === '')) throw new Error('Cada clase necesita un nombre.');
+    if (name.trim() === '') throw new Error(p.needsName);
+    if (classes.some((c) => c.name === '')) throw new Error(p.classNeedsName);
     if (totalLevel(classes) > LIMITS.levelMax) {
-      throw new Error(`El nivel total no puede pasar de ${LIMITS.levelMax}.`);
+      throw new Error(p.totalLevelMax(LIMITS.levelMax));
     }
     await onSave({ name: name.trim(), species: species.trim() || undefined, classes }, token);
   }
@@ -67,13 +69,9 @@ export function Identidad({ character, onSave }: Props) {
         : token;
 
   return (
-    <StepShell
-      title="Identidad"
-      intro="Todo se puede cambiar después. Cada paso se guarda al seguir."
-      onSubmit={submit}
-    >
+    <StepShell title={p.stepTitles[0]!} intro={p.identityIntro} onSubmit={submit}>
       <label className={ui.field}>
-        Nombre
+        {p.name}
         <input
           className={ui.input}
           value={name}
@@ -84,9 +82,10 @@ export function Identidad({ character, onSave }: Props) {
       </label>
 
       <SelectOrOther
-        label="Especie"
-        otherLabel="Escribe tu especie"
-        emptyLabel="Sin especie"
+        label={p.speciesField}
+        otherLabel={p.speciesOwn}
+        emptyLabel={p.noSpecies}
+        otherOptionLabel={p.otherSpecies}
         options={SPECIES_SUGGESTIONS}
         labelOf={t.species}
         value={species}
@@ -96,14 +95,15 @@ export function Identidad({ character, onSave }: Props) {
 
       <fieldset className={ui.stack} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <legend className={ui.text} style={{ padding: 0, marginBottom: 'var(--space-2)' }}>
-          Clases y nivel
+          {p.classesAndLevel}
         </legend>
         {rows.map((r, i) => (
           <div key={r.key} className={styles.classRow}>
             <SelectOrOther
-              label={`Clase ${i + 1}`}
-              otherLabel={`Escribe tu clase ${i + 1}`}
-              emptyLabel="Elige una clase"
+              label={p.classN(i + 1)}
+              otherLabel={p.classOwn(i + 1)}
+              emptyLabel={p.chooseClass}
+              otherOptionLabel={p.otherClass}
               options={CLASS_NAMES}
               labelOf={t.className}
               value={r.name}
@@ -112,7 +112,7 @@ export function Identidad({ character, onSave }: Props) {
               onChange={(name) => setRow(r.key, { name })}
             />
             <label className={ui.field}>
-              {`Nivel ${i + 1}`}
+              {p.levelN(i + 1)}
               <input
                 className={ui.input}
                 type="number"
@@ -126,7 +126,7 @@ export function Identidad({ character, onSave }: Props) {
             <button
               type="button"
               className={`${ui.btn} ${styles.iconBtn}`}
-              aria-label={`Quitar clase ${i + 1}`}
+              aria-label={p.removeClass(i + 1)}
               disabled={rows.length === 1}
               onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
             >
@@ -144,19 +144,19 @@ export function Identidad({ character, onSave }: Props) {
               setNextKey(nextKey + 1);
             }}
           >
-            <Icon name="plus" size={18} /> Añadir clase
+            <Icon name="plus" size={18} /> {p.addClass}
           </button>
-          <span className={ui.meta}>Nivel total: {total}</span>
+          <span className={ui.meta}>{p.totalLevel(total)}</span>
         </div>
       </fieldset>
 
       <div className={ui.stack}>
         <span className={ui.text}>Token</span>
         <div className={ui.row}>
-          <Token token={current} size={72} label="Token actual" />
+          <Token token={current} size={72} label={p.currentToken} />
           {character !== null ? (
             <button type="button" className={ui.btn} onClick={() => setPicking((p) => !p)}>
-              {picking ? 'Cerrar' : 'Cambiar token'}
+              {picking ? p.close : p.changeToken}
             </button>
           ) : null}
         </div>

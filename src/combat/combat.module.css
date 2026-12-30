@@ -324,6 +324,13 @@
   overflow-wrap: anywhere;
 }
 
+/* El segundo nombre es un subtítulo, no otro título (§9.3). */
+.ii h2 small {
+  color: var(--text-2);
+  font: 400 var(--fs-meta) / 1.4 var(--font-ui);
+  opacity: 1;
+}
+
 .sub {
   margin: 2px 0 0;
   color: var(--text-2);
@@ -757,6 +764,16 @@
   display: block;
   font: 600 15px var(--font-ui);
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* El nombre en el otro idioma, bajo el principal (§9.3). */
+.bi .other {
+  display: block;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

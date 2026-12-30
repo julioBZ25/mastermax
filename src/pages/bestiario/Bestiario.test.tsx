@@ -265,6 +265,7 @@ describe('editor de monstruos', () => {
     expect(screen.getByText(/Basado en SRD 5.2.1/)).toBeInTheDocument();
     expect(screen.getAllByLabelText('Nombre')[0]!).toHaveValue('Guerrero goblin');
     expect(screen.getByLabelText('Salvación de Destreza')).toHaveValue(4);
+    expect(screen.getByLabelText('Velocidad')).toHaveValue('30 pies');
     await user.clear(screen.getAllByLabelText('Nombre')[0]!);
     await user.type(screen.getAllByLabelText('Nombre')[0]!, 'Goblin veterano');
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
@@ -273,6 +274,9 @@ describe('editor de monstruos', () => {
     expect(args).toMatchObject({
       monsterId: 'm1',
       name: 'Goblin veterano',
+      // Lo que no se tocó se guarda como estaba, en metros.
+      speed: '9 m',
+      senses: 'visión en la oscuridad 18 m',
       saves: { dex: 4 },
       token: undefined,
       actions: [

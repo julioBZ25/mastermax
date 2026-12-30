@@ -9,6 +9,7 @@ import { Token } from '../../tokens/Token';
 import { uploadBlob } from '../../tokens/image';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import ui from '../../ui/ui.module.css';
+import { useCatalogPhrases, type CatalogPhrases } from '../../content/phrases/catalog';
 import { useTerms, type Terms } from '../../content/terms';
 import { BestiarySection, EncountersSection } from '../encuentros/EncountersSection';
 import { errorMessage } from '../personajes/shared';
@@ -21,11 +22,12 @@ type CampaignDoc = NonNullable<FunctionReturnType<typeof api.campaigns.get>>;
 const classLine = (
   c: { species: string | null; classes: { name: string }[]; level: number },
   t: Terms,
+  p: CatalogPhrases,
 ) =>
   [
     c.species === null ? null : t.species(c.species),
     c.classes.length > 0 ? c.classes.map((k) => t.className(k.name)).join(' / ') : null,
-    `Nivel ${c.level}`,
+    p.level(c.level),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -94,6 +96,7 @@ function MasterView({ campaign }: { campaign: CampaignDoc }) {
   const navigate = useNavigate();
   const campaignId = campaign._id;
   const t = useTerms();
+  const p = useCatalogPhrases();
   const openSession = useMutation(api.sessions.open);
   // Si hay un combate en curso, la campaña ofrece volver a él.
   const encounters = useQuery(api.encounters.listForCampaign, { campaignId });
@@ -175,7 +178,7 @@ function MasterView({ campaign }: { campaign: CampaignDoc }) {
                     <span className={styles.personText}>
                       <span className={styles.personName}>{c.name}</span>
                       <span className={ui.meta}>
-                        {classLine(c, t)} · de {c.ownerName}
+                        {classLine(c, t, p)} · {p.ownedBy(c.ownerName)}
                       </span>
                     </span>
                     <span className={ui.meta}>Ver hoja</span>
@@ -338,7 +341,7 @@ function Settings({ campaign }: { campaign: CampaignDoc }) {
   const generateUploadUrl = useMutation(api.campaigns.generateUploadUrl);
   const setShowMonsterAc = useMutation(api.campaigns.setShowMonsterAc);
   const remove = useMutation(api.campaigns.remove);
-  const t = useTerms();
+  const p = useCatalogPhrases();
   const [name, setName] = useState(campaign.name);
   const [image, setPicked] = useState<PickedImage | null>(null);
   const [busy, setBusy] = useState(false);
@@ -445,9 +448,9 @@ function Settings({ campaign }: { campaign: CampaignDoc }) {
       </form>
       <label className={ui.switchRow}>
         <span>
-          Mostrar {t.ac} de monstruos
+          {p.showMonsterAc}
           <span className={ui.meta} style={{ display: 'block' }}>
-            Por defecto la {t.ac} de los monstruos está oculta para los jugadores.
+            {p.showMonsterAcHelp}
           </span>
         </span>
         <input
@@ -492,6 +495,7 @@ function PlayerView({ campaign }: { campaign: CampaignDoc }) {
   const navigate = useNavigate();
   const mine = useQuery(api.characters.listMine);
   const t = useTerms();
+  const p = useCatalogPhrases();
   const link = useMutation(api.campaigns.linkCharacter);
   const unlink = useMutation(api.campaigns.unlinkCharacter);
   const leave = useMutation(api.campaigns.leave);
@@ -555,7 +559,7 @@ function PlayerView({ campaign }: { campaign: CampaignDoc }) {
                   <Token token={c.token} size={48} />
                   <span className={styles.personText}>
                     <span className={styles.personName}>{c.name}</span>
-                    <span className={ui.meta}>{classLine(c, t)}</span>
+                    <span className={ui.meta}>{classLine(c, t, p)}</span>
                   </span>
                   <button
                     type="button"
@@ -597,7 +601,7 @@ function PlayerView({ campaign }: { campaign: CampaignDoc }) {
                   <Token token={c.token} size={48} />
                   <span className={styles.personText}>
                     <span className={styles.personName}>{c.name}</span>
-                    <span className={ui.meta}>{classLine(c, t)}</span>
+                    <span className={ui.meta}>{classLine(c, t, p)}</span>
                   </span>
                   <button
                     type="button"
@@ -644,7 +648,7 @@ function PlayerView({ campaign }: { campaign: CampaignDoc }) {
                   <span className={styles.personText}>
                     <span className={styles.personName}>{c.name}</span>
                     <span className={ui.meta}>
-                      {classLine(c, t)} · de {c.ownerName}
+                      {classLine(c, t, p)} · {p.ownedBy(c.ownerName)}
                     </span>
                   </span>
                 </li>

@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
+import { useCharacterPhrases } from '../../content/phrases/characters';
 import ui from '../../ui/ui.module.css';
+import { imageErrorText, useTokenPhrases } from '../../content/phrases/tokens';
 import { uploadBlob } from '../../tokens/image';
 import type { TokenSelection } from '../../tokens/TokenPicker';
 import styles from './personajes.module.css';
-import { LAST_STEP, STEP_TITLES, type CharacterDoc } from './shared';
+import { LAST_STEP, type CharacterDoc } from './shared';
 import { Ataques } from './steps/Ataques';
 import { Caracteristicas } from './steps/Caracteristicas';
 import { Combate } from './steps/Combate';
@@ -34,6 +36,9 @@ export function Editor() {
   // Si crear funcionó pero el token falló, el reintento reutiliza este personaje.
   const [createdId, setCreatedId] = useState<Id<'characters'> | null>(null);
 
+  const p = useCharacterPhrases();
+  const tokenPhrases = useTokenPhrases();
+
   const isNew = id === undefined;
   const stepParam = params.get('paso');
   // Cada paso empieza arriba.
@@ -45,7 +50,7 @@ export function Editor() {
     return (
       <main className={ui.shell}>
         <p role="status" className={ui.text}>
-          Cargando…
+          {p.loading}
         </p>
       </main>
     );
@@ -55,10 +60,10 @@ export function Editor() {
       <main className={ui.shell}>
         <div className={ui.column}>
           <p role="alert" className={ui.error}>
-            No encontramos este personaje.
+            {p.notFound}
           </p>
           <Link to="/" className={ui.btn}>
-            Volver al inicio
+            {p.backToStart}
           </Link>
         </div>
       </main>
@@ -87,7 +92,9 @@ export function Editor() {
       return;
     }
     const url = await generateUploadUrl({});
-    const storageId = (await uploadBlob(url, token.blob)) as Id<'_storage'>;
+    const storageId = (await uploadBlob(url, token.blob).catch((e: unknown) => {
+      throw e instanceof Error ? new Error(imageErrorText(e.message, tokenPhrases)) : e;
+    })) as Id<'_storage'>;
     await setToken({ characterId: cid, token: { kind: 'upload', storageId } });
   }
 
@@ -122,15 +129,15 @@ export function Editor() {
     <main className={ui.shell}>
       <div className={`${ui.column} ${styles.wide}`}>
         <Link to={characterId ? `/personajes/${characterId}` : '/'} className={styles.back}>
-          ← {characterId ? 'Ver la hoja' : 'Inicio'}
+          ← {characterId ? p.viewSheet : p.home}
         </Link>
         <header className={styles.stepHead}>
-          <h1 className={ui.title}>{doc ? doc.name : 'Nuevo personaje'}</h1>
+          <h1 className={ui.title}>{doc ? doc.name : p.newCharacter}</h1>
           <p className={ui.text} aria-live="polite">
-            Paso {step} de {LAST_STEP}: {STEP_TITLES[step - 1]}
+            {p.stepOf(step, LAST_STEP, p.stepTitles[step - 1]!)}
           </p>
           <ol className={styles.progress} aria-hidden="true">
-            {STEP_TITLES.map((t, i) => (
+            {p.stepTitles.map((t, i) => (
               <li
                 key={t}
                 className={i + 1 < step ? styles.done : i + 1 === step ? styles.now : ''}
@@ -139,13 +146,13 @@ export function Editor() {
           </ol>
           {!isNew ? (
             <label className={`${ui.field} ${styles.jump}`}>
-              Ir al paso
+              {p.goToStep}
               <select
                 className={ui.input}
                 value={step}
                 onChange={(e) => goStep(Number(e.target.value))}
               >
-                {STEP_TITLES.map((t, i) => (
+                {p.stepTitles.map((t, i) => (
                   <option key={t} value={i + 1}>
                     {i + 1}. {t}
                   </option>

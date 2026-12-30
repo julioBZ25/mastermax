@@ -8,6 +8,7 @@ import {
   requireActive,
   requireMasterActor,
 } from './access';
+import { bi, nameOf, spellBi } from './text';
 import { concentrationEndPatch, orphanDependents, pub } from './state';
 import { CombatTx } from './tx';
 
@@ -32,7 +33,12 @@ export async function endConcentrationAction(
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   await tx.patch('combatants', c._id, concentrationEndPatch(c));
   await orphanDependents(tx, c._id, await combatantsOf(ctx, c.encounterId));
-  const text = `${c.name} deja de concentrarse en ${spell}.`;
+  const who = nameOf(c);
+  const what = await spellBi(ctx, c, spell);
+  const text = bi(
+    `${who.es} deja de concentrarse en ${what.es}.`,
+    `${who.en} stops concentrating on ${what.en}.`,
+  );
   const eventId = await tx.log({
     type: 'concentration_ended',
     subjectCombatantId: c._id,

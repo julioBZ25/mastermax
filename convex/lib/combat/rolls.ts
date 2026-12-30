@@ -2,7 +2,6 @@ import { v, type ObjectType } from 'convex/values';
 import type { Doc } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import { saveSucceeds } from '../../rules/concentration';
-import { conditionName } from '../../rules/conditions';
 import { resolveDeathSave } from '../../rules/deathSaves';
 import {
   isCritical,
@@ -30,7 +29,6 @@ import { damageText } from './damage';
 import { d20Args, describeD20, resolveD20, signed } from './d20';
 import { rng } from './rng';
 import {
-  SOURCE_TEXT,
   addUnconscious,
   clearUnconscious,
   concentrationEndPatch,
@@ -38,21 +36,25 @@ import {
   hasPending,
   orphanDependents,
   pendingWithout,
-  plural,
   pub,
   removeCondition,
   type Combatant,
 } from './state';
+import {
+  ABILITY_BI,
+  NOTHING,
+  SOURCE_BI,
+  bi,
+  conditionBi,
+  damageTypeEn,
+  failuresBi,
+  joinBi,
+  nameOf,
+  spellBi,
+  successesBi,
+  type Bi,
+} from './text';
 import { CombatTx } from './tx';
-
-const ABILITY_NAMES: Record<string, string> = {
-  str: 'Fuerza',
-  dex: 'Destreza',
-  con: 'Constitución',
-  int: 'Inteligencia',
-  wis: 'Sabiduría',
-  cha: 'Carisma',
-};
 
 const KIND_NAMES = {
   attack: 'ataque',
@@ -61,14 +63,50 @@ const KIND_NAMES = {
   check: 'prueba',
 } as const;
 
-/** "salvación de Constitución", "prueba de Atletismo", "ataque con Espada larga": sin repetir el tipo. */
-function describeRoll(kind: keyof typeof KIND_NAMES, label: string | undefined): string {
+const KIND_NAMES_EN = {
+  attack: 'attack',
+  damage: 'damage',
+  save: 'saving throw',
+  check: 'check',
+} as const;
+
+/** La etiqueta sin el tipo de tirada: "Salvación de Constitución" -> "Constitución". */
+function stripKind(label: string, kind: 'save' | 'check'): string {
+  const rest = label.replace(new RegExp(`^${KIND_NAMES[kind]}(\\s+de)?\\s+`, 'i'), '').trim();
+  return rest === '' ? label : rest;
+}
+
+/**
+ * "salvación de Constitución", "prueba de Atletismo", "ataque con Espada larga": sin repetir el
+ * tipo. Sin `labelEn`, la frase en inglés usa la etiqueta en español.
+ */
+function describeRoll(
+  kind: keyof typeof KIND_NAMES,
+  label: string | undefined,
+  labelEn: string | undefined,
+): Bi {
   const word = KIND_NAMES[kind];
-  if (label === undefined) return word;
-  if (kind === 'attack') return `${word} con ${label}`;
-  if (kind === 'damage') return `${word} con ${label}`;
-  const rest = label.replace(new RegExp(`^${word}(\\s+de)?\\s+`, 'i'), '').trim();
-  return `${word} de ${rest === '' ? label : rest}`;
+  const wordEn = KIND_NAMES_EN[kind];
+  if (label === undefined) {
+    return bi(word, labelEn === undefined ? wordEn : describeRollEn(kind, labelEn));
+  }
+  if (kind === 'attack' || kind === 'damage') {
+    return bi(`${word} con ${label}`, describeRollEn(kind, labelEn ?? label));
+  }
+  const rest = stripKind(label, kind);
+  return bi(`${word} de ${rest}`, describeRollEn(kind, labelEn ?? rest));
+}
+
+/** "Wisdom saving throw", "Athletics check", "attack with Longsword". */
+function describeRollEn(kind: keyof typeof KIND_NAMES, label: string): string {
+  const word = KIND_NAMES_EN[kind];
+  if (kind === 'attack' || kind === 'damage') return `${word} with ${label}`;
+  const extra = kind === 'save' ? 'saving throws?|save' : 'check';
+  const rest = label
+    .replace(new RegExp(`^(${extra})(\\s*:|\\s+of)?\\s+`, 'i'), '')
+    .replace(new RegExp(`(^|\\s+)(${extra})$`, 'i'), '')
+    .trim();
+  return rest === '' ? word : `${rest} ${word}`;
 }
 
 type RollResult = {
@@ -122,6 +160,8 @@ export const rollArgs = {
   combatantId: v.id('combatants'),
   kind: v.union(v.literal('attack'), v.literal('damage'), v.literal('save'), v.literal('check')),
   label: v.optional(v.string()),
+  // La misma etiqueta con los términos en inglés (§9.3), para el registro.
+  labelEn: v.optional(v.string()),
   // Modificador del d20 (ataque, salvación, prueba).
   bonus: v.optional(v.number()),
   // Daño: fórmula (`1d8+3`), crítico y tipo. Con dado físico, `physicalDice` es la suma de los dados.
@@ -143,11 +183,13 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
     return fail('Antes debes tirar la salvación contra muerte.');
   }
   const label = args.label?.trim().slice(0, 60) || undefined;
+  const labelEn = args.labelEn?.trim().slice(0, 60) || undefined;
   const source = args.source ?? 'app';
-  const what = describeRoll(args.kind, label);
-  const origin = SOURCE_TEXT[source];
-  let privateText: string;
-  let publicBody: string;
+  const who = nameOf(c);
+  const what = describeRoll(args.kind, label, labelEn);
+  const origin = SOURCE_BI[source];
+  let privateText: Bi;
+  let publicBody: Bi;
   let payload: Record<string, unknown>;
   let result: RollResult;
 
@@ -169,6 +211,7 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
       kind: 'damage',
       source,
       label,
+      labelEn,
       formula: roll.formula,
       diceTotal: roll.diceTotal,
       flat: roll.flat,
@@ -176,8 +219,14 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
       critical,
       damageType: type,
     };
-    privateText = `${c.name}: ${what}, ${roll.total}${type ? ` de daño${damageText(type)}` : ''} (${roll.formula}${critical ? ', crítico' : ''}; ${origin}).`;
-    publicBody = `${c.name}: ${what}, ${roll.total}${critical ? ' (crítico)' : ''} (${origin}).`;
+    privateText = bi(
+      `${who.es}: ${what.es}, ${roll.total}${type ? ` de daño${damageText(type)}` : ''} (${roll.formula}${critical ? ', crítico' : ''}; ${origin.es}).`,
+      `${who.en}: ${what.en}, ${roll.total}${type ? `${damageTypeEn(type)} damage` : ''} (${roll.formula}${critical ? ', Critical Hit' : ''}; ${origin.en}).`,
+    );
+    publicBody = bi(
+      `${who.es}: ${what.es}, ${roll.total}${critical ? ' (crítico)' : ''} (${origin.es}).`,
+      `${who.en}: ${what.en}, ${roll.total}${critical ? ' (Critical Hit)' : ''} (${origin.en}).`,
+    );
     result = {
       total: roll.total,
       diceTotal: roll.diceTotal,
@@ -202,6 +251,7 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
       kind: args.kind,
       source,
       label,
+      labelEn,
       mode: d20.mode,
       rolls: d20.rolls,
       kept: d20.kept,
@@ -212,11 +262,31 @@ export async function rollAction(ctx: MutationCtx, args: ObjectType<typeof rollA
       dc,
       success,
     };
-    const flags = `${critical ? ' ¡Crítico!' : ''}${fumble ? ' Pifia: falla automáticamente.' : ''}${
-      success === undefined ? '' : success ? ' Supera la CD.' : ' No supera la CD.'
-    }`;
-    privateText = `${c.name}: ${what}, ${total} (d20 ${describeD20(d20)} ${signed(bonus)}; ${origin}).${flags}`;
-    publicBody = `${c.name}: ${what}, ${total} (${origin}).${critical ? ' ¡Crítico!' : ''}${fumble ? ' Pifia.' : ''}`;
+    const crit = critical ? bi(' ¡Crítico!', ' Critical Hit!') : NOTHING;
+    const verdict =
+      success === undefined
+        ? NOTHING
+        : success
+          ? bi(' Supera la CD.', ' Meets the DC.')
+          : bi(' No supera la CD.', ' Does not meet the DC.');
+    const die = describeD20(d20);
+    privateText = joinBi([
+      bi(
+        `${who.es}: ${what.es}, ${total} (d20 ${die.es} ${signed(bonus)}; ${origin.es}).`,
+        `${who.en}: ${what.en}, ${total} (d20 ${die.en} ${signed(bonus)}; ${origin.en}).`,
+      ),
+      crit,
+      fumble ? bi(' Pifia: falla automáticamente.', ' Natural 1: automatic miss.') : NOTHING,
+      verdict,
+    ]);
+    publicBody = joinBi([
+      bi(
+        `${who.es}: ${what.es}, ${total} (${origin.es}).`,
+        `${who.en}: ${what.en}, ${total} (${origin.en}).`,
+      ),
+      crit,
+      fumble ? bi(' Pifia.', ' Natural 1.') : NOTHING,
+    ]);
     result = {
       kept: d20.kept,
       rolls: d20.rolls,
@@ -284,16 +354,35 @@ export async function resolvePendingAction(
     await tx.patch('combatants', c._id, patch);
     if (r.revived) await clearUnconscious(tx, c);
     if (r.dead) await addUnconscious(tx, c);
+    const who = nameOf(c);
+    const verb =
+      r.outcome === 'success'
+        ? bi('supera', 'succeeds on')
+        : r.outcome === 'criticalFailure'
+          ? bi('falla de forma crítica (1 natural, dos fallos)', 'critically fails')
+          : bi('falla', 'fails');
+    const critNote = r.outcome === 'criticalFailure' ? 'natural 1, two failures; ' : '';
+    const s = successesBi(r.saves.successes);
+    const f = failuresBi(r.saves.failures);
     const text =
       r.outcome === 'revive'
-        ? `${c.name} saca un 20 natural en la salvación contra muerte: recupera 1 PV y recobra el conocimiento.`
-        : `${c.name} ${r.outcome === 'success' ? 'supera' : r.outcome === 'criticalFailure' ? 'falla de forma crítica (1 natural, dos fallos)' : 'falla'} la salvación contra muerte (${plural(r.saves.successes, 'éxito', 'éxitos')}, ${plural(r.saves.failures, 'fallo', 'fallos')}).${r.stable ? ' Queda estable.' : ''}${r.dead ? ' Muere.' : ''}`;
+        ? bi(
+            `${who.es} saca un 20 natural en la salvación contra muerte: recupera 1 PV y recobra el conocimiento.`,
+            `${who.en} rolls a natural 20 on the Death Saving Throw, regains 1 HP, and regains consciousness.`,
+          )
+        : bi(
+            `${who.es} ${verb.es} la salvación contra muerte (${s.es}, ${f.es}).${r.stable ? ' Queda estable.' : ''}${r.dead ? ' Muere.' : ''}`,
+            `${who.en} ${verb.en} the Death Saving Throw (${critNote}${s.en}, ${f.en}).${r.stable ? ` ${who.en} is now Stable.` : ''}${r.dead ? ` ${who.en} dies.` : ''}`,
+          );
     const eventId = await tx.log({
       type: 'pending_resolved',
       subjectCombatantId: c._id,
       payload: { combatantId: c._id, kind: 'death', source: d20.source, kept: d20.kept, ...r },
       publicText: pub(c, text),
-      privateText: `${text} (d20 ${d20.kept}; ${SOURCE_TEXT[d20.source]}).`,
+      privateText: bi(
+        `${text.es} (d20 ${d20.kept}; ${SOURCE_BI[d20.source].es}).`,
+        `${text.en} (d20 ${d20.kept}; ${SOURCE_BI[d20.source].en}).`,
+      ),
     });
     return {
       eventId,
@@ -314,8 +403,14 @@ export async function resolvePendingAction(
   const bonus = actor.isMaster && args.bonus !== undefined ? checkBonus(args.bonus) : computed;
   const total = d20.kept + bonus;
   const success = saveSucceeds(total, dc);
-  const rollText = `(d20 ${describeD20(d20)} ${signed(bonus)} = ${total} contra CD ${dc}; ${SOURCE_TEXT[d20.source]})`;
-  const abilityName = ABILITY_NAMES[ability] ?? ability;
+  const die = describeD20(d20);
+  const origin = SOURCE_BI[d20.source];
+  const abilityName = ABILITY_BI[ability] ?? bi(ability, ability);
+  const saveLine = bi(
+    ` Salvación de ${abilityName.es} (d20 ${die.es} ${signed(bonus)} = ${total} contra CD ${dc}; ${origin.es}).`,
+    ` ${abilityName.en} saving throw (d20 ${die.en} ${signed(bonus)} = ${total} vs. DC ${dc}; ${origin.en}).`,
+  );
+  const who = nameOf(c);
 
   if (entry.kind === 'concentration') {
     const spell = c.concentration ?? entry.spell;
@@ -324,9 +419,15 @@ export async function resolvePendingAction(
       : concentrationEndPatch(c);
     await tx.patch('combatants', c._id, patch);
     if (!success) await orphanDependents(tx, c._id, all);
+    const named = spell ? await spellBi(ctx, c, spell) : null;
+    const onEs = named === null ? '' : ` en ${named.es}`;
+    const onEn = named === null ? '' : ` on ${named.en}`;
     const text = success
-      ? `${c.name} mantiene la concentración${spell ? ` en ${spell}` : ''}.`
-      : `${c.name} pierde la concentración${spell ? ` en ${spell}` : ''}.`;
+      ? bi(
+          `${who.es} mantiene la concentración${onEs}.`,
+          `${who.en} maintains Concentration${onEn}.`,
+        )
+      : bi(`${who.es} pierde la concentración${onEs}.`, `${who.en} loses Concentration${onEn}.`);
     const eventId = await tx.log({
       type: 'pending_resolved',
       subjectCombatantId: c._id,
@@ -341,14 +442,16 @@ export async function resolvePendingAction(
         success,
       },
       publicText: pub(c, text),
-      privateText: `${text} Salvación de ${abilityName} ${rollText}.`,
+      privateText: joinBi([text, saveLine]),
     });
     return { eventId, kept: d20.kept, total, dc, success };
   }
 
   // Salvación de un estado con duración "hasta que pase una salvación".
   const cond = await ctx.db.get('combatantConditions', entry.conditionId);
-  const condName = cond === null ? 'el estado' : conditionName(cond.conditionKey, cond.custom);
+  const condName = cond === null ? null : conditionBi(cond.conditionKey, cond.custom);
+  const condEs = condName?.es ?? 'el estado';
+  const condEn = condName === null ? 'the condition' : `the ${condName.en} condition`;
   await tx.patch('combatants', c._id, {
     pending: pendingWithout(
       c.pending,
@@ -358,8 +461,14 @@ export async function resolvePendingAction(
   if (success && cond !== null && cond.removed !== true)
     await removeCondition(tx, cond as Doc<'combatantConditions'>);
   const text = success
-    ? `${c.name} supera la salvación y se libra de ${condName}.`
-    : `${c.name} falla la salvación y sigue con ${condName}.`;
+    ? bi(
+        `${who.es} supera la salvación y se libra de ${condEs}.`,
+        `${who.en} succeeds on the saving throw and ends ${condEn}.`,
+      )
+    : bi(
+        `${who.es} falla la salvación y sigue con ${condEs}.`,
+        `${who.en} fails the saving throw and still has ${condEn}.`,
+      );
   const eventId = await tx.log({
     type: 'pending_resolved',
     subjectCombatantId: c._id,
@@ -375,7 +484,7 @@ export async function resolvePendingAction(
       success,
     },
     publicText: pub(c, text),
-    privateText: `${text} Salvación de ${abilityName} ${rollText}.`,
+    privateText: joinBi([text, saveLine]),
   });
   return { eventId, kept: d20.kept, total, dc, success };
 }

@@ -1,7 +1,9 @@
+import { useCatalogPhrases } from '../content/phrases/catalog';
 import { useTerms } from '../content/terms';
 import { useQuery } from 'convex/react';
 import { Link } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
+import { Credit } from '../ui/Credit';
 import { Token } from '../tokens/Token';
 import { Thumb } from './campanas/Thumb';
 import campaignStyles from './campanas/campanas.module.css';
@@ -12,6 +14,7 @@ export function Inicio() {
   const me = useQuery(api.profiles.me);
   const characters = useQuery(api.characters.listMine);
   const t = useTerms();
+  const p = useCatalogPhrases();
   const campaigns = useQuery(api.campaigns.listMine);
 
   return (
@@ -64,7 +67,7 @@ export function Inicio() {
                           c.classes.length > 0
                             ? c.classes.map((k) => t.className(k.name)).join(' / ')
                             : null,
-                          `Nivel ${c.level}`,
+                          p.level(c.level),
                         ]
                           .filter(Boolean)
                           .join(' · ')}
@@ -131,6 +134,7 @@ export function Inicio() {
         </section>
 
         <p className={styles.meta}>Compatible con la quinta edición</p>
+        <Credit />
       </div>
     </main>
   );

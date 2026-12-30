@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { imageErrorText, useTokenPhrases } from '../content/phrases/tokens';
 import ui from '../ui/ui.module.css';
 import {
+  IMAGE_ERRORS,
   MAX_ZOOM,
   MIN_ZOOM,
   drawCrop,
@@ -23,6 +25,7 @@ type Props = {
 
 /** Recorte circular: arrastrar para mover, deslizador para el zoom (DISENO §15.4). */
 export function ImageCropper({ image, onDone, onCancel }: Props) {
+  const p = useTokenPhrases();
   const [crop, setCrop] = useState<Crop>(() => initialCrop(image.width, image.height));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +65,7 @@ export function ImageCropper({ image, onDone, onCancel }: Props) {
     try {
       onDone(await renderToken(image, crop));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo leer la imagen.');
+      setError(e instanceof Error ? e.message : IMAGE_ERRORS.decode);
     } finally {
       setBusy(false);
     }
@@ -77,7 +80,7 @@ export function ImageCropper({ image, onDone, onCancel }: Props) {
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         role="img"
-        aria-label="Arrastra la imagen para encuadrarla"
+        aria-label={p.dragToFrame}
       >
         <canvas ref={mainRef} width={VIEWPORT} height={VIEWPORT} />
       </div>
@@ -101,20 +104,20 @@ export function ImageCropper({ image, onDone, onCancel }: Props) {
           className={styles.thumb}
           width={PREVIEW}
           height={PREVIEW}
-          aria-label="Vista previa"
+          aria-label={p.cropPreview}
         />
       </div>
       {error ? (
         <p role="alert" className={ui.error}>
-          {error}
+          {imageErrorText(error, p)}
         </p>
       ) : null}
       <div className={ui.row}>
         <button type="button" className={ui.btn} onClick={onCancel} disabled={busy}>
-          Elegir otra
+          {p.chooseAnother}
         </button>
         <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={use} disabled={busy}>
-          {busy ? 'Preparando…' : 'Usar esta imagen'}
+          {busy ? p.preparing : p.useImage}
         </button>
       </div>
     </div>

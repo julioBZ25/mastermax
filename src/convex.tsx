@@ -3,7 +3,8 @@ import { ConvexReactClient, useConvexAuth } from 'convex/react';
 import type { ReactNode } from 'react';
 import { api } from '../convex/_generated/api';
 import { AuthStatusContext } from './auth/status';
-import { ConnectionBanner, type RetryOptions } from './ui/ConnectionBanner';
+import { AppConnectionBanner, type AppRouter } from './ui/AppConnectionBanner';
+import type { RetryOptions } from './ui/ConnectionBanner';
 
 const url = import.meta.env.VITE_CONVEX_URL;
 
@@ -63,12 +64,12 @@ function AuthStatusBridge({ children }: { children: ReactNode }) {
  */
 
 /** Proveedor de Convex + Convex Auth, y del estado de sesión para los guardas de ruta. */
-export function Backend({ children }: { children: ReactNode }) {
+export function Backend({ children, router }: { children: ReactNode; router: AppRouter }) {
   if (!client) return <>{children}</>;
   return (
     <ConvexAuthProvider client={client} api={api.auth}>
       <AuthStatusBridge>{children}</AuthStatusBridge>
-      <ConnectionBanner source={client} onRetry={retryConnection} />
+      <AppConnectionBanner router={router} source={client} onRetry={retryConnection} />
     </ConvexAuthProvider>
   );
 }

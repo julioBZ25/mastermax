@@ -10,8 +10,8 @@ import {
   requireActive,
   requireMasterOrOwner,
 } from './access';
-
 import { hasPending, orphanDependents, pendingWithout, pub } from './state';
+import { NOTHING, bi, joinBi, nameOf, spellBi } from './text';
 import { CombatTx } from './tx';
 
 export const castSpellArgs = {
@@ -27,6 +27,7 @@ export const castSpellArgs = {
 type SpellInfo = Pick<
   Doc<'spellsSrd'>,
   | 'nameEs'
+  | 'nameEn'
   | 'level'
   | 'concentration'
   | 'resolution'
@@ -85,9 +86,11 @@ export async function castSpellAction(ctx: MutationCtx, args: ObjectType<typeof 
   let replaced: string | undefined;
   if (spell.concentration) {
     if (c.concentration !== undefined && args.replaceConcentration !== true) {
+      const current = await spellBi(ctx, c, c.concentration);
       throw new ConvexError({
         code: 'replaceConcentration',
         current: c.concentration,
+        currentEn: current.en,
         message: `${c.name} ya se concentra en ${c.concentration}. Confirma para terminarla y lanzar ${spell.nameEs}.`,
       });
     }
@@ -102,22 +105,40 @@ export async function castSpellAction(ctx: MutationCtx, args: ObjectType<typeof 
   }
 
   const level = spent ?? args.castLevel ?? spell.level;
-  const levelText =
-    spell.level > 0 && level > spell.level ? ` con un espacio de nivel ${level}` : '';
-  const tail = replaced !== undefined ? ` Deja de concentrarse en ${replaced}.` : '';
+  const upcast = spell.level > 0 && level > spell.level;
+  const who = nameOf(c);
+  const spellEn = spell.nameEn ?? null;
+  const cast = bi(
+    `${who.es} lanza ${spell.nameEs}${upcast ? ` con un espacio de nivel ${level}` : ''}`,
+    `${who.en} casts ${spellEn ?? spell.nameEs}${upcast ? ` using a level ${level} spell slot` : ''}`,
+  );
+  let tail = NOTHING;
+  if (replaced !== undefined) {
+    const old = await spellBi(ctx, c, replaced);
+    tail = bi(
+      ` Deja de concentrarse en ${old.es}.`,
+      ` ${who.en} stops concentrating on ${old.en}.`,
+    );
+  }
+  const dot = bi('.', '.');
+  const slotNote =
+    spent === null
+      ? NOTHING
+      : bi(` (gasta un espacio de nivel ${spent})`, ` (expends a level ${spent} spell slot)`);
   const eventId = await tx.log({
     type: 'spell_cast',
     subjectCombatantId: c._id,
     payload: {
       combatantId: c._id,
       spell: spell.nameEs,
+      spellEn,
       spellLevel: spell.level,
       castLevel: spell.level === 0 ? 0 : level,
       concentration: spell.concentration,
       replaced,
     },
-    publicText: pub(c, `${c.name} lanza ${spell.nameEs}${levelText}.${tail}`),
-    privateText: `${c.name} lanza ${spell.nameEs}${levelText}${spent === null ? '' : ` (gasta un espacio de nivel ${spent})`}.${tail}`,
+    publicText: pub(c, joinBi([cast, dot, tail])),
+    privateText: joinBi([cast, slotNote, dot, tail]),
   });
   return {
     eventId,
@@ -127,6 +148,7 @@ export async function castSpellAction(ctx: MutationCtx, args: ObjectType<typeof 
     // El daño a niveles superiores lo indica el propio conjuro (texto libre del SRD).
     spell: {
       name: spell.nameEs,
+      nameEn: spellEn,
       level: spell.level,
       resolution: spell.resolution,
       saveAbility: spell.saveAbility,
@@ -179,15 +201,25 @@ export async function setSlotUsedAction(
   await tx.patch('characters', ch._id, {
     slots: { ...ch.slots, [String(args.level)]: { total: slot.total, used } },
   });
+  const who = nameOf(c);
   const text = args.used
-    ? `${c.name} gasta un espacio de nivel ${args.level}.`
-    : `${c.name} recupera un espacio de nivel ${args.level}.`;
+    ? bi(
+        `${who.es} gasta un espacio de nivel ${args.level}.`,
+        `${who.en} expends a level ${args.level} spell slot.`,
+      )
+    : bi(
+        `${who.es} recupera un espacio de nivel ${args.level}.`,
+        `${who.en} recovers a level ${args.level} spell slot.`,
+      );
   const eventId = await tx.log({
     type: 'slot_changed',
     subjectCombatantId: c._id,
     payload: { combatantId: c._id, level: args.level, used },
     publicText: pub(c, text),
-    privateText: `${text} (${slot.total - used} de ${slot.total} disponibles).`,
+    privateText: bi(
+      `${text.es} (${slot.total - used} de ${slot.total} disponibles).`,
+      `${text.en.slice(0, -1)} (${slot.total - used} of ${slot.total} available).`,
+    ),
   });
   return { eventId, level: args.level, used, total: slot.total };
 }

@@ -1,9 +1,17 @@
 import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
 import { query } from './_generated/server';
+import type { QueryCtx } from './_generated/server';
 import { requireUser } from './lib/access';
 import { isRenamed, monsterTokenView, originalNames, sortName } from './lib/monster';
 import { crValue } from './rules/monsters';
+import type {
+  ConditionTextEn,
+  FeatureEn,
+  MonsterTextEn,
+  SpellTextEn,
+  SrdTextKind,
+} from './rules/srdTextsEn';
 import { matchesSearch, normalizeText, sortLang } from './lib/text';
 
 /**
@@ -293,5 +301,98 @@ export const getCondition = query({
       description: c.description,
       hasLevels: c.hasLevels,
     };
+  },
+});
+
+// §9.3: textos en inglés del SRD. Van aparte de las listas y cada consulta lee un
+// solo documento de `srdTextsEn` por índice.
+
+async function srdText<T>(ctx: QueryCtx, kind: SrdTextKind, srdKey: string): Promise<T | null> {
+  const doc = await ctx.db
+    .query('srdTextsEn')
+    .withIndex('by_kind_srdKey', (q) => q.eq('kind', kind).eq('srdKey', srdKey))
+    .unique();
+  return doc === null ? null : (doc.text as T);
+}
+
+/** Textos en inglés de un conjuro del SRD; `null` si es propio, no existe o no está cargado. */
+export const spellTextEn = query({
+  args: { id: v.string() },
+  handler: async (ctx, { id }): Promise<SpellTextEn | null> => {
+    await requireUser(ctx);
+    const key = ctx.db.normalizeId('spellsSrd', id);
+    const s = key === null ? null : await ctx.db.get('spellsSrd', key);
+    return s?.srdKey === undefined ? null : await srdText<SpellTextEn>(ctx, 'spell', s.srdKey);
+  },
+});
+
+const sameList = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((x, i) => x === b[i]);
+
+const SCALAR_FIELDS = [
+  'type',
+  'size',
+  'alignment',
+  'tags',
+  'acNote',
+  'speed',
+  'skills',
+  'gear',
+  'senses',
+  'languages',
+  'legendaryIntro',
+] as const;
+const LIST_FIELDS = ['resist', 'vuln', 'immune', 'condImmune'] as const;
+const SECTIONS = ['traits', 'actions', 'bonusActions', 'reactions', 'legendaryActions'] as const;
+
+/**
+ * En una copia del SRD solo vale el inglés de lo que sigue igual al original. Las
+ * listas de rasgos y acciones siguen el orden de la copia.
+ */
+function textForCopy(
+  copy: Doc<'monsters'>,
+  original: Doc<'monsters'>,
+  en: MonsterTextEn,
+): MonsterTextEn {
+  const out = { ...en };
+  for (const k of SCALAR_FIELDS) if (copy[k] !== original[k]) out[k] = null;
+  for (const k of LIST_FIELDS) if (!sameList(copy[k], original[k])) out[k] = null;
+  for (const section of SECTIONS) {
+    const originals = original[section] ?? [];
+    out[section] = (copy[section] ?? []).map((f): FeatureEn | null => {
+      const i = originals.findIndex((o) => o.name === f.name && o.description === f.description);
+      return i < 0 ? null : (en[section][i] ?? null);
+    });
+  }
+  return out;
+}
+
+/** Textos en inglés de un monstruo del SRD o de una copia propia. Mismo acceso que `getMonster`. */
+export const monsterTextEn = query({
+  args: { id: v.string() },
+  handler: async (ctx, { id }): Promise<MonsterTextEn | null> => {
+    const userId = await requireUser(ctx);
+    const key = ctx.db.normalizeId('monsters', id);
+    const m = key === null ? null : await ctx.db.get('monsters', key);
+    if (m === null) return null;
+    if (m.source === 'custom' && m.ownerId !== userId) return null;
+    const srdKey = m.source === 'srd' ? m.srdKey : m.basedOnSrdKey;
+    if (srdKey === undefined) return null;
+    const en = await srdText<MonsterTextEn>(ctx, 'monster', srdKey);
+    if (en === null || m.source === 'srd') return en;
+    const original = await ctx.db
+      .query('monsters')
+      .withIndex('by_srdKey', (q) => q.eq('srdKey', srdKey))
+      .first();
+    return original === null ? null : textForCopy(m, original, en);
+  },
+});
+
+/** Descripción en inglés de un estado. */
+export const conditionTextEn = query({
+  args: { srdKey: v.string() },
+  handler: async (ctx, { srdKey }): Promise<ConditionTextEn | null> => {
+    await requireUser(ctx);
+    return await srdText<ConditionTextEn>(ctx, 'condition', srdKey);
   },
 });

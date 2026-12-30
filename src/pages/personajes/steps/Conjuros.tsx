@@ -1,7 +1,8 @@
 import { useQuery } from 'convex/react';
 import { useEffect, useState } from 'react';
 import { api } from '../../../../convex/_generated/api';
-import { OWN_LABEL, SRD_LABEL, levelLabel } from '../../../content/catalog';
+import { SRD_LABEL } from '../../../content/catalog';
+import { useCharacterPhrases } from '../../../content/phrases/characters';
 import { byPrimary, useTerms } from '../../../content/terms';
 import { DualName } from '../../../ui/DualName';
 import {
@@ -46,6 +47,7 @@ function SpellSearch({
     return () => clearTimeout(t);
   }, [text]);
   const t = useTerms();
+  const p = useCharacterPhrases();
   const res = useQuery(api.catalog.listSpells, {
     // Solo se envía en inglés: el servidor ordena por ese nombre antes de recortar.
     ...(t.lang === 'en' ? { lang: t.lang } : {}),
@@ -60,23 +62,23 @@ function SpellSearch({
     <div className={styles.item}>
       <div className={styles.fields}>
         <label className={`${ui.field} ${styles.full}`}>
-          Buscar conjuro
+          {p.searchSpell}
           <input
             type="search"
             className={ui.input}
             value={text}
-            placeholder="Nombre en español o en inglés"
+            placeholder={p.searchPlaceholder}
             autoComplete="off"
             onChange={(e) => setText(e.target.value)}
           />
         </label>
         <label className={ui.field}>
-          Nivel
+          {p.levelFilter}
           <select className={ui.input} value={level} onChange={(e) => setLevel(e.target.value)}>
-            <option value="">Todos</option>
+            <option value="">{p.allLevels}</option>
             {Array.from({ length: 10 }, (_, i) => (
               <option key={i} value={i}>
-                {levelLabel(i)}
+                {p.spellLevel(i)}
               </option>
             ))}
           </select>
@@ -84,27 +86,27 @@ function SpellSearch({
       </div>
       {res === undefined ? (
         <p role="status" className={ui.meta}>
-          Cargando…
+          {p.loading}
         </p>
       ) : res.items.length === 0 ? (
         <p role="status" className={ui.text}>
-          Sin resultados.
+          {p.noResults}
         </p>
       ) : (
-        <ul className={styles.rows} aria-label="Resultados">
+        <ul className={styles.rows} aria-label={p.results}>
           {res.items.map((s) => (
             <li key={`${s.source}:${s.id}`} className={styles.found}>
               <span className={styles.spellName}>
                 <DualName names={t.spell(s)} />{' '}
                 <span className={ui.meta}>
-                  {levelLabel(s.level)} · {s.source === 'srd' ? SRD_LABEL : OWN_LABEL}
+                  {p.spellLevel(s.level)} · {s.source === 'srd' ? SRD_LABEL : p.ownSource}
                 </span>
               </span>
               <button
                 type="button"
                 className={ui.btn}
                 disabled={has(s.source, s.id)}
-                aria-label={`Añadir ${t.spell(s).primary}`}
+                aria-label={p.addSpellNamed(t.spell(s).primary)}
                 onClick={() =>
                   onAdd({
                     source: s.source,
@@ -115,16 +117,14 @@ function SpellSearch({
                   })
                 }
               >
-                {has(s.source, s.id) ? 'Añadido' : 'Añadir'}
+                {has(s.source, s.id) ? p.added : p.add}
               </button>
             </li>
           ))}
         </ul>
       )}
       {res && res.total > res.items.length ? (
-        <p className={ui.meta}>
-          Mostrando {res.items.length} de {res.total}. Afina la búsqueda.
-        </p>
+        <p className={ui.meta}>{p.showing(res.items.length, res.total)}</p>
       ) : null}
     </div>
   );
@@ -156,9 +156,9 @@ export function Conjuros({ character, onSave, onBack }: Props) {
   async function submit() {
     const totals: Record<string, number> = {};
     for (const [level, text] of Object.entries(slots)) {
-      const n = toInt(text, `Espacios de nivel ${level}`);
+      const n = toInt(text, p.slotsValue(level), p);
       if (n < 0 || n > LIMITS.slotMax) {
-        throw new Error(`Espacios de nivel ${level}: de 0 a ${LIMITS.slotMax}.`);
+        throw new Error(p.range(p.slotsValue(level), 0, LIMITS.slotMax));
       }
       totals[level] = n;
     }
@@ -170,21 +170,17 @@ export function Conjuros({ character, onSave, onBack }: Props) {
   }
 
   const t = useTerms();
+  const p = useCharacterPhrases();
   const sorted = chosen
     .map((s) => ({ ...s, names: t.spell(s) }))
     .sort((a, b) => a.level - b.level || byPrimary(a.names, b.names));
 
   return (
-    <StepShell
-      title="Conjuros"
-      intro="Opcional. Si tu personaje no lanza conjuros, sigue adelante."
-      onSubmit={submit}
-      onBack={onBack}
-    >
+    <StepShell title={p.stepTitles[5]!} intro={p.spellsIntro} onSubmit={submit} onBack={onBack}>
       <label className={ui.field}>
-        Característica de lanzamiento
+        {p.spellAbility}
         <select className={ui.input} value={ability} onChange={(e) => setAbility(e.target.value)}>
-          <option value="">Ninguna</option>
+          <option value="">{p.noSpellAbility}</option>
           {ABILITY_KEYS.map((k) => (
             <option key={k} value={k}>
               {t.ability(k)}
@@ -195,14 +191,14 @@ export function Conjuros({ character, onSave, onBack }: Props) {
       {isAbilityKey(ability) ? (
         <div className={styles.fields}>
           <div className={styles.stat}>
-            <span>Bono de ataque</span>
-            <b className={styles.num} aria-label="Bono de ataque de conjuros">
+            <span>{p.spellAttackStat}</span>
+            <b className={styles.num} aria-label={p.spellAttackStatName}>
               {formatBonus(spellAttackBonus(character.abilities, ability, character.level))}
             </b>
           </div>
           <div className={styles.stat}>
-            <span>{t.dc} de salvación</span>
-            <b className={styles.num} aria-label={`${t.dc} de conjuros`}>
+            <span>{p.spellSaveStat}</span>
+            <b className={styles.num} aria-label={t.spellSaveDc}>
               {spellSaveDc(character.abilities, ability, character.level)}
             </b>
           </div>
@@ -211,12 +207,12 @@ export function Conjuros({ character, onSave, onBack }: Props) {
 
       <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <legend className={ui.text} style={{ padding: 0, marginBottom: 'var(--space-2)' }}>
-          Espacios de conjuro por nivel
+          {p.slotsPerLevel}
         </legend>
         <div className={styles.slots}>
           {Object.entries(slots).map(([level, value]) => (
             <label key={level} className={ui.field}>
-              {`Nivel ${level}`}
+              {p.slotLevel(level)}
               <input
                 className={ui.input}
                 type="number"
@@ -231,22 +227,23 @@ export function Conjuros({ character, onSave, onBack }: Props) {
         </div>
       </fieldset>
 
-      <section className={ui.stack} aria-label="Conjuros del personaje">
+      <section className={ui.stack} aria-label={p.characterSpells}>
         <h3 className={ui.text} style={{ margin: 0 }}>
-          Conjuros ({chosen.length})
+          {p.spellsCount(chosen.length)}
         </h3>
-        {sorted.length === 0 ? <p className={ui.meta}>Aún no has añadido conjuros.</p> : null}
+        {sorted.length === 0 ? <p className={ui.meta}>{p.noSpellsYet}</p> : null}
         <ul className={styles.rows}>
           {sorted.map((s) => (
             <li key={`${s.source}:${s.id}`} className={styles.found}>
               <span className={styles.spellName}>
-                <DualName names={s.names} /> <span className={ui.meta}>{levelLabel(s.level)}</span>
+                <DualName names={s.names} />{' '}
+                <span className={ui.meta}>{p.spellLevel(s.level)}</span>
               </span>
               <label className={styles.check}>
                 <input
                   type="checkbox"
                   checked={s.prepared}
-                  aria-label={`${s.names.primary}: preparado`}
+                  aria-label={p.preparedNamed(s.names.primary)}
                   onChange={(e) =>
                     setChosen((cs) =>
                       cs.map((c) =>
@@ -257,17 +254,17 @@ export function Conjuros({ character, onSave, onBack }: Props) {
                     )
                   }
                 />
-                Preparado
+                {p.prepared}
               </label>
               <button
                 type="button"
                 className={`${ui.btn} ${ui.danger}`}
-                aria-label={`Quitar ${s.names.primary}`}
+                aria-label={p.removeSpellNamed(s.names.primary)}
                 onClick={() =>
                   setChosen((cs) => cs.filter((c) => !(c.source === s.source && c.id === s.id)))
                 }
               >
-                Quitar
+                {p.remove}
               </button>
             </li>
           ))}
@@ -279,7 +276,7 @@ export function Conjuros({ character, onSave, onBack }: Props) {
               onAdd={(s) => setChosen((cs) => [...cs, { ...s, prepared: s.level === 0 }])}
             />
             <button type="button" className={ui.btn} onClick={() => setAdding(false)}>
-              Cerrar el buscador
+              {p.closeSearch}
             </button>
           </>
         ) : (
@@ -289,7 +286,7 @@ export function Conjuros({ character, onSave, onBack }: Props) {
             disabled={chosen.length >= LIMITS.maxSpells}
             onClick={() => setAdding(true)}
           >
-            <Icon name="plus" size={18} /> Añadir conjuro
+            <Icon name="plus" size={18} /> {p.addSpell}
           </button>
         )}
       </section>

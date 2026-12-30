@@ -1,14 +1,19 @@
 import { ConvexError } from 'convex/values';
 import { useCallback, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useCombatPhrases, type CombatPhrases } from '../content/phrases/combat';
 import { errorMessage } from '../pages/personajes/shared';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useToast } from '../ui/Toast';
 
 /** Opciones que una acción recibe al reintentarse tras una confirmación. */
-export type ActionOptions = { replaceConcentration?: boolean };
+export type ActionOptions = {
+  replaceConcentration?: boolean;
+  /** Texto propio de la confirmación (el del servidor llega en español, §9.3). */
+  confirmText?: (currentEn: string | undefined) => string;
+};
 
-type ReplaceError = { code: 'replaceConcentration'; message: string };
+type ReplaceError = { code: 'replaceConcentration'; message: string; currentEn?: string };
 
 export function isReplaceConcentration(data: unknown): data is ReplaceError {
   return (
@@ -19,6 +24,12 @@ export function isReplaceConcentration(data: unknown): data is ReplaceError {
   );
 }
 
+/** El error del servidor tal cual; si no trae mensaje, el aviso genérico en el idioma elegido. */
+export const errorText = (e: unknown, p: CombatPhrases) =>
+  (e instanceof ConvexError && typeof e.data === 'string') || (e instanceof Error && e.message)
+    ? errorMessage(e)
+    : p.saveFailed;
+
 /**
  * Ejecuta una acción de juego y muestra sus errores como aviso arriba (DISENO §9).
  * Si el servidor pide confirmar que termina una concentración (`replaceConcentration`,
@@ -28,6 +39,7 @@ export function isReplaceConcentration(data: unknown): data is ReplaceError {
  */
 export function useGameAction() {
   const toast = useToast();
+  const p = useCombatPhrases();
   const [confirm, setConfirm] = useState<{
     message: string;
     fn: (o: ActionOptions) => Promise<unknown>;
@@ -51,14 +63,15 @@ export function useGameAction() {
         ) {
           return await new Promise<T | undefined>((resolve) => {
             resolver.current = resolve as (v: unknown) => void;
-            setConfirm({ message: (e.data as ReplaceError).message, fn });
+            const data = e.data as ReplaceError;
+            setConfirm({ message: options.confirmText?.(data.currentEn) ?? data.message, fn });
           });
         }
-        toast(errorMessage(e));
+        toast(errorText(e, p));
         return undefined;
       }
     },
-    [toast],
+    [toast, p],
   );
 
   const settle = (value: unknown) => {
@@ -69,10 +82,11 @@ export function useGameAction() {
   const dialog: ReactNode =
     confirm === null ? null : (
       <ConfirmDialog
-        title="Terminar la concentración"
+        title={p.concentrationTitle}
         text={confirm.message}
-        confirmLabel="Terminar y continuar"
-        busyLabel="Aplicando…"
+        confirmLabel={p.concentrationConfirm}
+        cancelLabel={p.cancel}
+        busyLabel={p.applying}
         error={error}
         onConfirm={async () => {
           setError(null);
@@ -81,7 +95,7 @@ export function useGameAction() {
             setConfirm(null);
             settle(value);
           } catch (e) {
-            setError(errorMessage(e));
+            setError(errorText(e, p));
           }
         }}
         onCancel={() => {

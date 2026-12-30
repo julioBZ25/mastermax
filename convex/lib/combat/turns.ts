@@ -1,7 +1,7 @@
 import { v, type ObjectType } from 'convex/values';
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
-import { conditionName, endOfTurnEffects, startOfTurnEffects } from '../../rules/conditions';
+import { endOfTurnEffects, startOfTurnEffects } from '../../rules/conditions';
 import { nextInOrder } from '../../rules/turns';
 import { MSG, fail } from '../access';
 import {
@@ -21,9 +21,10 @@ import {
   turnEntries,
   type Combatant,
 } from './state';
+import { bi, conditionBi, joinBi, nameOf, type Bi } from './text';
 import { CombatTx } from './tx';
 
-export type TurnLog = { publicParts: string[]; privateParts: string[] };
+export type TurnLog = { publicParts: Bi[]; privateParts: Bi[] };
 
 /**
  * Inicio del turno de `c` (§6.10): quita los "hasta el inicio del próximo turno de c" y, si es
@@ -53,17 +54,25 @@ export async function startTurn(
     await tx.patch('combatants', c._id, {
       pending: pendingWith(fresh.pending, { kind: 'death' }),
     });
-    log.publicParts.push(
-      fresh.hidden ? '' : `${fresh.name} debe tirar una salvación contra muerte.`,
+    const who = nameOf(fresh);
+    const text = bi(
+      `${who.es} debe tirar una salvación contra muerte.`,
+      `${who.en} must make a Death Saving Throw.`,
     );
-    log.privateParts.push(`${fresh.name} debe tirar una salvación contra muerte.`);
+    if (!fresh.hidden) log.publicParts.push(text);
+    log.privateParts.push(text);
   }
 }
 
 function describeExpiry(all: readonly Combatant[], cond: Doc<'combatantConditions'>, log: TurnLog) {
   const owner = all.find((x) => x._id === cond.combatantId);
   if (owner === undefined) return;
-  const text = `Termina el estado ${conditionName(cond.conditionKey, cond.custom)} de ${owner.name}.`;
+  const name = conditionBi(cond.conditionKey, cond.custom);
+  const who = nameOf(owner);
+  const text = bi(
+    `Termina el estado ${name.es} de ${who.es}.`,
+    `The ${name.en} condition ends on ${who.en}.`,
+  );
   log.privateParts.push(text);
   if (!owner.hidden) log.publicParts.push(text);
 }
@@ -100,7 +109,12 @@ async function endTurn(
       ability: cond.duration.ability,
       dc: cond.duration.dc,
     });
-    const text = `${c.name} debe tirar la salvación para quitarse ${conditionName(cond.conditionKey, cond.custom)} (CD ${cond.duration.dc}).`;
+    const name = conditionBi(cond.conditionKey, cond.custom);
+    const who = nameOf(c);
+    const text = bi(
+      `${who.es} debe tirar la salvación para quitarse ${name.es} (CD ${cond.duration.dc}).`,
+      `${who.en} must make a saving throw to end the ${name.en} condition (DC ${cond.duration.dc}).`,
+    );
     log.privateParts.push(text);
     if (!c.hidden) log.publicParts.push(text);
   }
@@ -132,16 +146,18 @@ export async function passTurn(
 }
 
 export function turnTexts(next: Combatant, round: number, wrapped: boolean, log: TurnLog) {
-  const head = (name: string) => `${wrapped ? `Ronda ${round}. ` : ''}Turno de ${name}.`;
+  const prefix = wrapped ? bi(`Ronda ${round}. `, `Round ${round}. `) : bi('', '');
+  const who = nameOf(next);
+  const head = (es: string, en: string) => bi(`${prefix.es}${es}`, `${prefix.en}${en}`);
+  const publicHead = next.hidden
+    ? head('Turno de los enemigos.', "Enemies' turn.")
+    : head(`Turno de ${who.es}.`, `${who.en}'s turn.`);
+  const privateHead = next.hidden
+    ? head(`Turno de ${who.es} (oculto).`, `${who.en}'s turn (hidden).`)
+    : publicHead;
   return {
-    publicText: [
-      head(next.hidden ? 'los enemigos' : next.name),
-      ...log.publicParts.filter((p) => p !== ''),
-    ].join(' '),
-    privateText: [
-      head(next.hidden ? `${next.name} (oculto)` : next.name),
-      ...log.privateParts,
-    ].join(' '),
+    publicText: joinBi([publicHead, ...log.publicParts], ' '),
+    privateText: joinBi([privateHead, ...log.privateParts], ' '),
   };
 }
 

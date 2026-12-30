@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCharacterPhrases } from '../../../content/phrases/characters';
 import { useTerms } from '../../../content/terms';
 import {
   ABILITY_KEYS,
@@ -24,6 +25,7 @@ export function Competencias({ character, onSave, onBack }: Props) {
   const [skills, setSkills] = useState<Record<string, number>>(character.skillProfs);
   const pb = proficiencyBonus(character.level);
   const t = useTerms();
+  const p = useCharacterPhrases();
 
   async function submit() {
     await onSave(saves, skills);
@@ -31,18 +33,14 @@ export function Competencias({ character, onSave, onBack }: Props) {
 
   return (
     <StepShell
-      title="Salvaciones y habilidades"
-      intro={
-        t.lang === 'en'
-          ? `Marca en lo que eres ${t.proficient}. ${t.proficiencyBonus}: ${formatBonus(pb)}. ${t.expertise} duplica el bono.`
-          : `Marca en lo que eres competente. Bono de competencia: ${formatBonus(pb)}. La pericia duplica el bono.`
-      }
+      title={p.stepTitles[3]!}
+      intro={p.profsIntro(formatBonus(pb))}
       onSubmit={submit}
       onBack={onBack}
     >
       <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <legend className={ui.text} style={{ padding: 0, marginBottom: 'var(--space-2)' }}>
-          Tiradas de salvación
+          {p.savingThrows}
         </legend>
         <ul className={styles.rows}>
           {ABILITY_KEYS.map((k) => {
@@ -61,7 +59,7 @@ export function Competencias({ character, onSave, onBack }: Props) {
                   />
                   {label}
                 </label>
-                <span className={styles.bonus} aria-label={`Bono de salvación de ${label}`}>
+                <span className={styles.bonus} aria-label={p.saveBonusOf(label!)}>
                   {formatBonus(bonus)}
                 </span>
               </li>
@@ -70,9 +68,9 @@ export function Competencias({ character, onSave, onBack }: Props) {
         </ul>
       </fieldset>
 
-      <section className={ui.stack} aria-label="Habilidades">
+      <section className={ui.stack} aria-label={t.skillsTitle}>
         <h3 className={ui.text} style={{ margin: 0 }}>
-          Habilidades
+          {t.skillsTitle}
         </h3>
         <ul className={styles.rows}>
           {SKILLS.map((s) => {
@@ -104,24 +102,18 @@ export function Competencias({ character, onSave, onBack }: Props) {
                         type="radio"
                         name={`skill-${s.key}`}
                         checked={rank === r}
-                        aria-label={`${t.skill(s.key)}: ${
-                          r === 0
-                            ? `sin ${t.lang === 'en' ? t.proficiency : 'competencia'}`
-                            : r === 1
-                              ? t.lang === 'en'
-                                ? t.proficient
-                                : 'competente'
-                              : t.lang === 'en'
-                                ? t.expertise
-                                : 'pericia'
-                        }`}
+                        aria-label={(r === 0
+                          ? p.skillNotProficient
+                          : r === 1
+                            ? p.skillProficient
+                            : p.skillExpertise)(t.skill(s.key))}
                         onChange={() => set(r)}
                       />
                       {text}
                     </label>
                   ))}
                 </div>
-                <span className={styles.bonus} aria-label={`Bono de ${t.skill(s.key)}`}>
+                <span className={styles.bonus} aria-label={p.skillBonusOf(t.skill(s.key))}>
                   {formatBonus(bonus)}
                 </span>
               </li>

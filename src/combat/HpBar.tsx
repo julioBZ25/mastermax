@@ -1,3 +1,4 @@
+import { useCombatPhrases } from '../content/phrases/combat';
 import { useTerms } from '../content/terms';
 import { hpPercent } from './model';
 import styles from './combat.module.css';
@@ -14,6 +15,7 @@ type Props = {
 /** Barra de vida con aspecto de videojuego (DISENO §5). El Master siempre ve valores exactos. */
 export function HpBar({ hp, hpMax, hpTemp = 0, size = 'sm', label }: Props) {
   const t = useTerms();
+  const p = useCombatPhrases();
   const pct = hpPercent({ hp, hpMax });
   const big = size === 'big';
   return (
@@ -24,9 +26,7 @@ export function HpBar({ hp, hpMax, hpTemp = 0, size = 'sm', label }: Props) {
       aria-valuemin={big ? 0 : undefined}
       aria-valuemax={big ? hpMax : undefined}
       aria-valuenow={big ? hp : undefined}
-      aria-valuetext={
-        big ? `${hp} de ${hpMax}${hpTemp > 0 ? `, más ${hpTemp} temporales` : ''}` : undefined
-      }
+      aria-valuetext={big ? p.hpValue(hp, hpMax, hpTemp) : undefined}
       aria-hidden={big ? undefined : true}
     >
       <i style={{ width: `${pct}%` }} />

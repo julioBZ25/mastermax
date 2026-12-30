@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCharacterPhrases } from '../../../content/phrases/characters';
 import { CLASS_SUGGESTIONS, HIT_DIE_TYPES, LIMITS, type HitDieType } from '../../../rules/sheet';
 import { Icon } from '../../../ui/icons';
 import ui from '../../../ui/ui.module.css';
@@ -28,6 +29,7 @@ const toRows = (dice: Record<string, number>): Row[] =>
 
 /** Paso 8: tipo y cantidad de dados de golpe. */
 export function DadosGolpe({ character, onSave, onBack }: Props) {
+  const p = useCharacterPhrases();
   const initial = Object.fromEntries(
     Object.entries(character.hitDice).map(([die, d]) => [die, d.total]),
   );
@@ -39,9 +41,9 @@ export function DadosGolpe({ character, onSave, onBack }: Props) {
   async function submit() {
     const out: Record<string, number> = {};
     for (const r of rows) {
-      const n = toInt(r.count, `Dados ${r.die}`);
+      const n = toInt(r.count, p.diceValue(r.die), p);
       if (n < 0 || n > LIMITS.hitDiceMax) {
-        throw new Error(`Dados ${r.die}: de 0 a ${LIMITS.hitDiceMax}.`);
+        throw new Error(p.range(p.diceValue(r.die), 0, LIMITS.hitDiceMax));
       }
       out[r.die] = (out[r.die] ?? 0) + n;
     }
@@ -50,8 +52,8 @@ export function DadosGolpe({ character, onSave, onBack }: Props) {
 
   return (
     <StepShell
-      title="Dados de golpe"
-      intro="Tipo y cantidad. Se gastan en los descansos."
+      title={p.stepTitles[7]!}
+      intro={p.hitDiceIntro}
       onSubmit={submit}
       onBack={onBack}
       last
@@ -59,10 +61,11 @@ export function DadosGolpe({ character, onSave, onBack }: Props) {
       {hasSuggestion ? (
         <div className={ui.stack}>
           <p className={ui.meta}>
-            Según tus clases:{' '}
-            {Object.entries(suggestion)
-              .map(([die, n]) => `${n}${die}`)
-              .join(' + ')}
+            {p.byClasses(
+              Object.entries(suggestion)
+                .map(([die, n]) => `${n}${die}`)
+                .join(' + '),
+            )}
           </p>
           <button
             type="button"
@@ -73,7 +76,7 @@ export function DadosGolpe({ character, onSave, onBack }: Props) {
               setNextKey(next.length);
             }}
           >
-            Usar los de mis clases
+            {p.useClassDice}
           </button>
         </div>
       ) : null}
@@ -81,7 +84,7 @@ export function DadosGolpe({ character, onSave, onBack }: Props) {
         {rows.map((r, i) => (
           <li key={r.key} className={styles.classRow}>
             <label className={ui.field}>
-              {`Tipo ${i + 1}`}
+              {p.dieType(i + 1)}
               <select
                 className={ui.input}
                 value={r.die}
@@ -101,7 +104,7 @@ export function DadosGolpe({ character, onSave, onBack }: Props) {
               </select>
             </label>
             <label className={ui.field}>
-              {`Cantidad ${i + 1}`}
+              {p.dieCount(i + 1)}
               <input
                 className={ui.input}
                 type="number"
@@ -119,7 +122,7 @@ export function DadosGolpe({ character, onSave, onBack }: Props) {
             <button
               type="button"
               className={`${ui.btn} ${styles.iconBtn}`}
-              aria-label={`Quitar dados ${i + 1}`}
+              aria-label={p.removeDice(i + 1)}
               onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
             >
               ×
@@ -136,7 +139,7 @@ export function DadosGolpe({ character, onSave, onBack }: Props) {
           setNextKey(nextKey + 1);
         }}
       >
-        <Icon name="plus" size={18} /> Añadir dados
+        <Icon name="plus" size={18} /> {p.addDice}
       </button>
     </StepShell>
   );

@@ -128,6 +128,7 @@ describe('información oculta en el registro (§7, §6.10)', () => {
         'initiative',
         'kind',
         'name',
+        'nameEn',
         'retired',
         'token',
         'portrait',

@@ -1,5 +1,5 @@
 // Uso: npm run srd:import [-- <opciones de "convex run", p. ej. --prod>]
-// Sube data/srd/*.json al despliegue de Convex actual por lotes (npx convex run srd:upsert...).
+// Sube data/srd/*.json (incluidos los textos en inglés, *.en.json) al despliegue de Convex actual por lotes (npx convex run srd:upsert...).
 // Es idempotente: ejecutarlo dos veces no crea duplicados ni cambia nada.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -100,23 +100,37 @@ function batches(items) {
   return out;
 }
 
+function call(fn, args) {
+  const out = execFileSync('npx', ['convex', 'run', fn, JSON.stringify(args), ...extraArgs], {
+    cwd: root,
+    env: process.env,
+    encoding: 'utf8',
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  // `convex run` imprime el valor devuelto como JSON (puede ir precedido de líneas de log).
+  return JSON.parse(out.slice(out.indexOf('{')));
+}
+
+/** Corrige las copias de usuarios que heredaron fallos ya arreglados (ver `srd:repairCopies`). */
+function repairCopies() {
+  const total = { monsters: 0, features: 0 };
+  let cursor = null;
+  let done = false;
+  while (!done) {
+    const r = call('srd:repairCopies', { cursor });
+    total.monsters += r.monsters;
+    total.features += r.features;
+    cursor = r.cursor;
+    done = r.isDone;
+  }
+  return total;
+}
+
 function run(fn, items) {
   const total = { inserted: 0, updated: 0, unchanged: 0 };
   const parts = batches(items);
   parts.forEach((part, i) => {
-    const out = execFileSync(
-      'npx',
-      ['convex', 'run', fn, JSON.stringify({ items: part }), ...extraArgs],
-      {
-        cwd: root,
-        env: process.env,
-        encoding: 'utf8',
-        maxBuffer: 10 * 1024 * 1024,
-      },
-    );
-    // `convex run` imprime el valor devuelto como JSON (puede ir precedido de líneas de log).
-    const json = out.slice(out.indexOf('{'));
-    const r = JSON.parse(json);
+    const r = call(fn, { items: part });
     for (const k of Object.keys(total)) total[k] += r[k];
     process.stdout.write(
       `  ${fn} lote ${i + 1}/${parts.length}: +${r.inserted} ~${r.updated} =${r.unchanged}\n`,
@@ -129,9 +143,16 @@ const conditions = read('conditions.json').map((c) => pick(c, CONDITION_KEYS));
 const spells = read('spells.json').map((s) => pick(s, SPELL_KEYS));
 const monsters = read('monsters.json').map(monsterItem);
 
+// Textos en inglés (§9.3): ya tienen la forma que se guarda, `{ srdKey, text }`.
+const texts = (f) => read(f).map((x) => pick(x, ['srdKey', 'text']));
+
 const summary = {
   conditions: run('srd:upsertConditions', conditions),
   spells: run('srd:upsertSpells', spells),
   monsters: run('srd:upsertMonsters', monsters),
+  repairedCopies: repairCopies(),
+  conditionTextsEn: run('srd:upsertConditionTexts', texts('conditions.en.json')),
+  spellTextsEn: run('srd:upsertSpellTexts', texts('spells.en.json')),
+  monsterTextsEn: run('srd:upsertMonsterTexts', texts('monsters.en.json')),
 };
 console.log('Importación terminada:', JSON.stringify(summary));

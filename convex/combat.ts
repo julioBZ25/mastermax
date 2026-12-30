@@ -56,7 +56,8 @@ import {
 import { orderOf, turnEntries } from './lib/combat/state';
 import { nextTurnAction, nextTurnArgs } from './lib/combat/turns';
 import { nextInOrder } from './rules/turns';
-import { CONDITION_SUMMARIES, conditionName } from './rules/conditions';
+import { conditionBi, spellNameEn } from './lib/combat/text';
+import { CONDITION_SUMMARIES } from './rules/conditions';
 import { undoAction, undoArgs } from './lib/combat/undo';
 
 /**
@@ -169,19 +170,23 @@ async function publicConditions(ctx: QueryCtx, combatant: Doc<'combatants'>) {
 }
 
 /** Lo pendiente de MI personaje (nunca el de otro). */
-async function publicPending(ctx: QueryCtx, pending: Doc<'combatants'>['pending']) {
+async function publicPending(ctx: QueryCtx, combatant: Doc<'combatants'>) {
   const out = [];
-  for (const p of pending ?? []) {
-    if (p.kind === 'concentration') out.push({ kind: p.kind, dc: p.dc, spell: p.spell });
-    else if (p.kind === 'death') out.push({ kind: p.kind });
+  for (const p of combatant.pending ?? []) {
+    if (p.kind === 'concentration') {
+      const spellEn = p.spell === undefined ? null : await spellNameEn(ctx, combatant, p.spell);
+      out.push({ kind: p.kind, dc: p.dc, spell: p.spell, spellEn });
+    } else if (p.kind === 'death') out.push({ kind: p.kind });
     else {
       const cond = await ctx.db.get('combatantConditions', p.conditionId);
+      const name = cond === null ? null : conditionBi(cond.conditionKey, cond.custom);
       out.push({
         kind: p.kind,
         conditionId: p.conditionId,
         ability: p.ability,
         dc: p.dc,
-        name: cond === null ? 'Estado' : conditionName(cond.conditionKey, cond.custom),
+        name: name?.es ?? 'Estado',
+        nameEn: name?.en ?? 'Condition',
       });
     }
   }
@@ -269,6 +274,9 @@ export const masterView = query({
     const full = await Promise.all(
       orderOf(combatants).map(async (c) => ({
         ...c,
+        nameEn: c.nameEn ?? null,
+        concentrationEn:
+          c.concentration === undefined ? null : await spellNameEn(ctx, c, c.concentration),
         conditions: await activeConditions(ctx, c._id),
         ...(await masterExtras(ctx, c)),
       })),
@@ -279,7 +287,14 @@ export const masterView = query({
       campaign: { _id: campaign._id, name: campaign.name, showMonsterAc: campaign.showMonsterAc },
       combatants: full,
       lastUndoable:
-        last === null ? null : { eventId: last._id, type: last.type, text: last.privateText },
+        last === null
+          ? null
+          : {
+              eventId: last._id,
+              type: last.type,
+              text: last.privateText,
+              textEn: last.privateTextEn ?? null,
+            },
     };
   },
 });
@@ -310,6 +325,7 @@ export const playerView = query({
       const common = {
         _id: c._id,
         name: c.name,
+        nameEn: c.nameEn ?? null,
         defeated: c.defeated,
         retired: c.retired === true,
         token: publicToken(c.token),
@@ -337,7 +353,9 @@ export const playerView = query({
           stable: c.stable === true,
           dead: c.dead === true,
           concentration: c.concentration,
-          ...(isMine ? { pending: await publicPending(ctx, c.pending) } : {}),
+          concentrationEn:
+            c.concentration === undefined ? null : await spellNameEn(ctx, c, c.concentration),
+          ...(isMine ? { pending: await publicPending(ctx, c) } : {}),
         });
         continue;
       }
@@ -406,7 +424,7 @@ export const activeForSession = query({
   },
 });
 
-/** Registro público: solo `publicText`, sin eventos de combatientes ocultos. */
+/** Registro público: solo `publicText` y `publicTextEn`, sin eventos de combatientes ocultos. */
 export const playerLog = query({
   args: { encounterId: v.id('encounters') },
   handler: async (ctx, { encounterId }) => {
@@ -417,7 +435,7 @@ export const playerLog = query({
       .withIndex('by_encounter', (q) => q.eq('encounterId', encounterId))
       .order('desc');
     const hiddenCache = new Map<string, boolean>();
-    const entries: { version: number; text: string; at: number }[] = [];
+    const entries: { version: number; text: string; textEn: string | null; at: number }[] = [];
     // Se recorre del más nuevo al más viejo hasta reunir N entradas VISIBLES: filtrar después
     // de un `take` dejaría pocas si hay muchos eventos privados, ocultos o deshechos.
     let scanned = 0;
@@ -434,7 +452,12 @@ export const playerLog = query({
         }
         if (hidden) continue;
       }
-      entries.push({ version: e.version, text: e.publicText, at: e._creationTime });
+      entries.push({
+        version: e.version,
+        text: e.publicText,
+        textEn: e.publicTextEn ?? null,
+        at: e._creationTime,
+      });
     }
     return entries;
   },
@@ -456,6 +479,7 @@ export const masterLog = query({
       type: e.type,
       round: e.round ?? null,
       text: e.privateText,
+      textEn: e.privateTextEn ?? null,
       undone: e.undoneBy !== undefined,
       at: e._creationTime,
     }));

@@ -1,15 +1,18 @@
 import { useMutation } from 'convex/react';
+import { toFeet } from '../content/distance';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
 import {
   criticalFormula,
   d20Count,
+  diceOnlyRange,
   validatePhysicalD20,
   validatePhysicalDamage,
   type RollMode,
 } from '../../convex/rules/dice';
 import { normalizeDamage } from '../../convex/rules/sheet';
+import { damageTypeName, useCombatPhrases, type CombatPhrases } from '../content/phrases/combat';
 import { useTerms } from '../content/terms';
 import { signed } from './model';
 import { D20 } from './D20';
@@ -38,7 +41,8 @@ export type PendingRef =
 /**
  * Lo que se pide tirar (DISENO §10, ESPECIFICACION §4.7). Reutilizable: la vista del
  * jugador (T11) usa el mismo diálogo con sus propias peticiones.
- * `title` va al servidor (registro, en español); `displayTitle` es lo que se lee (§9.3).
+ * `title` va al servidor (registro) y `titleEn` es la misma etiqueta en inglés;
+ * `displayTitle` es lo que se lee (§9.3).
  * - `attack`: d20 de ataque y, si hay fórmula, daño y "Aplicar daño".
  * - `initiative`: el d20 de iniciativa de la fase 0 (`rollInitiative`).
  * - `check`: un d20 suelto (salvación o prueba), con CD opcional.
@@ -49,6 +53,7 @@ export type DiceRequest =
       type: 'attack';
       actor: DiceActor;
       title: string;
+      titleEn?: string;
       displayTitle?: string;
       bonus: number;
       damage: string | null;
@@ -68,6 +73,7 @@ export type DiceRequest =
       type: 'check';
       actor: DiceActor;
       title: string;
+      titleEn?: string;
       displayTitle?: string;
       rollKind: 'save' | 'check';
       bonus: number;
@@ -84,12 +90,7 @@ export type DiceRequest =
     };
 
 type Source = 'app' | 'physical';
-const SOURCE_TEXT: Record<Source, string> = { app: 'dado de la app', physical: 'dado físico' };
-const MODE_LABELS: [RollMode, string][] = [
-  ['normal', 'Normal'],
-  ['advantage', 'Ventaja'],
-  ['disadvantage', 'Desventaja'],
-];
+const MODES: RollMode[] = ['normal', 'advantage', 'disadvantage'];
 
 type D20Result = {
   kept: number;
@@ -115,19 +116,6 @@ type DamageResult = {
   critical: boolean;
 };
 
-const OUTCOME_TEXT: Record<string, string> = {
-  success: 'Éxito',
-  failure: 'Fallo',
-  criticalFailure: 'Fallo crítico (cuenta como dos fallos)',
-};
-
-const EFFECT_TEXT: Record<string, string> = {
-  immune: ' (inmune)',
-  resist: ' (resistencia)',
-  vuln: ' (vulnerabilidad)',
-  resistVuln: ' (resistencia y vulnerabilidad)',
-};
-
 type Props = {
   encounterId: Id<'encounters'>;
   request: DiceRequest;
@@ -141,6 +129,7 @@ type Props = {
 export function DiceModal({ encounterId, request, targets = [], defaultTargetId, onClose }: Props) {
   const titleId = useId();
   const t = useTerms();
+  const p = useCombatPhrases();
   const roll = useMutation(api.combat.roll);
   const rollInitiative = useMutation(api.combat.rollInitiative);
   const resolvePending = useMutation(api.combat.resolvePending);
@@ -153,7 +142,8 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
   const [applied, setApplied] = useState<{ adjusted: number; effect: string } | null>(null);
   const [phys, setPhys] = useState<[string, string]>(['', '']);
   const [physDmg, setPhysDmg] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  // Se guarda cómo armar el mensaje: así cambia con el ajuste.
+  const [error, setError] = useState<((p: CombatPhrases) => string) | null>(null);
   const [busy, setBusy] = useState(false);
   const [spin, setSpin] = useState(0);
   const firstRef = useRef<HTMLButtonElement>(null);
@@ -213,7 +203,13 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
       .filter((s) => s.trim() !== '')
       .map(Number);
     const err = validatePhysicalD20(effectiveMode, values);
-    setError(err);
+    const need = d20Count(effectiveMode);
+    // La regla responde en español: el mensaje se vuelve a armar en el idioma elegido.
+    setError(
+      err === null
+        ? null
+        : () => (p: CombatPhrases) => (values.length !== need ? p.d20Missing(need) : p.d20Range),
+    );
     return err === null ? values : null;
   }
 
@@ -276,6 +272,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
             combatantId: actor.id,
             kind: request.type === 'attack' ? 'attack' : request.rollKind,
             label: request.title,
+            labelEn: request.titleEn ?? request.title,
             bonus: request.bonus,
             dc: request.type === 'check' ? request.dc : undefined,
             ...base,
@@ -309,7 +306,8 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
       const sum = physDmg.trim() === '' ? NaN : Number(physDmg);
       const err = validatePhysicalDamage(formula, sum, critical);
       if (err !== null) {
-        setError(err);
+        const range = diceOnlyRange(critical ? (criticalFormula(formula) ?? formula) : formula);
+        setError(() => (p: CombatPhrases) => p.diceSumRange(range!.min, range!.max));
         return;
       }
       physicalDice = sum;
@@ -322,6 +320,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
           combatantId: actor.id,
           kind: 'damage',
           label: request.title,
+          labelEn: request.titleEn ?? request.title,
           formula,
           critical,
           damageType: request.damageType ?? undefined,
@@ -362,22 +361,20 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
 
   const breakdown = (r: D20Result) => {
     const sign = r.bonus < 0 ? '−' : '+';
-    const picked = r.rolls.length > 1 ? `${r.rolls.join(' y ')} → ${r.kept}` : `${r.kept}`;
-    const adv =
-      r.mode === 'advantage' ? ' · ventaja' : r.mode === 'disadvantage' ? ' · desventaja' : '';
-    return `${picked}${r.bonus === 0 && isPending ? '' : ` ${sign} ${Math.abs(r.bonus)}`} · ${SOURCE_TEXT[r.source]}${adv}`;
+    const picked = r.rolls.length > 1 ? `${r.rolls.join(p.and)} → ${r.kept}` : `${r.kept}`;
+    return `${picked}${r.bonus === 0 && isPending ? '' : ` ${sign} ${Math.abs(r.bonus)}`} · ${p.source[r.source]}${p.modeSuffix[r.mode]}`;
   };
 
   const abilityText =
     request.type === 'pending' && request.ability ? (t.ability(request.ability) ?? '') : '';
   const kindWord =
-    request.type === 'attack'
-      ? 'Ataque'
-      : request.type === 'initiative'
-        ? 'Iniciativa'
+    p.rollWord[
+      request.type === 'attack' || request.type === 'initiative'
+        ? request.type
         : request.type === 'check' && request.rollKind === 'check'
-          ? 'Prueba'
-          : 'Salvación';
+          ? 'check'
+          : 'save'
+    ];
   const target = options.find((t) => t.id === targetId);
   const physInputs = d20Count(effectiveMode);
 
@@ -390,7 +387,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
             {request.displayTitle ?? request.title}
           </h3>
           {request.type === 'attack' && request.note ? (
-            <p className={styles.note}>{request.note}</p>
+            <p className={styles.note}>{toFeet(request.note, t.lang)}</p>
           ) : null}
 
           <div key={spin} className={styles.dieWrap}>
@@ -405,36 +402,30 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
               </p>
               {d20.dc !== undefined && d20.success !== undefined ? (
                 <p className={`${styles.res} ${d20.success ? styles.good : styles.bad}`}>
-                  {d20.success ? 'Supera' : 'No supera'} la {t.dc} {d20.dc}
+                  {p.dcResult(d20.success, d20.dc)}
                 </p>
               ) : null}
               {d20.outcome ? (
                 <p
                   className={`${styles.res} ${d20.outcome === 'failure' || d20.outcome === 'criticalFailure' ? styles.bad : styles.good}`}
                 >
-                  {d20.outcome === 'revive'
-                    ? `¡20 natural! Recupera 1 ${t.hp} y recobra el conocimiento`
-                    : OUTCOME_TEXT[d20.outcome]}
+                  {d20.outcome === 'revive' ? p.revive : p.outcome[d20.outcome]}
                   {d20.deathSaves
-                    ? ` · ${d20.deathSaves.successes} éxitos, ${d20.deathSaves.failures} fallos`
+                    ? p.deathTally(d20.deathSaves.successes, d20.deathSaves.failures)
                     : ''}
-                  {d20.stable ? ' · Queda estable' : ''}
-                  {d20.dead ? ' · Muere' : ''}
+                  {d20.stable ? p.becomesStable : ''}
+                  {d20.dead ? p.dies : ''}
                 </p>
               ) : null}
-              {d20.critical ? <p className={`${styles.res} ${styles.crt}`}>¡Crítico!</p> : null}
-              {d20.fumble ? (
-                <p className={`${styles.res} ${styles.fum}`}>
-                  Pifia: el ataque falla automáticamente
-                </p>
-              ) : null}
+              {d20.critical ? <p className={`${styles.res} ${styles.crt}`}>{p.critical}</p> : null}
+              {d20.fumble ? <p className={`${styles.res} ${styles.fum}`}>{p.fumble}</p> : null}
             </>
           ) : null}
           {dmg !== null && request.type === 'attack' ? (
             <p className={styles.res}>
-              Daño <b>{dmg.total}</b> {t.damageType(request.damageType ?? '')}{' '}
+              {p.damage} <b>{dmg.total}</b> {damageTypeName(t, request.damageType ?? '')}{' '}
               <span className={styles.meta}>
-                ({dmg.formula} · {SOURCE_TEXT[dmg.source]})
+                ({dmg.formula} · {p.source[dmg.source]})
               </span>
             </p>
           ) : null}
@@ -442,8 +433,8 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
           {phase === 'd20' ? (
             <>
               {noAdvantage ? null : (
-                <div className={styles.modes} role="group" aria-label="Ventaja o desventaja">
-                  {MODE_LABELS.map(([value, label]) => (
+                <div className={styles.modes} role="group" aria-label={p.modesGroup}>
+                  {MODES.map((value) => (
                     <button
                       key={value}
                       type="button"
@@ -451,21 +442,21 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
                       aria-pressed={mode === value}
                       onClick={() => setMode(value)}
                     >
-                      {label}
+                      {p.modes[value]}
                     </button>
                   ))}
                 </div>
               )}
               <p className={styles.res}>
                 {request.type === 'pending'
-                  ? `${abilityText ? `Salvación de ${abilityText}` : 'Tirada'}${request.dc !== undefined ? ` · ${t.dc} ${request.dc}` : ''}`
+                  ? `${abilityText ? p.abilitySave(abilityText) : p.rollWord.roll}${request.dc !== undefined ? ` · ${t.dc} ${request.dc}` : ''}`
                   : request.type === 'check' && request.dc !== undefined
                     ? `${kindWord} · ${t.dc} ${request.dc} · d20${signed(request.bonus)}`
                     : `${kindWord}: d20${signed(request.bonus)}`}
               </p>
               <div className={styles.opts}>
                 <div className={styles.opt}>
-                  <p>Que la app tire por ti</p>
+                  <p>{p.appRolls}</p>
                   <button
                     ref={firstRef}
                     type="button"
@@ -473,11 +464,11 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
                     disabled={busy}
                     onClick={() => void rollD20('app')}
                   >
-                    Tirar en la app
+                    {p.rollInApp}
                   </button>
                 </div>
                 <div className={styles.opt}>
-                  <p>Mi dado físico</p>
+                  <p>{p.myDie}</p>
                   <div className={styles.physRow}>
                     {Array.from({ length: physInputs }, (_, i) => (
                       <input
@@ -487,12 +478,8 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
                         inputMode="numeric"
                         min={1}
                         max={20}
-                        placeholder="1 a 20"
-                        aria-label={
-                          physInputs === 1
-                            ? 'Resultado del d20 físico'
-                            : `${i === 0 ? 'Primer' : 'Segundo'} d20 físico`
-                        }
+                        placeholder={p.oneToTwenty}
+                        aria-label={physInputs === 1 ? p.d20Result : p.nthD20(i)}
                         value={phys[i]}
                         onChange={(e) =>
                           setPhys((p) =>
@@ -508,7 +495,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
                     disabled={busy}
                     onClick={() => void rollD20('physical')}
                   >
-                    Usar dado físico
+                    {p.usePhysicalDie}
                   </button>
                 </div>
               </div>
@@ -518,13 +505,13 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
           {phase === 'damage' && formula !== null ? (
             <>
               <p className={styles.res}>
-                Daño: <b>{diceFormula}</b>{' '}
-                {request.type === 'attack' ? t.damageType(request.damageType ?? '') : ''}
-                {critical ? ' · crítico, dados dobles' : ''}
+                {p.damage}: <b>{diceFormula}</b>{' '}
+                {request.type === 'attack' ? damageTypeName(t, request.damageType ?? '') : ''}
+                {critical ? p.criticalDice : ''}
               </p>
               <div className={styles.opts}>
                 <div className={styles.opt}>
-                  <p>Que la app tire por ti</p>
+                  <p>{p.appRolls}</p>
                   <button
                     ref={firstRef}
                     type="button"
@@ -532,14 +519,14 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
                     disabled={busy}
                     onClick={() => void rollDamage('app')}
                   >
-                    Tirar daño en la app
+                    {p.rollDamageInApp}
                   </button>
                 </div>
                 <div className={styles.opt}>
-                  <p>Mis dados físicos (la app añade el modificador)</p>
+                  <p>{p.myDice}</p>
                   {critical ? (
                     <p className={styles.crt} role="note">
-                      ¡Crítico! Tira el doble de dados: {diceFormula}.
+                      {p.rollDouble(diceFormula)}
                     </p>
                   ) : null}
                   <input
@@ -547,8 +534,8 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
                     type="number"
                     inputMode="numeric"
                     min={0}
-                    placeholder="Suma de los dados"
-                    aria-label="Suma de los dados físicos"
+                    placeholder={p.diceSum}
+                    aria-label={p.diceSumAria}
                     value={physDmg}
                     onChange={(e) => setPhysDmg(e.target.value)}
                   />
@@ -558,7 +545,7 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
                     disabled={busy}
                     onClick={() => void rollDamage('physical')}
                   >
-                    Usar dados físicos
+                    {p.usePhysicalDice}
                   </button>
                 </div>
               </div>
@@ -569,31 +556,29 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
           d20 !== null &&
           !d20.fumble &&
           formula === null ? (
-            <p className={styles.note}>
-              Esta ficha no tiene un daño válido: ajusta la vida a mano si el golpe acierta.
-            </p>
+            <p className={styles.note}>{p.noValidDamage}</p>
           ) : null}
 
           {error ? (
             <p role="alert" className={ui.error}>
-              {error}
+              {error(p)}
             </p>
           ) : null}
 
           {phase === 'apply' ? (
             <>
-              <h4 className={styles.h4}>Aplicar a</h4>
+              <h4 className={styles.h4}>{p.applyTo}</h4>
               <div className={styles.applyRow}>
                 <select
                   className={ui.input}
-                  aria-label="Objetivo"
+                  aria-label={p.target}
                   value={targetId}
                   onChange={(e) => setTargetId(e.target.value)}
                 >
                   {options.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
-                      {t.hidden ? ' (oculto)' : ''}
+                      {t.hidden ? p.hiddenSuffix : ''}
                       {t.status ? ` · ${t.status}` : ''}
                     </option>
                   ))}
@@ -604,24 +589,23 @@ export function DiceModal({ encounterId, request, targets = [], defaultTargetId,
                   disabled={busy || target === undefined}
                   onClick={() => void apply()}
                 >
-                  Aplicar daño
+                  {p.applyDamage}
                 </button>
               </div>
-              <p className={styles.note}>
-                Aplícalo si el golpe acertó, o cierra y ajusta la vida a mano.
-              </p>
+              <p className={styles.note}>{p.applyHint}</p>
             </>
           ) : null}
           {applied !== null ? (
             <p className={`${styles.res} ${styles.good}`} role="status">
-              Daño aplicado a {target?.name ?? 'el objetivo'}: {applied.adjusted}
-              {EFFECT_TEXT[applied.effect] ?? ''}
+              {p.appliedTo(target?.name ?? null)}
+              {applied.adjusted}
+              {p.effectShort[applied.effect] ?? ''}
             </p>
           ) : null}
 
           <div className={styles.closeRow}>
             <button type="button" className={ui.btn} onClick={onClose}>
-              Cerrar
+              {p.close}
             </button>
           </div>
         </div>

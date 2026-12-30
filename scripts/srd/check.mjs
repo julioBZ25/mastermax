@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalize } from './lib/text.mjs';
+import { checkEnglish } from './check-en.mjs';
+import { checkDistances } from './check-distances.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DATA = resolve(here, '../../data/srd');
@@ -18,6 +20,11 @@ export function loadData(dir = DATA) {
     monsters: read('monsters.json'),
     expected: read('expected.json'),
     overrides: existsSync(resolve(dir, 'overrides.json')) ? read('overrides.json') : {},
+    english: {
+      conditions: read('conditions.en.json'),
+      spells: read('spells.en.json'),
+      monsters: read('monsters.en.json'),
+    },
   };
 }
 
@@ -66,10 +73,30 @@ export function hpAverage(formula) {
   return Math.floor((Number(f[1]) * (Number(f[2]) + 1)) / 2) + bonus;
 }
 
+const DAMAGE_TYPES = new Set([
+  'ácido',
+  'contundente',
+  'cortante',
+  'frío',
+  'fuego',
+  'fuerza',
+  'necrótico',
+  'perforante',
+  'psíquico',
+  'radiante',
+  'relámpago',
+  'trueno',
+  'veneno',
+]);
+
+/** Un título de capítulo o de sección del perfil colado tras el último punto de un texto. */
+export const GLUED_TITLE =
+  /[.:)]\s*(?:Animales|Animals|Atributos|Traits|Acciones(?: adicionales| legendarias)?|(?:Bonus |Legendary )?Actions|Reacciones|Reactions)$/;
+
 const ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 /** Devuelve la lista de errores (vacía si todo cuadra). */
-export function checkData({ conditions, spells, monsters, expected, overrides }) {
+export function checkData({ conditions, spells, monsters, expected, overrides, english }) {
   const errors = [];
   const err = (m) => errors.push(m);
   const dupKeys = (arr, what) => {
@@ -155,6 +182,19 @@ export function checkData({ conditions, spells, monsters, expected, overrides })
       err(`monstruo ${id}: sin rasgos ni acciones`);
     if (!['monster', 'animal'].includes(m.category)) err(`monstruo ${id}: categoría`);
   }
+  // Tipos de daño: solo los 13 del SRD, en ataques y en conjuros.
+  const badType = (t) => t !== undefined && t !== null && !DAMAGE_TYPES.has(t);
+  for (const s of spells)
+    if (badType(s.damageType)) err(`conjuro ${s.srdKey}: tipo de daño "${s.damageType}"`);
+  for (const m of monsters)
+    for (const section of ['traits', 'actions', 'bonusActions', 'reactions', 'legendaryActions'])
+      for (const f of m[section]) {
+        for (const t of [f.damageType, ...(f.extraDamage ?? []).map((e) => e.damageType)])
+          if (badType(t)) err(`monstruo ${m.srdKey} ${f.name}: tipo de daño "${t}"`);
+        if (f.text.startsWith('.')) err(`monstruo ${m.srdKey} ${f.name}: empieza por punto`);
+        if (GLUED_TITLE.test(f.text))
+          err(`monstruo ${m.srdKey} ${f.name}: título de sección pegado al final`);
+      }
   // Los estados de las inmunidades de los perfiles deben existir en el glosario.
   const known = new Set(conditions.map((c) => normalize(c.nameEs)));
   for (const m of monsters)
@@ -171,6 +211,8 @@ export function checkData({ conditions, spells, monsters, expected, overrides })
     if (avg !== null && avg !== m.hp)
       err(`monstruo ${m.srdKey}: PG ${m.hp} no es la media de ${m.hpFormula} (${avg})`);
   }
+  if (english) errors.push(...checkEnglish({ conditions, spells, monsters }, english));
+  if (english) errors.push(...checkDistances({ conditions, spells, monsters }, english));
   return errors;
 }
 
@@ -195,7 +237,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const r = await run(resolve(pdfs[0]), resolve(pdfs[1]), tmp);
     if (!r.ok) errors.push('la reextracción falló');
     else {
-      for (const f of ['conditions.json', 'spells.json', 'monsters.json', 'expected.json']) {
+      for (const f of [
+        'conditions.json',
+        'spells.json',
+        'monsters.json',
+        'expected.json',
+        'conditions.en.json',
+        'spells.en.json',
+        'monsters.en.json',
+      ]) {
         if (readFileSync(resolve(tmp, f), 'utf8') !== readFileSync(resolve(DATA, f), 'utf8'))
           errors.push(`${f}: difiere de la extracción del PDF`);
       }

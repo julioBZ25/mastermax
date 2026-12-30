@@ -23,6 +23,23 @@ export function parseLetterSuffix(s: string): number | null {
 }
 
 /**
+ * El nombre en inglés de una instancia con la misma letra que el español (§9.3): "Guerrero
+ * goblin B" -> "Goblin Warrior B". `undefined` si no hay inglés o el nombre no es el del
+ * monstruo (renombrado).
+ */
+export function instanceNameEn(
+  name: string,
+  base: string,
+  baseEn: string | undefined,
+): string | undefined {
+  if (baseEn === undefined || baseEn === '') return undefined;
+  if (name === base) return baseEn;
+  if (!name.startsWith(`${base} `)) return undefined;
+  const suffix = name.slice(base.length + 1);
+  return /^[A-Z]{1,2}$/.test(suffix) ? `${baseEn} ${suffix}` : undefined;
+}
+
+/**
  * Nombres de las próximas `quantity` instancias de `base`, continuando tras la
  * letra más alta ya usada y saltando cualquier nombre que ya exista.
  */

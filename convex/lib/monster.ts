@@ -3,6 +3,7 @@ import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { monsterFeature, tokenValidator } from '../schema';
 import { CR_VALUES, MONSTER_LIMITS as L } from '../rules/monsters';
+import { instanceNameEn } from '../rules/encounterNames';
 import { defaultMonsterToken } from '../rules/monsterToken';
 import { normalizeDamage } from '../rules/sheet';
 import { isHeroKey, isMonsterKey, isSwatchKey } from '../rules/tokens';
@@ -272,6 +273,23 @@ export async function originalNames(ctx: QueryCtx, monsters: Doc<'monsters'>[]) 
 export function isRenamed(m: Doc<'monsters'>, originals: Map<string, string>): boolean {
   const original = m.basedOnSrdKey === undefined ? undefined : originals.get(m.basedOnSrdKey);
   return original !== undefined && m.name !== original;
+}
+
+/**
+ * El `nameEn` con el que entra un combatiente llamado `name` (§9.3): solo si viene de un
+ * monstruo con inglés que no fue renombrado y conserva su nombre (con o sin letra).
+ */
+export async function combatantNameEn(
+  ctx: QueryCtx,
+  monsterId: Id<'monsters'> | undefined,
+  name: string,
+): Promise<string | undefined> {
+  if (monsterId === undefined) return undefined;
+  const monster = await ctx.db.get('monsters', monsterId);
+  if (monster === null || isRenamed(monster, await originalNames(ctx, [monster]))) {
+    return undefined;
+  }
+  return instanceNameEn(name, monster.name, monster.nameEn);
 }
 
 /** Nombre por el que se ordena una lista que se recorta. */

@@ -4,6 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DAMAGE_TYPES } from '../../../convex/rules/sheet';
 import { AuthStatusContext } from '../../auth/status';
+import { CHARACTER_PHRASES } from '../../content/phrases/characters';
+import { TOKEN_PHRASES } from '../../content/phrases/tokens';
 import { routes } from '../../routes';
 import { useSettingsStore } from '../../store/settings';
 import { mutationMocks, queryResults, resetConvexMock } from '../../test/convexMock';
@@ -97,6 +99,20 @@ describe('Inicio: mis personajes', () => {
   }, 30_000);
 });
 
+describe('Inicio: firma', () => {
+  it('firma al pie con el enlace del autor', async () => {
+    queryResults.set('characters:listMine', []);
+    renderAt('/');
+    await screen.findByTestId('credit', undefined, { timeout: 10_000 });
+    const credit = screen.getByTestId('credit');
+    expect(credit).toHaveTextContent('© 2026 Hyus. Todos los derechos reservados.');
+    const link = within(credit).getByRole('link', { name: 'Hyus' });
+    expect(link).toHaveAttribute('href', 'https://hyus.dev');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  }, 30_000);
+});
+
 describe('editor: pasos', () => {
   it('retoma en el paso guardado y muestra el indicador', async () => {
     queryResults.set('characters:get', character({ editorStep: 3 }));
@@ -126,6 +142,40 @@ describe('editor: pasos', () => {
 
     await user.click(screen.getByRole('button', { name: 'Atrás' }));
     expect(await screen.findByText('Paso 2 de 8: Características')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['sin tocarla', null, 10],
+    ['25 pies', '25', 7.5],
+  ])('velocidad en pies, %s: se guarda en metros', async (_, typed, saved) => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ speed: 10 }));
+    renderAt('/personajes/c1/editar');
+    const speed = await screen.findByLabelText(/^Velocidad \(pies\)/);
+    expect(speed).toHaveValue(33);
+    if (typed !== null) {
+      await user.clear(speed);
+      await user.type(speed, typed);
+    }
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await waitFor(() =>
+      expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ speed: saved }) }),
+      ),
+    );
+  });
+
+  it('la velocidad solo admite múltiplos de 5 pies', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character());
+    renderAt('/personajes/c1/editar');
+    const speed = await screen.findByLabelText(/^Velocidad \(pies\)/);
+    await user.clear(speed);
+    await user.type(speed, '32');
+    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'La velocidad va de 0 a 330 pies, en múltiplos de 5.',
+    );
   });
 
   it('se puede saltar a cualquier paso con el selector', async () => {
@@ -514,12 +564,12 @@ describe('términos en inglés (§9.3)', () => {
     renderAt('/personajes/c1');
     expect(await screen.findByText(/Elf · Wizard 5/)).toBeInTheDocument();
     expect(screen.getByText('AC')).toBeInTheDocument();
-    expect(screen.getByText('DC de conjuros')).toBeInTheDocument();
+    expect(screen.getByText('Spell Save DC')).toBeInTheDocument();
     expect(screen.getByText(/Proficiency \+3 · Passive Perception/)).toBeInTheDocument();
     expect(screen.getByText('Athletics')).toBeInTheDocument();
     expect(screen.getAllByText('Strength').length).toBeGreaterThan(0);
     expect(screen.getByText(/1d12\+3 slashing/)).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /Hit Points: 30 de 44/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Hit Points: 30 of 44' })).toBeInTheDocument();
     expect(screen.getByText('Fireball')).toBeInTheDocument();
     expect(screen.getByText('Bola de fuego')).toBeInTheDocument();
   });
@@ -528,12 +578,12 @@ describe('términos en inglés (§9.3)', () => {
     const user = userEvent.setup();
     queryResults.set('characters:get', character({ editorStep: 1 }));
     renderAt('/personajes/c1/editar?paso=1');
-    const species = await screen.findByLabelText('Especie');
+    const species = await screen.findByLabelText('Species');
     expect(species).toHaveDisplayValue('Dwarf');
-    expect(screen.getByLabelText('Clase 1')).toHaveDisplayValue('Fighter');
+    expect(screen.getByLabelText('Class 1')).toHaveDisplayValue('Fighter');
     await user.selectOptions(species, 'Elf');
-    await user.selectOptions(screen.getByLabelText('Clase 1'), 'Wizard');
-    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await user.selectOptions(screen.getByLabelText('Class 1'), 'Wizard');
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }));
     expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ species: 'Elfo', classes: [{ name: 'Mago', level: 5 }] }),
@@ -545,10 +595,10 @@ describe('términos en inglés (§9.3)', () => {
     const user = userEvent.setup();
     queryResults.set('characters:get', character({ editorStep: 5 }));
     renderAt('/personajes/c1/editar?paso=5');
-    const type = await screen.findByLabelText('Tipo de daño');
+    const type = await screen.findByLabelText('Damage Type');
     expect(type).toHaveDisplayValue('slashing');
     await user.selectOptions(type, 'fire');
-    await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }));
     expect(mutationMocks.get('characters:saveStep')).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -556,5 +606,188 @@ describe('términos en inglés (§9.3)', () => {
         }),
       }),
     );
+  });
+});
+
+/** Palabras del juego en español que no deben aparecer con "Inglés" (§9.3). */
+const SPANISH = new RegExp(
+  `(?<![\\p{L}])(${[
+    'PV|CA|CD|VD|FUE|DES|SAB|CAR|Nv|sin|mod',
+    'Fuerza|Destreza|Constitución|Inteligencia|Sabiduría|Carisma',
+    'Acrobacias|Atletismo|Sigilo|Percepción|Engaño|Historia|Medicina',
+    'Enano|Guerrero|Elfo|Mago|cortante|fuego',
+    'Identidad|Características?|Combate|Salvaci[oó]n(es)?|Habilidad(es)?|Ataques?|Conjuros?',
+    'Rasgos?|Dados?|golpe|Nombre|Especie|Clases?|Nivel|Nota|Daño|Bono|Tipo|Cantidad',
+    'Iniciativa|Velocidad|Competencia|competente|Pericia|Preparado|preparado|Truco',
+    'Espacios|Ninguna|Todos|Propio|Otra|Otro|modificador|armadura|máximos',
+  ].join('|')})(?![\\p{L}])`,
+  'iu',
+);
+
+/** Cada frase `es` que difiere de la inglesa, como patrón (los datos, comodín). */
+function spanishPhrases(es: object, en: object): RegExp[] {
+  const HOLE = '§';
+  const render = (v: unknown) =>
+    typeof v === 'function' ? String(v(...Array.from({ length: v.length }, () => HOLE))) : v;
+  return Object.entries(es).flatMap(([key, value]) => {
+    const other = (en as Record<string, unknown>)[key];
+    if (Array.isArray(value)) {
+      return spanishPhrases({ ...value }, { ...(other as string[]) });
+    }
+    if (typeof value === 'object') return spanishPhrases(value as object, other as object);
+    const text = render(value) as string;
+    if (text === render(other)) return [];
+    const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(HOLE, '.+');
+    return [new RegExp(`(?<![\\p{L}])${escaped}(?![\\p{L}])`, 'u')];
+  });
+}
+const PHRASES = [
+  ...spanishPhrases(CHARACTER_PHRASES.es, CHARACTER_PHRASES.en),
+  ...spanishPhrases(TOKEN_PHRASES.es, TOKEN_PHRASES.en),
+];
+
+/** Todo lo legible de la pantalla: textos y nombres accesibles. */
+function readable(): string[] {
+  const root = document.body.cloneNode(true) as HTMLElement;
+  // Aparte: el segundo nombre del SRD (§9.3).
+  root.querySelectorAll('[class*="dualName"] small').forEach((el) => el.remove());
+  const out: string[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) out.push(walker.currentNode.textContent ?? '');
+  for (const el of root.querySelectorAll('*')) {
+    for (const attr of ['aria-label', 'title', 'placeholder']) {
+      const v = el.getAttribute(attr);
+      if (v) out.push(v);
+    }
+  }
+  return out.map((s) => s.trim()).filter((s) => s !== '');
+}
+const expectNoSpanish = () =>
+  expect(readable().filter((s) => SPANISH.test(s) || PHRASES.some((r) => r.test(s)))).toEqual([]);
+
+describe('barrido en inglés: ninguna frase mezcla idiomas', () => {
+  beforeEach(() => useSettingsStore.setState({ terms: 'en' }));
+  afterEach(() => useSettingsStore.setState({ terms: 'es' }));
+
+  const hero = (over: Record<string, unknown> = {}) =>
+    character({
+      spellAbility: 'wis',
+      slots: { '1': { total: 3, used: 1 } },
+      features: '',
+      attacks: [{ name: 'Axe', bonus: 6, damage: '1d12+3', damageType: 'cortante', note: null }],
+      spells: [
+        {
+          source: 'srd',
+          id: 's0',
+          nameEs: 'Luz',
+          nameEn: 'Light',
+          level: 0,
+          damage: null,
+          prepared: true,
+        },
+      ],
+      ...over,
+    });
+
+  it('la Ficha', async () => {
+    queryResults.set('characters:get', hero({ status: 'complete', hpTemp: 5 }));
+    renderAt('/personajes/c1');
+    await screen.findByText('Spell Save DC');
+    for (const title of ['Abilities', 'Saving Throws', 'Skills', 'Attacks', 'Spells', 'Traits']) {
+      expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
+    }
+    expect(screen.getByText('Cantrip')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Hit Points: 30 of 44, plus 5 temporary' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Hit Dice: 4\/5 d10/)).toBeInTheDocument();
+    expectNoSpanish();
+  });
+
+  it('la Ficha vacía', async () => {
+    queryResults.set('characters:get', hero({ attacks: [], spells: [], spellAbility: null }));
+    renderAt('/personajes/c1');
+    await screen.findByText('No attacks.');
+    expectNoSpanish();
+  });
+
+  it('el barrido reconoce las frases españolas', () => {
+    for (const text of ['Guardar y seguir', 'Mostrando 1 de 40. Afina la búsqueda.', 'Borrador']) {
+      expect(PHRASES.some((r) => r.test(text))).toBe(true);
+    }
+  });
+
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('el paso %i del editor', async (step) => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', hero({ editorStep: 8 }));
+    queryResults.set('catalog:listSpells', {
+      total: 40,
+      items: [{ id: 's1', source: 'custom', nameEs: 'Rayo', nameEn: 'Ray', level: 1 }],
+    });
+    renderAt(`/personajes/c1/editar?paso=${step}`);
+    await screen.findByText(new RegExp(`^Step ${step} of 8:`));
+    if (step === 6) await user.click(screen.getByRole('button', { name: 'Add spell' }));
+    expectNoSpanish();
+  });
+
+  it('el personaje nuevo, con "Other…", "No species" y "Choose a class"', async () => {
+    const user = userEvent.setup();
+    renderAt('/personajes/nuevo');
+    const species = await screen.findByLabelText('Species');
+    expect(species).toHaveDisplayValue('No species');
+    expect(screen.getByLabelText('Class 1')).toHaveDisplayValue('Choose a class');
+    await user.selectOptions(species, 'Other…');
+    await user.selectOptions(screen.getByLabelText('Class 1'), 'Other…');
+    expectNoSpanish();
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The character needs a name.');
+    expectNoSpanish();
+  });
+
+  it('las validaciones salen en inglés', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', hero({ editorStep: 5 }));
+    renderAt('/personajes/c1/editar?paso=5');
+    await user.clear(await screen.findByLabelText('Attack Bonus'));
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Axe, bonus: enter a whole number.');
+    expectNoSpanish();
+    expect(mutationMocks.get('characters:saveStep')).not.toHaveBeenCalled();
+  });
+
+  it('el diálogo de borrado, la hoja ajena y el personaje que no existe', async () => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', hero({ status: 'complete' }));
+    renderAt('/personajes/c1');
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('button', { name: 'Delete character' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expectNoSpanish();
+  });
+
+  it('la hoja de otro jugador', async () => {
+    queryResults.set('characters:get', hero({ isOwner: false }));
+    renderAt('/personajes/c1');
+    await screen.findByText(/^Read only/);
+    expectNoSpanish();
+  });
+
+  it.each(['/personajes/c1', '/personajes/c1/editar'])('no encontrado en %s', async (path) => {
+    queryResults.set('characters:get', null);
+    renderAt(path);
+    await screen.findByRole('alert');
+    expectNoSpanish();
+  });
+
+  it('la subida de imagen y su error', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderAt('/personajes/nuevo');
+    await user.click(await screen.findByRole('tab', { name: 'Upload image' }));
+    await user.upload(
+      screen.getByLabelText('Choose image', { selector: 'input' }),
+      new File(['x'], 'a.gif', { type: 'image/gif' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unsupported format.');
+    expectNoSpanish();
   });
 });

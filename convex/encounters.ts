@@ -5,7 +5,12 @@ import { MSG, fail, requireEncounterMaster, requireMaster } from './lib/access';
 import { snapshotFor } from './lib/combatants';
 import { addCombatantAction, setAcRevealedAction, setHiddenAction } from './lib/combat/setup';
 import { MAX_COMBATANTS_PER_ENCOUNTER } from './lib/limits';
-import { assertRoomInBestiary, copySrdMonster, ownedMonsters } from './lib/monster';
+import {
+  assertRoomInBestiary,
+  combatantNameEn,
+  copySrdMonster,
+  ownedMonsters,
+} from './lib/monster';
 import { purgeEncounterData } from './lib/purge';
 import { releaseMonsterTokenFile } from './lib/tokenFiles';
 import { resolveToken } from './lib/tokens';
@@ -83,6 +88,8 @@ export const addCombatant = mutation({
       characterId: args.kind === 'pc' ? args.characterId : undefined,
       monsterId: args.kind === 'monster' ? args.monsterId : undefined,
       name: base.name,
+      nameEn:
+        args.kind === 'monster' ? await combatantNameEn(ctx, args.monsterId, base.name) : undefined,
       initiative: args.initiative,
       initMod: base.initMod,
       hp: base.hp,
@@ -200,6 +207,7 @@ export const get = query({
         _id: c._id,
         kind: c.kind,
         name: c.name,
+        nameEn: c.nameEn ?? null,
         hp: c.hpMax,
         ac: c.ac,
         acRevealed: c.acRevealed,
@@ -260,6 +268,8 @@ export const duplicate = mutation({
         kind: 'monster',
         monsterId: c.monsterId,
         name: c.name,
+        // Se conserva; a los combatientes antiguos se les pone si siguen con su nombre.
+        nameEn: c.nameEn ?? (await combatantNameEn(ctx, c.monsterId, c.name)),
         initMod: c.initMod,
         hp: c.hpMax,
         hpMax: c.hpMax,
@@ -350,12 +360,14 @@ export const addMonsters = mutation({
     const token = monster.token ?? defaultMonsterToken(monster.type, monster.name);
     const ids: Id<'combatants'>[] = [];
     for (const name of names) {
+      const nameEn = await combatantNameEn(ctx, monster._id, name);
       ids.push(
         await ctx.db.insert('combatants', {
           encounterId,
           kind: 'monster',
           monsterId: monster._id,
           name,
+          nameEn,
           initMod,
           hp: monster.hp,
           hpMax: monster.hp,
@@ -384,7 +396,7 @@ export const updateCombatant = mutation({
     const { combatant, encounter } = await loadCombatantAsMaster(ctx, combatantId);
     requirePrepared(encounter);
     if (combatant.kind !== 'monster') return fail('Solo se editan monstruos aquí.');
-    const patch: { name?: string; hp?: number; hpMax?: number } = {};
+    const patch: { name?: string; nameEn?: undefined; hp?: number; hpMax?: number } = {};
     if (name !== undefined) {
       const n = name.trim();
       if (n === '') return fail('La instancia necesita un nombre.');
@@ -392,6 +404,8 @@ export const updateCombatant = mutation({
         return fail(`El nombre admite hasta ${MONSTER_LIMITS.nameMax} letras.`);
       }
       patch.name = n;
+      // Cambiar el nombre borra el inglés: el subtítulo no puede revelar qué es (§9.3).
+      if (n !== combatant.name) patch.nameEn = undefined;
     }
     if (hp !== undefined) {
       if (!Number.isInteger(hp) || hp < MONSTER_LIMITS.hpMin || hp > MONSTER_LIMITS.hpMax) {

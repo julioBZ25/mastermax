@@ -2,11 +2,17 @@ import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
-import { levelLabel, resolutionText, sourceFromUrl } from '../../content/catalog';
+import { levelName, resolutionText, sourceFromUrl } from '../../content/catalog';
+import {
+  castingTimeLabel,
+  spellValueLabel,
+  useCatalogPhrases,
+} from '../../content/phrases/catalog';
 import { useTerms } from '../../content/terms';
 import ui from '../../ui/ui.module.css';
 import styles from './catalog.module.css';
 import { BackLink, Loading, Origin, Paragraphs, errorText } from './shared';
+import { toFeet } from '../../content/distance';
 
 export function SpellDetail() {
   const { source: sourceParam, id } = useParams();
@@ -17,6 +23,10 @@ export function SpellDetail() {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const t = useTerms();
+  const p = useCatalogPhrases();
+  // El texto oficial en inglés solo se pide al abrir un conjuro del SRD (§9.3).
+  const wantsEn = t.lang === 'en' && spell?.source === 'srd';
+  const textEn = useQuery(api.catalog.spellTextEn, wantsEn ? { id: spell.id } : 'skip');
   const names = spell ? t.spell(spell) : null;
   const resolution = spell ? resolutionText(spell.resolution, spell.saveAbility, t) : null;
 
@@ -27,7 +37,7 @@ export function SpellDetail() {
       await remove({ spellId: spell.id as never });
       navigate('/catalogo?pestana=conjuros', { replace: true });
     } catch (e) {
-      setError(errorText(e, 'No pudimos borrar el conjuro.'));
+      setError(errorText(e, p.deleteSpellError));
     }
   }
 
@@ -35,17 +45,17 @@ export function SpellDetail() {
     <main className={ui.shell}>
       <div className={styles.wide}>
         <BackLink />
-        {spell === undefined || source === null ? (
+        {spell === undefined || source === null || (wantsEn && textEn === undefined) ? (
           source === null ? (
             <p role="alert" className={ui.error}>
-              No encontramos este conjuro.
+              {p.spellNotFound}
             </p>
           ) : (
             <Loading />
           )
         ) : spell === null ? (
           <p role="alert" className={ui.error}>
-            No encontramos este conjuro.
+            {p.spellNotFound}
           </p>
         ) : (
           <article className={`${ui.frame} ${ui.stack}`}>
@@ -53,20 +63,20 @@ export function SpellDetail() {
               <h1 className={ui.title}>{names!.primary}</h1>
               {names!.secondary === null ? null : <p className={ui.meta}>{names!.secondary}</p>}
               <p className={ui.text}>
-                {levelLabel(spell.level)} · {t.school(spell.school)}
+                {levelName(spell.level, t)} · {t.school(spell.school)}
               </p>
               <ul className={styles.chips}>
                 <li>
                   <Origin source={spell.source} />
                 </li>
                 {spell.concentration ? (
-                  <li className={`${styles.chip} ${styles.chipMana}`}>Concentración</li>
+                  <li className={`${styles.chip} ${styles.chipMana}`}>{t.concentration}</li>
                 ) : null}
-                {spell.ritual ? <li className={styles.chip}>Ritual</li> : null}
+                {spell.ritual ? <li className={styles.chip}>{t.ritual}</li> : null}
                 {resolution ? <li className={styles.chip}>{resolution}</li> : null}
                 {spell.damage ? (
                   <li className={styles.chip}>
-                    Daño {spell.damage}
+                    {t.damage} {spell.damage}
                     {spell.damageType ? ` ${t.damageType(spell.damageType)}` : ''}
                   </li>
                 ) : null}
@@ -74,51 +84,59 @@ export function SpellDetail() {
             </header>
             <dl className={styles.facts}>
               <div className={styles.fact}>
-                <dt>Tiempo de lanzamiento</dt>
-                <dd>{spell.time}</dd>
+                <dt>{t.castingTime}</dt>
+                <dd>{toFeet(textEn?.time ?? castingTimeLabel(spell.time, t.lang), t.lang)}</dd>
               </div>
               <div className={styles.fact}>
-                <dt>Alcance</dt>
-                <dd>{spell.range}</dd>
+                <dt>{t.range}</dt>
+                <dd>{toFeet(textEn?.range ?? spellValueLabel(spell.range, t.lang), t.lang)}</dd>
               </div>
               <div className={styles.fact}>
-                <dt>Componentes</dt>
-                <dd>{spell.components}</dd>
+                <dt>{t.components}</dt>
+                <dd>{toFeet(textEn?.components ?? spell.components, t.lang)}</dd>
               </div>
               <div className={styles.fact}>
-                <dt>Duración</dt>
-                <dd>{spell.duration}</dd>
+                <dt>{t.duration}</dt>
+                <dd>
+                  {toFeet(textEn?.duration ?? spellValueLabel(spell.duration, t.lang), t.lang)}
+                </dd>
               </div>
               {spell.classes.length > 0 ? (
                 <div className={styles.fact}>
-                  <dt>Clases</dt>
+                  <dt>{p.classesLabel}</dt>
                   <dd>{spell.classes.map(t.className).join(', ')}</dd>
                 </div>
               ) : null}
             </dl>
-            {spell.description ? <Paragraphs text={spell.description} /> : null}
+            {spell.description ? (
+              <Paragraphs text={textEn?.description ?? spell.description} />
+            ) : null}
+            {/* El escalado en inglés puede venir aparte del texto. */}
+            {textEn?.scaling && !textEn.description.includes(textEn.scaling) ? (
+              <Paragraphs text={textEn.scaling} />
+            ) : null}
             {/* En el SRD el escalado ya forma parte del texto; en los propios es un campo aparte. */}
             {spell.source === 'custom' && spell.scaling ? (
-              <section aria-label="Escalado">
-                <h2 className={ui.sectionTitle}>Con niveles superiores</h2>
+              <section aria-label={p.higherLevels}>
+                <h2 className={ui.sectionTitle}>{p.higherLevels}</h2>
                 <Paragraphs text={spell.scaling} />
               </section>
             ) : null}
             {spell.mine ? (
               <div className={styles.actions}>
                 <Link to={`/catalogo/conjuros/propio/${spell.id}/editar`} className={ui.btn}>
-                  Editar
+                  {p.edit}
                 </Link>
                 <button
                   type="button"
                   className={`${ui.btn} ${ui.danger}`}
                   onClick={() => setConfirming(true)}
                 >
-                  Borrar
+                  {p.delete}
                 </button>
               </div>
             ) : (
-              <p className={ui.meta}>Texto del SRD 5.2.1 (CC-BY-4.0).</p>
+              <p className={ui.meta}>{p.srdText}</p>
             )}
             {error ? (
               <p role="alert" className={ui.error}>
@@ -138,18 +156,15 @@ export function SpellDetail() {
           >
             <div className={ui.dialogInner}>
               <h2 id="borrar-titulo" className={ui.sectionTitle}>
-                Borrar conjuro
+                {p.deleteSpell}
               </h2>
-              <p className={ui.text}>
-                ¿Borrar “{names!.primary}”? Los personajes que lo tengan lo perderán. No se puede
-                deshacer.
-              </p>
+              <p className={ui.text}>{p.deleteSpellText(names!.primary)}</p>
               <div className={ui.row}>
                 <button type="button" className={ui.btn} onClick={() => setConfirming(false)}>
-                  Cancelar
+                  {p.cancel}
                 </button>
                 <button type="button" className={`${ui.btn} ${ui.danger}`} onClick={onDelete}>
-                  Borrar conjuro
+                  {p.deleteSpell}
                 </button>
               </div>
             </div>

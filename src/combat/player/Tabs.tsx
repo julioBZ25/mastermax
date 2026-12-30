@@ -1,8 +1,10 @@
 import { useMutation } from 'convex/react';
 import { useState } from 'react';
 import { api } from '../../../convex/_generated/api';
-import { ABILITIES, levelLabel } from '../../content/catalog';
-import { byPrimary, useTerms } from '../../content/terms';
+import { ABILITIES, levelName } from '../../content/catalog';
+import { castingTimeLabel } from '../../content/phrases/catalog';
+import { damageTypeName, useCombatPhrases } from '../../content/phrases/combat';
+import { byPrimary, termsFor, useTerms } from '../../content/terms';
 import {
   SKILLS,
   abilityMod,
@@ -24,6 +26,7 @@ import type { DiceRequest } from '../DiceModal';
 import { HpBar } from '../HpBar';
 import { attackIcon } from '../model';
 import { DualName } from '../../ui/DualName';
+import { combatantNames, inLang } from '../names';
 import { useGameAction } from '../useGameAction';
 import {
   monsterStatus,
@@ -36,8 +39,10 @@ import {
 } from './model';
 import { SpellSheet, spellIds } from './SpellSheet';
 import styles from './player.module.css';
+import { toFeet, toFeetMaybe } from '../../content/distance';
 
-const SRD_SCALING_HEADING = /^Con un espacio de conjuro de nivel superior\.\s*/;
+const SRD_SCALING_HEADING =
+  /^(?:Con un espacio de conjuro de nivel superior|Using a Higher-Level Spell Slot)\.\s*/;
 
 type TabProps = {
   me: Me;
@@ -47,33 +52,36 @@ type TabProps = {
   openDice: (r: DiceRequest) => void;
 };
 
-const BLOCKED_TEXT = 'Antes de hacer otra cosa, tira tu salvación contra muerte.';
-
 function Loading() {
+  const p = useCombatPhrases();
   return (
     <p role="status" className={styles.meta}>
-      Cargando tu hoja…
+      {p.loadingSheet}
     </p>
   );
 }
 
-const Blocked = ({ blocked }: { blocked: boolean }) =>
-  blocked ? (
+function Blocked({ blocked }: { blocked: boolean }) {
+  const p = useCombatPhrases();
+  return blocked ? (
     <p className={styles.block} role="status">
-      {BLOCKED_TEXT}
+      {p.blocked}
     </p>
   ) : null;
+}
 
 /* Acciones ------------------------------------------------------------------ */
 
 export function ActionsTab({ me, sheet, blocked, openDice }: TabProps) {
+  const p = useCombatPhrases();
+  const { lang } = useTerms();
   if (sheet === undefined) return <Loading />;
   const withNotes = sheet.attacks.filter((a) => a.note);
   return (
     <div className={styles.stack}>
       <Blocked blocked={blocked} />
       {sheet.attacks.length === 0 ? (
-        <p className={styles.meta}>Tu hoja no tiene ataques. Añádelos al editar tu personaje.</p>
+        <p className={styles.meta}>{p.noAttacks}</p>
       ) : (
         <div className={styles.tiles}>
           {sheet.attacks.map((a, i) => (
@@ -104,7 +112,7 @@ export function ActionsTab({ me, sheet, blocked, openDice }: TabProps) {
       )}
       {withNotes.map((a, i) => (
         <p key={i} className={styles.note}>
-          <b>{a.name}:</b> {a.note}
+          <b>{a.name}:</b> {toFeetMaybe(a.note, lang)}
         </p>
       ))}
     </div>
@@ -120,6 +128,7 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
   const toast = useToast();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const t = useTerms();
+  const p = useCombatPhrases();
   if (sheet === undefined) return <Loading />;
   const spells = sheet.spells
     .map((s) => ({ ...s, names: t.spell(s) }))
@@ -135,38 +144,48 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
   const keyOf = (s: SheetSpell) => `${s.source}:${s.id}`;
   const open = sheet.spells.find((s) => keyOf(s) === openKey);
 
-  async function cast(spell: SheetSpell, castLevel: number | undefined) {
-    const r = await run((o) =>
-      castSpell({
-        combatantId: me._id,
-        ...spellIds(spell),
-        castLevel,
-        replaceConcentration: o.replaceConcentration,
-      }),
+  async function cast(
+    spell: SheetSpell,
+    castLevel: number | undefined,
+    scalingEn: string | null | undefined,
+  ) {
+    // Los textos que responde el servidor están en español: en inglés se arman aquí.
+    const shownName = t.spell(spell).primary;
+    const r = await run(
+      (o) =>
+        castSpell({
+          combatantId: me._id,
+          ...spellIds(spell),
+          castLevel,
+          replaceConcentration: o.replaceConcentration,
+        }),
+      t.lang === 'en'
+        ? {
+            confirmText: (currentEn) =>
+              p.replaceConcentration(me.name, currentEn ?? '…', shownName),
+          }
+        : {},
     );
     if (r === undefined) return;
     setOpenKey(null);
     const upcast = castLevel !== undefined && castLevel > spell.level;
-    // El servidor devuelve el nombre en español, que es el que queda en el registro.
-    const shownName = t.spell(spell).primary;
-    toast(`Lanzas ${shownName}${upcast ? ` con un espacio de nivel ${castLevel}` : ''}.`);
+    toast(p.youCast(shownName, upcast ? castLevel : undefined));
     const formula = r.spell.damage === undefined ? null : normalizeDamage(r.spell.damage);
     if (formula === null) return;
     const bits: string[] = [];
     if (r.spell.resolution === 'save') {
-      const name = t.ability(r.spell.saveAbility ?? '') ?? 'la salvación';
-      bits.push(
-        `Los objetivos tiran salvación de ${name}${dc === null ? '' : ` contra tu ${t.dc} ${dc}`}.`,
-      );
+      bits.push(p.targetsSave(t.ability(r.spell.saveAbility ?? ''), dc));
     }
     if (upcast && r.spell.scaling) {
       // El texto del SRD trae su propio encabezado; no lo repetimos.
-      bits.push(`A nivel superior: ${r.spell.scaling.replace(SRD_SCALING_HEADING, '')}`);
+      const scaling = scalingEn ?? r.spell.scaling;
+      bits.push(p.atHigherLevels(scaling.replace(SRD_SCALING_HEADING, '')));
     }
     openDice({
       type: 'attack',
       actor: { id: me._id, name: me.name },
       title: r.spell.name,
+      titleEn: r.spell.nameEn ?? spell.nameEn ?? undefined,
       displayTitle: shownName,
       bonus: atk,
       damage: formula,
@@ -180,14 +199,12 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
     <div className={styles.stack}>
       <Blocked blocked={blocked} />
       {ability !== null && sheet.spells.length > 0 ? (
-        <p className={styles.meta}>
-          Ataque de conjuro {formatBonus(atk)} · {t.dc} {dc}
-        </p>
+        <p className={styles.meta}>{p.spellStats(formatBonus(atk), dc)}</p>
       ) : null}
       <div>
         {slots.map(([level, s]) => (
           <div key={level} className={styles.slotRow}>
-            <span>Nv {level}</span>
+            <span>{p.slotShort(level)}</span>
             {Array.from({ length: s.total }, (_, k) => {
               const available = k < s.total - s.used;
               return (
@@ -195,7 +212,7 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
                   key={k}
                   type="button"
                   className={`${styles.gem} ${available ? '' : styles.gemUsed}`}
-                  aria-label={`Espacio de nivel ${level}: ${available ? 'disponible. Toca para gastarlo' : 'gastado. Toca para recuperarlo'}`}
+                  aria-label={p.slotAria(level, available)}
                   onClick={() =>
                     void run(() =>
                       setSlotUsed({ combatantId: me._id, level: Number(level), used: available }),
@@ -210,7 +227,7 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
         ))}
       </div>
       {sheet.spells.length === 0 ? (
-        <p className={styles.meta}>{me.name.split(' ')[0]} no conoce conjuros.</p>
+        <p className={styles.meta}>{p.noSpells(me.name.split(' ')[0]!)}</p>
       ) : (
         <div className={styles.spells}>
           {spells.map((s) => (
@@ -218,7 +235,7 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
               key={keyOf(s)}
               type="button"
               className={styles.stile}
-              aria-label={`${s.names.primary}, ${levelLabel(s.level)}`}
+              aria-label={`${s.names.primary}, ${levelName(s.level, t)}`}
               onClick={() => setOpenKey(keyOf(s))}
             >
               <span className={styles.ic}>
@@ -228,13 +245,15 @@ export function SpellsTab({ me, sheet, blocked, openDice }: TabProps) {
                 className={`${styles.lvg} ${s.level === 0 ? styles.lvgT : ''}`}
                 aria-hidden="true"
               >
-                {s.level === 0 ? 'T' : s.level}
+                {s.level === 0 ? p.cantripShort : s.level}
               </span>
               <DualName names={s.names} primaryClassName={styles.t} />
               <span className={styles.d}>
-                {s.damage ? `${s.damage} ${t.damageType(s.damageType ?? '')}` : s.time}
+                {s.damage
+                  ? `${s.damage} ${damageTypeName(t, s.damageType ?? '')}`
+                  : castingTimeLabel(s.time, t.lang)}
               </span>
-              <span className={styles.src}>{s.source === 'srd' ? 'SRD' : 'Propio'}</span>
+              <span className={styles.src}>{s.source === 'srd' ? 'SRD' : p.own}</span>
             </button>
           ))}
         </div>
@@ -268,61 +287,69 @@ export function TableTab({
   onUndo: () => void;
 }) {
   const cur = view.encounter.currentCombatantId;
+  const t = useTerms();
+  const p = useCombatPhrases();
   const rows = view.combatants.filter((c) => !c.retired);
   return (
     <div>
-      <ol className={styles.order} aria-label="Orden de iniciativa">
-        {rows.map((c) => (
-          <li
-            key={c._id}
-            className={`${styles.row} ${c._id === cur ? styles.rowOn : ''}`}
-            aria-current={c._id === cur ? 'true' : undefined}
-          >
-            <Token
-              token={c.portrait}
-              size={32}
-              current={c._id === cur}
-              defeated={c.kind === 'monster' && c.defeated}
-            />
-            <span className={styles.nm}>
-              {c.name}
-              {c._id === meId ? ' (tú)' : ''}
-            </span>
-            <span className={styles.st}>
-              {c.kind === 'monster' ? (
-                <>
-                  {monsterStatus(c)}
-                  <HpBar hp={c.hpBarPct} hpMax={100} />
-                </>
-              ) : c.dead === true ? (
-                'Muerto'
-              ) : (
-                <b>
-                  {c.hp}/{c.hpMax}
-                </b>
-              )}
-            </span>
-          </li>
-        ))}
+      <ol className={styles.order} aria-label={p.initiativeOrder}>
+        {rows.map((c) => {
+          const names = combatantNames(t, c);
+          return (
+            <li
+              key={c._id}
+              className={`${styles.row} ${c._id === cur ? styles.rowOn : ''}`}
+              aria-current={c._id === cur ? 'true' : undefined}
+            >
+              <Token
+                token={c.portrait}
+                size={32}
+                current={c._id === cur}
+                defeated={c.kind === 'monster' && c.defeated}
+              />
+              <span className={styles.nm}>
+                <DualName
+                  names={
+                    c._id === meId ? { ...names, primary: `${names.primary} ${p.you}` } : names
+                  }
+                />
+              </span>
+              <span className={styles.st}>
+                {c.kind === 'monster' ? (
+                  <>
+                    {monsterStatus(c, t)}
+                    <HpBar hp={c.hpBarPct} hpMax={100} />
+                  </>
+                ) : c.dead === true ? (
+                  p.dead
+                ) : (
+                  <b>
+                    {c.hp}/{c.hpMax}
+                  </b>
+                )}
+              </span>
+            </li>
+          );
+        })}
       </ol>
-      <h3 className={styles.h4}>Últimos sucesos</h3>
+      <h3 className={styles.h4}>{p.latestEvents}</h3>
       {log === undefined ? (
         <p role="status" className={styles.meta}>
-          Cargando…
+          {p.loading}
         </p>
       ) : log.length === 0 ? (
-        <p className={styles.meta}>Aún no ha pasado nada.</p>
+        <p className={styles.meta}>{p.nothingYet}</p>
       ) : (
-        <ol className={styles.log} aria-label="Últimos sucesos">
+        <ol className={styles.log} aria-label={p.latestEvents}>
           {log.slice(0, 6).map((e) => (
-            <li key={e.version}>{e.text}</li>
+            <li key={e.version}>{inLang(t, e.text, e.textEn)}</li>
           ))}
         </ol>
       )}
       {view.canUndo ? (
         <div style={{ marginTop: 12 }}>
           <button type="button" className={ui.btn} onClick={onUndo}>
-            Deshacer mi último movimiento
+            {p.undoMyLast}
           </button>
         </div>
       ) : null}
@@ -334,13 +361,14 @@ export function TableTab({
 
 export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
   const t = useTerms();
+  const p = useCombatPhrases();
   if (sheet === undefined) return <Loading />;
   const actor = { id: me._id, name: me.name };
   const pb = proficiencyBonus(sheet.level);
   return (
     <div className={styles.stack}>
       <Blocked blocked={blocked} />
-      <section aria-label="Características">
+      <section aria-label={p.abilities}>
         <div className={styles.abilities}>
           {ABILITIES.map((a) => (
             <div key={a.key} className={styles.ab}>
@@ -356,7 +384,7 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
       </section>
       <section aria-labelledby="h-sal">
         <h3 id="h-sal" className={styles.h4}>
-          Salvaciones
+          {p.saves}
         </h3>
         <ul className={styles.lines}>
           {ABILITIES.map((a) => {
@@ -367,13 +395,14 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
                   type="button"
                   className={styles.lineBtn}
                   disabled={blocked}
-                  aria-label={`Salvación de ${t.ability(a.key)} ${formatBonus(bonus)}`}
+                  aria-label={`${p.abilitySave(t.ability(a.key)!)} ${formatBonus(bonus)}`}
                   onClick={() =>
                     openDice({
                       type: 'check',
                       actor,
                       title: `Salvación de ${a.label}`,
-                      displayTitle: `Salvación de ${t.ability(a.key)}`,
+                      titleEn: `${termsFor('en').ability(a.key)} Saving Throw`,
+                      displayTitle: p.abilitySave(t.ability(a.key)!),
                       rollKind: 'save',
                       bonus,
                     })
@@ -394,7 +423,7 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
       </section>
       <section aria-labelledby="h-hab">
         <h3 id="h-hab" className={styles.h4}>
-          Habilidades
+          {p.skills}
         </h3>
         <ul className={styles.lines}>
           {SKILLS.map((s) => {
@@ -412,6 +441,7 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
                       type: 'check',
                       actor,
                       title: s.label,
+                      titleEn: termsFor('en').skill(s.key),
                       displayTitle: t.skill(s.key),
                       rollKind: 'check',
                       bonus,
@@ -433,9 +463,9 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
       </section>
       <section aria-labelledby="h-ras">
         <h3 id="h-ras" className={styles.h4}>
-          Rasgos
+          {p.features}
         </h3>
-        <p className={styles.prose2}>{sheet.features || 'Sin rasgos.'}</p>
+        <p className={styles.prose2}>{toFeet(sheet.features, t.lang) || p.noFeatures}</p>
       </section>
     </div>
   );

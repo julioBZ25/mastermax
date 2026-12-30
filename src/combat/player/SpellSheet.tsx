@@ -3,11 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { availableCastLevels } from '../../../convex/rules/slots';
-import { levelLabel, resolutionText } from '../../content/catalog';
+import { levelName, resolutionText } from '../../content/catalog';
+import { spellValueLabel } from '../../content/phrases/catalog';
+import { COMBAT_PHRASES, damageTypeName, useCombatPhrases } from '../../content/phrases/combat';
 import { useTerms } from '../../content/terms';
 import ui from '../../ui/ui.module.css';
 import type { SheetSpell, Sheet } from './model';
 import styles from './player.module.css';
+import { toFeet } from '../../content/distance';
 
 type Props = {
   spell: SheetSpell;
@@ -15,8 +18,15 @@ type Props = {
   /** Hay una salvación contra muerte pendiente: no se puede lanzar. */
   blocked: boolean;
   onClose: () => void;
-  /** Lanza el conjuro con el espacio elegido (`castLevel`); `undefined` para los trucos. */
-  onCast: (spell: SheetSpell, castLevel: number | undefined) => Promise<void>;
+  /**
+   * Lanza el conjuro con el espacio elegido (`castLevel`); `undefined` para los trucos.
+   * `scalingEn`: el texto a nivel superior en inglés, si es lo que se está leyendo.
+   */
+  onCast: (
+    spell: SheetSpell,
+    castLevel: number | undefined,
+    scalingEn: string | null | undefined,
+  ) => Promise<void>;
 };
 
 /** Hoja inferior con el detalle completo de un conjuro y "Lanzar" (DISENO §8). */
@@ -39,14 +49,26 @@ export function SpellSheet({ spell, sheet, blocked, onClose, onCast }: Props) {
 
   const noSlots = spell.level > 0 && levels.length === 0;
   const t = useTerms();
+  const p = useCombatPhrases();
   const names = t.spell(spell);
   const resolution = resolutionText(spell.resolution, spell.saveAbility, t);
-  const d = full ?? null;
+  // Texto en inglés del SRD (§9.3): solo se pide al abrir el conjuro y con ese ajuste.
+  const wantsEn = t.lang === 'en' && spell.source === 'srd';
+  const en = useQuery(api.catalog.spellTextEn, wantsEn ? { id: spell.id } : 'skip');
+  // Mientras llega no se enseña el español; `null` = sin inglés, se ve lo guardado.
+  const loadingEn = wantsEn && en === undefined;
+  const d = loadingEn ? null : (en ?? full ?? null);
+  // El encabezado va en el idioma del texto que acompaña.
+  const higher = COMBAT_PHRASES[en ? 'en' : wantsEn ? 'es' : t.lang].higherLevelsHeading;
+
+  // Lo guardado trae los valores fijos en español; lo escrito a mano pasa tal cual.
+  const value = (stored: string | undefined) =>
+    stored === undefined ? '…' : toFeet(en ? stored : spellValueLabel(stored, t.lang), t.lang);
 
   async function cast() {
     setBusy(true);
     try {
-      await onCast(spell, spell.level > 0 ? level : undefined);
+      await onCast(spell, spell.level > 0 ? level : undefined, en?.scaling);
     } finally {
       setBusy(false);
     }
@@ -59,53 +81,55 @@ export function SpellSheet({ spell, sheet, blocked, onClose, onCast }: Props) {
         <h3 className={styles.sheetTitle}>{names.primary}</h3>
         {names.secondary === null ? null : <p className={styles.meta}>{names.secondary}</p>}
         <p className={styles.meta}>
-          {levelLabel(spell.level)} · {t.school(spell.school)}
+          {levelName(spell.level, t)} · {t.school(spell.school)}
         </p>
         <dl className={styles.kv}>
-          <dt>Tiempo</dt>
-          <dd>{d?.time ?? spell.time}</dd>
-          <dt>Alcance</dt>
-          <dd>{d?.range ?? '…'}</dd>
-          <dt>Duración</dt>
-          <dd>{d?.duration ?? '…'}</dd>
-          <dt>Concentración</dt>
-          <dd>{spell.concentration ? 'Sí' : 'No'}</dd>
+          <dt>{p.time}</dt>
+          <dd>{value(d?.time ?? (t.lang === 'en' ? undefined : spell.time))}</dd>
+          <dt>{p.range}</dt>
+          <dd>{value(d?.range)}</dd>
+          <dt>{p.duration}</dt>
+          <dd>{value(d?.duration)}</dd>
+          <dt>{p.concentration}</dt>
+          <dd>{spell.concentration ? p.yes : p.no}</dd>
           {resolution ? (
             <>
-              <dt>Resolución</dt>
+              <dt>{p.resolutionLabel}</dt>
               <dd>{resolution}</dd>
             </>
           ) : null}
           {spell.damage ? (
             <>
-              <dt>Daño</dt>
+              <dt>{p.damage}</dt>
               <dd>
-                <b>{spell.damage}</b> {t.damageType(spell.damageType ?? '')}
+                <b>{spell.damage}</b> {damageTypeName(t, spell.damageType ?? '')}
               </dd>
             </>
           ) : null}
         </dl>
         {d === null ? (
           <p role="status" className={styles.meta}>
-            Cargando el detalle…
+            {p.loadingDetail}
           </p>
         ) : (
           <div className={styles.prose}>
-            {d.description.split('\n').map((p, i) => (
-              <p key={i}>{p}</p>
-            ))}
+            {toFeet(d.description, t.lang)
+              .split('\n')
+              .map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
             {/* En el SRD la descripción ya termina con este texto. */}
             {d.scaling && !d.description.includes(d.scaling) ? (
               <p>
-                <b>A nivel superior.</b> {d.scaling}
+                <b>{higher}</b> {toFeet(d.scaling, t.lang)}
               </p>
             ) : null}
           </div>
         )}
-        <p className={styles.meta}>{spell.source === 'srd' ? 'SRD 5.2.1' : 'Propio'}</p>
+        <p className={styles.meta}>{spell.source === 'srd' ? 'SRD 5.2.1' : p.own}</p>
 
         {spell.level > 0 && levels.length > 1 ? (
-          <div className={styles.levels} role="group" aria-label="Espacio de conjuro">
+          <div className={styles.levels} role="group" aria-label={p.slotGroup}>
             {levels.map((l) => (
               <button
                 key={l}
@@ -114,35 +138,34 @@ export function SpellSheet({ spell, sheet, blocked, onClose, onCast }: Props) {
                 aria-pressed={l === level}
                 onClick={() => setChosen(l)}
               >
-                Espacio de nivel {l}
+                {p.slotOfLevel(l)}
               </button>
             ))}
           </div>
         ) : null}
         {noSlots ? (
           <p className={ui.error} role="status" style={{ marginTop: 12 }}>
-            No te quedan espacios de nivel {spell.level} ni superior.
+            {p.noSlots(spell.level)}
           </p>
         ) : null}
         {blocked ? (
           <p className={styles.block} role="status" style={{ marginTop: 12 }}>
-            Antes de hacer otra cosa, tira tu salvación contra muerte.
+            {p.blocked}
           </p>
         ) : null}
         <div className={styles.acts}>
           <button
             type="button"
             className={`${ui.btn} ${ui.primary}`}
-            disabled={busy || blocked || noSlots}
+            disabled={busy || blocked || noSlots || loadingEn}
             onClick={() => void cast()}
           >
-            Lanzar
-            {spell.level > 0 && level !== undefined && level > spell.level
-              ? ` (nivel ${level})`
-              : ''}
+            {p.cast(
+              spell.level > 0 && level !== undefined && level > spell.level ? level : undefined,
+            )}
           </button>
           <button ref={closeRef} type="button" className={ui.btn} onClick={onClose}>
-            Cerrar
+            {p.close}
           </button>
         </div>
       </div>

@@ -2,43 +2,46 @@ import type { FunctionReturnType } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import type { api } from '../../../convex/_generated/api';
+import {
+  CHARACTER_PHRASES,
+  useCharacterPhrases,
+  type CharacterPhrases,
+} from '../../content/phrases/characters';
 import ui from '../../ui/ui.module.css';
 import styles from './personajes.module.css';
 
 export type CharacterDoc = NonNullable<FunctionReturnType<typeof api.characters.get>>;
 
-export const STEP_TITLES = [
-  'Identidad',
-  'Características',
-  'Combate',
-  'Salvaciones y habilidades',
-  'Ataques',
-  'Conjuros',
-  'Rasgos',
-  'Dados de golpe',
-] as const;
-export const LAST_STEP = STEP_TITLES.length;
+export const LAST_STEP = 8;
 
 /** Mensaje para mostrar: el de `ConvexError` o el de un error de validación local. */
-export function errorMessage(e: unknown): string {
+export function errorMessage(e: unknown, p: CharacterPhrases = CHARACTER_PHRASES.es): string {
   if (e instanceof ConvexError && typeof e.data === 'string') return e.data;
   if (e instanceof Error && e.message !== '') return e.message;
-  return 'No pudimos guardar. Inténtalo de nuevo.';
+  return p.saveFailed;
 }
 
 /** Número entero de un campo de texto. Lanza un error legible si no lo es. */
-export function toInt(text: string, label: string): number {
+export function toInt(
+  text: string,
+  label: string,
+  p: CharacterPhrases = CHARACTER_PHRASES.es,
+): number {
   const n = Number(text.trim().replace(',', '.'));
   if (text.trim() === '' || !Number.isInteger(n)) {
-    throw new Error(`${label}: escribe un número entero.`);
+    throw new Error(p.notInteger(label));
   }
   return n;
 }
 
 /** Número (admite coma decimal). */
-export function toNum(text: string, label: string): number {
+export function toNum(
+  text: string,
+  label: string,
+  p: CharacterPhrases = CHARACTER_PHRASES.es,
+): number {
   const n = Number(text.trim().replace(',', '.'));
-  if (text.trim() === '' || !Number.isFinite(n)) throw new Error(`${label}: escribe un número.`);
+  if (text.trim() === '' || !Number.isFinite(n)) throw new Error(p.notNumber(label));
   return n;
 }
 
@@ -96,6 +99,7 @@ export function StepShell({ title, intro, children, onSubmit, onBack, last }: Sh
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const headingId = useId();
+  const p = useCharacterPhrases();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -105,7 +109,7 @@ export function StepShell({ title, intro, children, onSubmit, onBack, last }: Sh
     try {
       await onSubmit();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(errorMessage(err, p));
     } finally {
       setBusy(false);
     }
@@ -128,11 +132,11 @@ export function StepShell({ title, intro, children, onSubmit, onBack, last }: Sh
       <div className={styles.footer}>
         {onBack ? (
           <button type="button" className={ui.btn} onClick={onBack} disabled={busy}>
-            Atrás
+            {p.previous}
           </button>
         ) : null}
         <button type="submit" className={`${ui.btn} ${ui.primary}`} disabled={busy}>
-          {busy ? 'Guardando…' : last ? 'Terminar' : 'Guardar y seguir'}
+          {busy ? p.saving : last ? p.finish : p.saveAndContinue}
         </button>
       </div>
     </form>

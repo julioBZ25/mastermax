@@ -1,11 +1,12 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
 import { api } from '../../convex/_generated/api';
-import type { Id } from '../../convex/_generated/dataModel';
 import { adjustDamage } from '../../convex/rules/hp';
 import { DAMAGE_TYPES } from '../../convex/rules/sheet';
+import { useCombatPhrases } from '../content/phrases/combat';
 import { useTerms } from '../content/terms';
 import { Token } from '../tokens/Token';
+import { DualName } from '../ui/DualName';
 import { Icon } from '../ui/icons';
 import ui from '../ui/ui.module.css';
 import { useToast } from '../ui/Toast';
@@ -22,28 +23,16 @@ import {
   type Combatant,
   type MasterView,
 } from './model';
+import { combatantNames, inLang, subLine } from './names';
 import { useGameAction } from './useGameAction';
 import styles from './combat.module.css';
+import { toFeet } from '../content/distance';
 
 type Props = {
   view: MasterView;
   combatant: Combatant;
   onDice: (request: DiceRequest) => void;
   onMove: (id: Combatant['_id'], delta: -1 | 1) => void;
-};
-
-const EFFECT_NOTE: Record<string, string> = {
-  immune: 'inmune: el daño se anula',
-  resist: 'resistencia: la mitad, redondeando hacia abajo',
-  vuln: 'vulnerabilidad: el doble',
-  resistVuln: 'resistencia y vulnerabilidad: primero la mitad y luego el doble',
-};
-
-const STATUS_TEXT: Record<string, string> = {
-  dead: 'Muerto',
-  defeated: 'Derrotado',
-  retired: 'Retirado',
-  stable: 'Estable',
 };
 
 const toInt = (s: string): number | null => {
@@ -56,17 +45,15 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
   const { run, dialog } = useGameAction();
   const toast = useToast();
   const t = useTerms();
-  // La concentración se guarda con el nombre en español: el inglés sale de la hoja del PJ.
-  const caster = useQuery(
-    api.characters.get,
-    t.lang === 'en' && c.characterId !== undefined && c.concentration !== undefined
-      ? { characterId: c.characterId as Id<'characters'> }
-      : 'skip',
-  );
-  const spellTerm = (name: string) => {
-    const s = caster?.spells?.find((x) => x.nameEs === name);
-    return s ? t.spell(s).primary : name;
-  };
+  const p = useCombatPhrases();
+  const names = combatantNames(t, c);
+  const name = names.primary;
+  // Lo que se guarda va en español; el servidor entrega el nombre en inglés (§9.3).
+  const concentration =
+    c.concentration === undefined ? undefined : inLang(t, c.concentration, c.concentrationEn);
+  const spellTerm = (spell: string) =>
+    spell === c.concentration ? (concentration ?? spell) : spell;
+  const attacks = useAttacks(c);
   const applyDamage = useMutation(api.combat.applyDamage);
   const heal = useMutation(api.combat.heal);
   const setTempHp = useMutation(api.combat.setTempHp);
@@ -98,7 +85,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
   function readAmount(min: number): number | null {
     const n = toInt(amount);
     if (n === null || n < min) {
-      setError(min > 0 ? 'Escribe una cantidad entera mayor que 0.' : 'Escribe un número entero.');
+      setError(min > 0 ? p.needPositive : p.notInteger);
       return null;
     }
     setError(null);
@@ -119,7 +106,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
     if (r === undefined) return;
     setAmount('');
     if (r?.effect !== undefined && r.effect !== 'none')
-      toast(`Se aplicaron ${r.adjusted} de daño (${EFFECT_NOTE[r.effect]}).`);
+      toast(p.damageApplied(r.adjusted, p.effectNote[r.effect as keyof typeof p.effectNote]));
   }
 
   async function onHeal() {
@@ -131,7 +118,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
   async function onTemp(replace: boolean) {
     const n = toInt(temp);
     if (n === null || n < (replace ? 0 : 1)) {
-      setError(`Escribe los ${t.tempHp} (${replace ? 0 : 1} o más).`);
+      setError(p.needTemp(replace ? 0 : 1));
       return;
     }
     setError(null);
@@ -142,14 +129,14 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
 
   async function onSetHp() {
     const n = toInt(hpField);
-    if (n === null || n < 0) return setError(`Los ${t.hp} deben ser un entero de 0 o más.`);
+    if (n === null || n < 0) return setError(p.needHp);
     setError(null);
     if ((await run(() => setHp({ combatantId: c._id, hp: n }))) !== undefined) setHpField('');
   }
 
   async function onSetInit() {
     const n = toInt(initField);
-    if (n === null) return setError('La iniciativa debe ser un número entero.');
+    if (n === null) return setError(p.needInitiative);
     setError(null);
     if ((await run(() => setInitiative({ combatantId: c._id, initiative: n }))) !== undefined) {
       setInitField('');
@@ -161,7 +148,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
   return (
     <section
       className={`${styles.panel} ${styles.corn} ${styles.inspect}`}
-      aria-label={`Detalle de ${c.name}`}
+      aria-label={p.detailOf(name)}
     >
       <div className={styles.ih}>
         <Token
@@ -170,20 +157,20 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
           current={isCurrent}
           hidden={c.hidden}
           defeated={isOut(c)}
-          label={c.name}
+          label={name}
         />
         <div className={styles.ii}>
           <h2>
-            {c.name}
+            <DualName names={names} />
             {c.hidden ? (
               <span className={styles.tag}>
-                <Icon name="eyeOff" size={16} /> Oculto
+                <Icon name="eyeOff" size={16} /> {p.hidden}
               </span>
             ) : null}
           </h2>
           <p className={styles.sub}>
-            {t.combatantSub(c.kind, c.sub)}
-            {status ? ` · ${status === 'down' ? `A 0 ${t.hp}` : STATUS_TEXT[status]}` : ''}
+            {subLine(t, c.kind, c.sub)}
+            {status ? ` · ${status === 'down' ? p.atZero : p.status[status]}` : ''}
           </p>
         </div>
         <div className={styles.stats}>
@@ -192,14 +179,14 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
               <Icon name="shield" size={20} />
               <b aria-label={`${t.lang === 'en' ? t.armorClass : t.armor} ${c.ac}`}>{c.ac}</b>
             </span>
-            <small>{c.kind === 'monster' && c.acRevealed ? `${t.ac} revelada` : t.armor}</small>
+            <small>{c.kind === 'monster' && c.acRevealed ? p.acRevealed : t.armor}</small>
           </div>
           <div className={styles.stb}>
             <span>
               <Icon name="hourglass" size={20} />
-              <b aria-label={`Iniciativa ${c.initiative ?? 'sin tirar'}`}>{c.initiative ?? '–'}</b>
+              <b aria-label={p.initiativeAria(c.initiative)}>{c.initiative ?? '–'}</b>
             </span>
-            <small>Iniciativa</small>
+            <small>{t.initiative}</small>
           </div>
         </div>
       </div>
@@ -209,29 +196,23 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
           type="button"
           className={ui.btn}
           disabled={position <= 0}
-          aria-label={`Mover ${c.name} antes en el orden`}
+          aria-label={p.moveEarlier(name)}
           onClick={() => onMove(c._id, -1)}
         >
-          ← Mover antes
+          {p.moveEarlierButton}
         </button>
         <button
           type="button"
           className={ui.btn}
           disabled={position < 0 || position >= view.combatants.length - 1}
-          aria-label={`Mover ${c.name} después en el orden`}
+          aria-label={p.moveLater(name)}
           onClick={() => onMove(c._id, 1)}
         >
-          Mover después →
+          {p.moveLaterButton}
         </button>
       </div>
 
-      <HpBar
-        hp={c.hp}
-        hpMax={c.hpMax}
-        hpTemp={c.hpTemp}
-        size="big"
-        label={`${t.hitPoints} de ${c.name}`}
-      />
+      <HpBar hp={c.hp} hpMax={c.hpMax} hpTemp={c.hpTemp} size="big" label={p.hitPointsOf(name)} />
       {c.hpTemp > 0 ? (
         <p className={styles.tempRow}>
           <span className={styles.tempRing} aria-hidden="true" />
@@ -245,21 +226,21 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
           type="number"
           min={0}
           inputMode="numeric"
-          placeholder="Cant."
-          aria-label="Cantidad"
+          placeholder={p.amountShort}
+          aria-label={p.amount}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
         <select
           className={`${ui.input} ${styles.grow}`}
-          aria-label="Tipo de daño"
+          aria-label={p.damageType}
           value={damageType}
           onChange={(e) => {
             setDamageType(e.target.value);
             setIgnore(false);
           }}
         >
-          <option value="">Sin tipo de daño</option>
+          <option value="">{p.noDamageType}</option>
           {DAMAGE_TYPES.map((type) => {
             const label = t.damageType(type);
             return (
@@ -270,23 +251,23 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
           })}
         </select>
         <button type="button" className={`${ui.btn} ${styles.dmg}`} onClick={() => void onDamage()}>
-          Daño
+          {p.damage}
         </button>
         <button type="button" className={`${ui.btn} ${styles.hl}`} onClick={() => void onHeal()}>
-          Curar
+          {p.heal}
         </button>
       </div>
       {traitEffect !== 'none' ? (
         <div className={styles.traitNote} role="status">
           <span>
-            {c.name} tiene {EFFECT_NOTE[traitEffect]}
+            {p.traitNote(name, p.effectNote[traitEffect])}
             {preview !== null && amountN !== null && amountN > 0 && !ignore
-              ? `: ${amountN} pasa a ${preview.amount}.`
+              ? p.becomes(amountN, preview.amount)
               : '.'}
           </span>
           <label className={styles.check}>
             <input type="checkbox" checked={ignore} onChange={(e) => setIgnore(e.target.checked)} />
-            Anular a mano
+            {p.overrideByHand}
           </label>
         </div>
       ) : null}
@@ -308,15 +289,15 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
           onChange={(e) => setTemp(e.target.value)}
         />
         <button type="button" className={ui.btn} onClick={() => void onTemp(false)}>
-          Dar {t.tempHp}
+          {p.giveTempHp}
         </button>
         <button
           type="button"
           className={ui.btn}
-          title="Fija el valor exacto (0 los quita), sin la regla del mayor"
+          title={p.setExactTitle}
           onClick={() => void onTemp(true)}
         >
-          Fijar
+          {p.set}
         </button>
       </div>
 
@@ -324,66 +305,70 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
 
       {c.concentration !== undefined ? (
         <div className={styles.line}>
-          <span className={`${styles.pill} ${styles.conc}`}>
-            Concentrado: {spellTerm(c.concentration)}
-          </span>
+          <span className={`${styles.pill} ${styles.conc}`}>{p.concentrating(concentration!)}</span>
           <button
             type="button"
             className={ui.btn}
             onClick={() => void run(() => endConcentration({ combatantId: c._id }))}
           >
-            Romper
+            {p.breakConcentration}
           </button>
         </div>
       ) : null}
 
       {pending.length > 0 ? (
-        <section aria-label="Tiradas pendientes">
-          <h4 className={styles.h4}>Tiradas pendientes</h4>
+        <section aria-label={p.pendingRolls}>
+          <h4 className={styles.h4}>{p.pendingRolls}</h4>
           <ul className={styles.pendingList}>
-            {pending.map((p) => {
+            {pending.map((q) => {
+              const f = p;
               const cond =
-                p.kind === 'condition'
-                  ? c.conditions.find((x) => x._id === p.conditionId)
+                q.kind === 'condition'
+                  ? c.conditions.find((x) => x._id === q.conditionId)
                   : undefined;
-              const condText = cond ? condLabel(cond, t) : 'un estado';
+              const condText = cond ? condLabel(cond, t) : f.aCondition;
+              const what =
+                q.kind === 'death'
+                  ? f.deathSave
+                  : q.kind === 'concentration'
+                    ? f.concentrationSave(q.spell ? spellTerm(q.spell) : null)
+                    : f.saveAgainst(t.ability(q.ability) ?? q.ability, condText);
               const label =
-                p.kind === 'death'
-                  ? 'Salvación contra muerte'
-                  : p.kind === 'concentration'
-                    ? `Salvación de concentración${p.spell ? ` (${spellTerm(p.spell)})` : ''} · ${t.abilityShort('con')}, ${t.dc} ${p.dc}`
-                    : `Salvación de ${t.ability(p.ability) ?? p.ability} contra ${condText} · ${t.dc} ${p.dc}`;
+                q.kind === 'death'
+                  ? what
+                  : q.kind === 'concentration'
+                    ? `${what} · ${t.abilityShort('con')}, ${t.dc} ${q.dc}`
+                    : `${what} · ${t.dc} ${q.dc}`;
               return (
                 <li
-                  key={p.kind === 'condition' ? `c-${p.conditionId}` : p.kind}
+                  key={q.kind === 'condition' ? `c-${q.conditionId}` : q.kind}
                   className={styles.pendingRow}
                 >
                   <span>{label}</span>
                   <button
                     type="button"
                     className={`${ui.btn} ${ui.primary}`}
-                    aria-label={`Tirar: ${label}`}
+                    aria-label={f.rollNamed(label)}
                     onClick={() =>
                       onDice({
                         type: 'pending',
-                        actor: { id: c._id, name: c.name },
-                        title:
-                          p.kind === 'death' ? 'Salvación contra muerte' : label.split(' · ')[0]!,
+                        actor: { id: c._id, name },
+                        title: what,
                         pending:
-                          p.kind === 'condition'
-                            ? { kind: 'condition', conditionId: p.conditionId }
-                            : { kind: p.kind },
-                        dc: p.kind === 'death' ? undefined : p.dc,
+                          q.kind === 'condition'
+                            ? { kind: 'condition', conditionId: q.conditionId }
+                            : { kind: q.kind },
+                        dc: q.kind === 'death' ? undefined : q.dc,
                         ability:
-                          p.kind === 'concentration'
+                          q.kind === 'concentration'
                             ? 'con'
-                            : p.kind === 'condition'
-                              ? p.ability
+                            : q.kind === 'condition'
+                              ? q.ability
                               : undefined,
                       })
                     }
                   >
-                    Tirar
+                    {f.rollVerb}
                   </button>
                 </li>
               );
@@ -394,24 +379,27 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
 
       {c.kind === 'pc' && showDeathSaves(c) ? <DeathSavesPanel combatant={c} /> : null}
 
-      <section aria-label="Ataques">
-        <h4 className={styles.h4}>Ataques</h4>
+      <section aria-label={p.attacks}>
+        <h4 className={styles.h4}>{p.attacks}</h4>
         {c.attacks.length === 0 ? (
-          <p className={styles.metaText}>Sin ataques en su ficha.</p>
+          <p className={styles.metaText}>{p.noSheetAttacks}</p>
         ) : (
           <ul className={styles.hotbar}>
-            {c.attacks.map((a) => (
+            {attacks.map((a) => (
               <li key={a.name} className={styles.hbi}>
                 <button
                   type="button"
                   className={styles.slot}
-                  aria-label={`Tirar ${a.name}`}
-                  title={a.note ? `${a.name}: ${a.note}` : a.name}
+                  aria-label={p.rollAttack(a.shown)}
+                  title={a.note ? `${a.shown}: ${toFeet(a.note, t.lang)}` : a.shown}
+                  disabled={a.loading}
                   onClick={() =>
                     onDice({
                       type: 'attack',
-                      actor: { id: c._id, name: c.name },
+                      actor: { id: c._id, name },
                       title: a.name,
+                      titleEn: a.nameEn,
+                      displayTitle: a.shown,
                       bonus: a.bonus,
                       damage: a.damage,
                       damageType: a.damageType,
@@ -423,7 +411,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
                   <span className={styles.bn}>{signed(a.bonus)}</span>
                   <span className={styles.dd}>{a.damage ?? '—'}</span>
                 </button>
-                <span>{a.name}</span>
+                <span>{a.shown}</span>
               </li>
             ))}
           </ul>
@@ -431,7 +419,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
       </section>
 
       <details className={styles.manual}>
-        <summary>Ajustes manuales</summary>
+        <summary>{p.manual}</summary>
         <div className={styles.line}>
           <input
             className={`${ui.input} ${styles.amt}`}
@@ -439,12 +427,12 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
             min={0}
             inputMode="numeric"
             placeholder={`${t.hp} (${c.hp})`}
-            aria-label={`Fijar ${t.hp} actuales`}
+            aria-label={p.currentHpAria}
             value={hpField}
             onChange={(e) => setHpField(e.target.value)}
           />
           <button type="button" className={ui.btn} onClick={() => void onSetHp()}>
-            Fijar {t.hp}
+            {p.setHp}
           </button>
         </div>
         <div className={styles.line}>
@@ -452,13 +440,13 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
             className={`${ui.input} ${styles.amt}`}
             type="number"
             inputMode="numeric"
-            placeholder={`Ini. (${c.initiative ?? '–'})`}
-            aria-label="Fijar iniciativa"
+            placeholder={`${p.initShort} (${c.initiative ?? '–'})`}
+            aria-label={p.setInitiative}
             value={initField}
             onChange={(e) => setInitField(e.target.value)}
           />
           <button type="button" className={ui.btn} onClick={() => void onSetInit()}>
-            Fijar iniciativa
+            {p.setInitiative}
           </button>
         </div>
       </details>
@@ -472,7 +460,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
               onClick={() => void run(() => setHidden({ combatantId: c._id, hidden: !c.hidden }))}
             >
               <Icon name="eyeOff" size={18} />
-              {c.hidden ? 'Revelar a los jugadores' : 'Ocultar a los jugadores'}
+              {c.hidden ? p.revealToPlayers : p.hideFromPlayers}
             </button>
             <button
               type="button"
@@ -482,7 +470,7 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
               }
             >
               <Icon name="shield" size={18} />
-              {c.acRevealed ? `Ocultar ${t.ac}` : `Revelar ${t.ac}`}
+              {c.acRevealed ? p.hideAc : p.revealAc}
             </button>
           </>
         ) : null}
@@ -494,12 +482,52 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
           }
         >
           <Icon name="skull" size={18} />
-          {c.retired === true ? 'Reincorporar' : 'Retirar'}
+          {c.retired === true ? p.rejoin : p.withdraw}
         </button>
       </div>
       {dialog}
     </section>
   );
+}
+
+type ShownAttack = Combatant['attacks'][number] & {
+  /** Nombre que se lee; `name` sigue siendo el guardado. */
+  shown: string;
+  nameEn?: string;
+  loading: boolean;
+};
+
+/**
+ * Ataques del panel (§9.3). Los textos en inglés de un monstruo se consultan solo para el
+ * seleccionado, con cualquier ajuste: la tirada envía siempre su nombre en inglés al registro.
+ * Sin texto en inglés (`null`), o en español, se muestra lo guardado.
+ */
+function useAttacks(c: Combatant): ShownAttack[] {
+  const t = useTerms();
+  const args =
+    c.kind === 'monster' && c.monsterId !== undefined ? { id: c.monsterId as string } : 'skip';
+  const stored = useQuery(api.catalog.getMonster, args);
+  const en = useQuery(api.catalog.monsterTextEn, args);
+  // En inglés, mientras llega no se enseña el español.
+  const loading = t.lang === 'en' && args !== 'skip' && (stored === undefined || en === undefined);
+  // `c.attacks` son las acciones con bono, en el mismo orden.
+  const actions = (stored?.actions ?? [])
+    .map((a, i) => ({ ...a, i }))
+    .filter((a) => a.bonus !== undefined);
+  return c.attacks.map((a, n) => {
+    const action = actions[n]?.name === a.name ? actions[n] : undefined;
+    const text = action === undefined ? null : (en?.actions[action.i] ?? null);
+    if (loading) return { ...a, note: null, shown: '…', loading };
+    if (text === null) return { ...a, shown: a.name, loading };
+    if (t.lang === 'es') return { ...a, shown: a.name, nameEn: text.name, loading };
+    return {
+      ...a,
+      note: a.note === null ? null : text.text,
+      shown: text.name,
+      nameEn: text.name,
+      loading,
+    };
+  });
 }
 
 /** Solo con 0 PV, con algún contador, o estable o muerto. */

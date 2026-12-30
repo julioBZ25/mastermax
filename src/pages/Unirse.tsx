@@ -1,3 +1,4 @@
+import { useCatalogPhrases } from '../content/phrases/catalog';
 import { useTerms } from '../content/terms';
 import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
@@ -150,6 +151,7 @@ function JoinCampaign({ code, preview }: { code: string; preview: LoadedPreview 
 /** Ya es jugador de la campaña: elegir personaje (si no estaba vinculado, se vincula solo). */
 function PickCharacter({ code, preview }: { code: string; preview: LoadedPreview }) {
   const t = useTerms();
+  const p = useCatalogPhrases();
   const navigate = useNavigate();
   const characters = useQuery(api.characters.listMine);
   const join = useMutation(api.sessions.join);
@@ -213,7 +215,7 @@ function PickCharacter({ code, preview }: { code: string; preview: LoadedPreview
                       {[
                         c.species === null ? null : t.species(c.species),
                         c.classes.map((k) => t.className(k.name)).join(' / '),
-                        `Nivel ${c.level}`,
+                        p.level(c.level),
                       ]
                         .filter(Boolean)
                         .join(' · ')}

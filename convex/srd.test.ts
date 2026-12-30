@@ -3,6 +3,9 @@ import { internal } from './_generated/api';
 import conditions from '../data/srd/conditions.json';
 import spells from '../data/srd/spells.json';
 import monsters from '../data/srd/monsters.json';
+import spellsEn from '../data/srd/spells.en.json';
+import monstersEn from '../data/srd/monsters.en.json';
+import conditionsEn from '../data/srd/conditions.en.json';
 import { setupTest } from './test.setup';
 
 // Un subconjunto representativo del JSON real: Bola de fuego, un truco, un ritual y monstruos con legendarias.
@@ -189,5 +192,101 @@ describe('importación del SRD (mutations internas)', () => {
       hasLevels: true,
       searchText: 'cansancio exhaustion',
     });
+  });
+});
+
+describe('importación de los textos en inglés', () => {
+  test('carga los tres tipos por lotes y repetir no duplica', async () => {
+    const { t } = setupTest();
+    const load = async () => [
+      await t.mutation(internal.srd.upsertConditionTexts, { items: conditionsEn }),
+      await t.mutation(internal.srd.upsertSpellTexts, { items: spellsEn.slice(0, 40) }),
+      await t.mutation(internal.srd.upsertMonsterTexts, { items: monstersEn.slice(0, 40) }),
+    ];
+    expect(await load()).toMatchObject([
+      { inserted: 15, unchanged: 0 },
+      { inserted: 40, unchanged: 0 },
+      { inserted: 40, unchanged: 0 },
+    ]);
+    expect(await load()).toMatchObject([
+      { inserted: 0, updated: 0, unchanged: 15 },
+      { inserted: 0, updated: 0, unchanged: 40 },
+      { inserted: 0, updated: 0, unchanged: 40 },
+    ]);
+    const changed = { srdKey: 'prone', text: { description: 'Changed.' } };
+    expect(await t.mutation(internal.srd.upsertConditionTexts, { items: [changed] })).toEqual({
+      inserted: 0,
+      updated: 1,
+      unchanged: 0,
+    });
+    expect(await t.mutation(internal.srd.counts, {})).toMatchObject({
+      spellTextsEn: 40,
+      monsterTextsEn: 40,
+      conditionTextsEn: 15,
+    });
+  });
+});
+
+describe('reparación de copias con los fallos antiguos del SRD', () => {
+  test('arregla solo lo que sigue idéntico a la versión defectuosa, y es repetible', async () => {
+    const { t, makeUser } = setupTest();
+    const items = monsters.filter((m) => m.srdKey === 'adult-gold-dragon').map(monsterArg);
+    await t.mutation(internal.srd.upsertMonsters, { items });
+    const ana = await makeUser('Ana');
+
+    const { copyId, fixed } = await t.run(async (ctx) => {
+      const srd = (await ctx.db.query('monsters').collect())[0]!;
+      const { _id, _creationTime, srdKey, ...rest } = srd;
+      void [_id, _creationTime];
+      const [multi, rend, breath, ...others] = rest.actions;
+      const extra = rend!.extraDamage!.map((e) => ({ ...e, damageType: 'de' }));
+      const copyId = await ctx.db.insert('monsters', {
+        ...rest,
+        source: 'custom',
+        ownerId: ana.userId,
+        basedOnSrdKey: srdKey,
+        actions: [
+          multi!,
+          // Defectuosa y sin tocar.
+          { ...rend!, extraDamage: extra },
+          { ...breath!, description: `. ${breath!.description}` },
+          ...others,
+          // Defectuosa pero editada por el Master.
+          { ...rend!, extraDamage: extra, bonus: 20 },
+        ],
+      });
+      return { copyId, fixed: srd.actions };
+    });
+
+    const repair = () => t.mutation(internal.srd.repairCopies, { cursor: null });
+    expect(await repair()).toMatchObject({ monsters: 1, features: 2, isDone: true });
+    const copy = await t.run((ctx) => ctx.db.get('monsters', copyId));
+    expect(copy?.actions.slice(0, fixed.length)).toEqual(fixed);
+    expect(copy?.actions.at(-1)).toMatchObject({ bonus: 20, extraDamage: [{ damageType: 'de' }] });
+    expect(await repair()).toMatchObject({ monsters: 0, features: 0 });
+  });
+
+  test('quita el título del apéndice de la copia del ogro zombi', async () => {
+    const { t, makeUser } = setupTest();
+    const items = monsters.filter((m) => m.srdKey === 'ogre-zombie').map(monsterArg);
+    await t.mutation(internal.srd.upsertMonsters, { items });
+    const ana = await makeUser('Ana');
+    const { copyId, fixed } = await t.run(async (ctx) => {
+      const srd = (await ctx.db.query('monsters').collect())[0]!;
+      const { _id, _creationTime, srdKey, ...rest } = srd;
+      void [_id, _creationTime];
+      const copyId = await ctx.db.insert('monsters', {
+        ...rest,
+        source: 'custom',
+        ownerId: ana.userId,
+        basedOnSrdKey: srdKey,
+        actions: rest.actions.map((a) => ({ ...a, description: `${a.description} Animales` })),
+      });
+      return { copyId, fixed: srd.actions };
+    });
+    expect(await t.mutation(internal.srd.repairCopies, { cursor: null })).toMatchObject({
+      features: fixed.length,
+    });
+    expect((await t.run((ctx) => ctx.db.get('monsters', copyId)))?.actions).toEqual(fixed);
   });
 });

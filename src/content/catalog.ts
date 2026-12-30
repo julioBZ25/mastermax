@@ -37,6 +37,17 @@ export const CLASSES = [
 
 export const levelLabel = (level: number) => (level === 0 ? 'Truco' : `Nivel ${level}`);
 
+/** Como `levelLabel`, en el idioma de los términos. */
+export const levelName = (level: number, terms: Terms) =>
+  level === 0 ? terms.cantrip : `${terms.level} ${level}`;
+
+/**
+ * Atribución oficial en inglés (ESPECIFICACION §9.1), literal: los textos en inglés
+ * de la app salen del SRD 5.2.1 en inglés. Hay un test que la compara.
+ */
+export const SRD_ATTRIBUTION_EN =
+  'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.';
+
 /** Las seis características en español; en pantalla, los nombres salen de `useTerms()`. */
 export const ABILITIES = ABILITY_KEYS.map((key) => ({
   key,
@@ -56,13 +67,15 @@ export function resolutionText(
   saveAbility: string | null,
   terms: Terms = ES_TERMS,
 ): string | null {
-  if (resolution === 'attack') return 'Ataque de conjuro';
+  const en = terms.lang === 'en';
+  if (resolution === 'attack') return terms.spellAttack;
   if (resolution === 'save') {
     const a = saveAbility === null ? null : terms.ability(saveAbility);
-    return a ? `Salvación de ${a}` : 'Tirada de salvación';
+    if (a) return en ? `${a} Saving Throw` : `Salvación de ${a}`;
+    return en ? 'Saving Throw' : 'Tirada de salvación';
   }
-  if (resolution === 'auto') return 'Impacto automático';
-  if (resolution === 'none') return 'Sin tirada';
+  if (resolution === 'auto') return en ? 'Automatic Hit' : 'Impacto automático';
+  if (resolution === 'none') return en ? 'No Roll' : 'Sin tirada';
   return null;
 }
 

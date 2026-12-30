@@ -9,20 +9,22 @@ import {
   SRD_CONDITIONS,
 } from '../../convex/rules/conditions';
 import { ABILITIES } from '../content/catalog';
+import { useCombatPhrases } from '../content/phrases/combat';
 import { useTerms } from '../content/terms';
 import { Icon } from '../ui/icons';
 import ui from '../ui/ui.module.css';
 import { condLabel, durationText, type Combatant, type MasterView } from './model';
+import { primaryName } from './names';
 import { useGameAction } from './useGameAction';
 import styles from './combat.module.css';
 
 type DurationKind = 'none' | 'rounds' | 'untilStartOfTurn' | 'untilEndOfTurn' | 'untilSave';
-const DURATIONS: [DurationKind, string][] = [
-  ['none', 'Sin límite'],
-  ['rounds', 'Número de rondas'],
-  ['untilStartOfTurn', 'Hasta el inicio del próximo turno de…'],
-  ['untilEndOfTurn', 'Hasta el final del próximo turno de…'],
-  ['untilSave', 'Hasta que pase una salvación'],
+const DURATIONS: DurationKind[] = [
+  'none',
+  'rounds',
+  'untilStartOfTurn',
+  'untilEndOfTurn',
+  'untilSave',
 ];
 
 type Props = { view: MasterView; combatant: Combatant };
@@ -33,6 +35,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
   const removeCondition = useMutation(api.combat.removeCondition);
   const { run, dialog } = useGameAction();
   const t = useTerms();
+  const p = useCombatPhrases();
   const options = SRD_CONDITIONS.map((s) => ({ key: s.key, label: t.condition(s.key) }));
   // En español se respeta el orden de la lista; en inglés se ordena por lo que se lee.
   if (t.lang === 'en') options.sort((a, b) => a.label.localeCompare(b.label, 'en'));
@@ -48,7 +51,10 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
   const [dc, setDc] = useState('12');
   const [formError, setFormError] = useState<string | null>(null);
 
-  const nameOf = (id: string) => view.combatants.find((x) => x._id === id)?.name ?? '?';
+  const nameOf = (id: string) => {
+    const x = view.combatants.find((o) => o._id === id);
+    return x === undefined ? '?' : primaryName(t, x);
+  };
 
   async function add() {
     setFormError(null);
@@ -60,26 +66,23 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
       | { kind: 'untilSave'; ability: string; dc: number } = { kind: 'none' };
     if (kind === 'rounds') {
       const n = int(rounds);
-      if (!(n >= 1 && n <= 100))
-        return setFormError('Las rondas deben ser un entero entre 1 y 100.');
+      if (!(n >= 1 && n <= 100)) return setFormError(p.needRounds);
       duration = { kind, n };
     } else if (kind === 'untilStartOfTurn' || kind === 'untilEndOfTurn') {
       duration = { kind, combatantId: whoId as Id<'combatants'> };
     } else if (kind === 'untilSave') {
       const n = int(dc);
-      if (!(n >= 1 && n <= 30)) return setFormError(`La ${t.dc} debe ser un entero entre 1 y 30.`);
+      if (!(n >= 1 && n <= 30)) return setFormError(p.needDc);
       duration = { kind, ability, dc: n };
     }
     if (key === CUSTOM_CONDITION_KEY && customName.trim() === '') {
-      return setFormError('Escribe el nombre del estado.');
+      return setFormError(p.needCustomName);
     }
     let lvl: number | undefined;
     if (key === EXHAUSTION_KEY) {
       lvl = int(level);
       if (!(lvl >= 1 && lvl <= EXHAUSTION_MAX)) {
-        return setFormError(
-          `El nivel de ${t.condition(EXHAUSTION_KEY)} va de 1 a ${EXHAUSTION_MAX}.`,
-        );
+        return setFormError(p.needLevel(t.condition(EXHAUSTION_KEY), EXHAUSTION_MAX));
       }
     }
     const done = await run(() =>
@@ -101,10 +104,10 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
   }
 
   return (
-    <section aria-label="Estados">
-      <h4 className={styles.h4}>Estados</h4>
+    <section aria-label={p.conditions}>
+      <h4 className={styles.h4}>{p.conditions}</h4>
       {c.conditions.length === 0 ? (
-        <p className={styles.metaText}>Sin estados</p>
+        <p className={styles.metaText}>{p.noConditions}</p>
       ) : (
         <ul className={styles.chips}>
           {c.conditions.map((cond) => {
@@ -121,7 +124,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
                   {rounds === null && text ? <small>{text}</small> : null}
                   <button
                     type="button"
-                    aria-label={`Quitar ${condLabel(cond, t)} a ${c.name}`}
+                    aria-label={p.removeCondition(condLabel(cond, t), primaryName(t, c))}
                     onClick={() => void run(() => removeCondition({ conditionId: cond._id }))}
                   >
                     <Icon name="x" size={14} />
@@ -129,9 +132,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
                 </span>
                 {cond.orphaned === true ? (
                   <p className={styles.warn} role="note">
-                    Dependía de la concentración de{' '}
-                    {cond.sourceCombatantId ? nameOf(cond.sourceCombatantId) : 'otra criatura'}, que
-                    terminó. Quítalo si ya no aplica.
+                    {p.orphaned(cond.sourceCombatantId ? nameOf(cond.sourceCombatantId) : null)}
                   </p>
                 ) : null}
               </li>
@@ -143,7 +144,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
       <div className={styles.line}>
         <select
           className={`${ui.input} ${styles.grow}`}
-          aria-label="Estado"
+          aria-label={p.condition}
           value={key}
           onChange={(e) => setKey(e.target.value)}
         >
@@ -152,7 +153,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
               {s.label}
             </option>
           ))}
-          <option value={CUSTOM_CONDITION_KEY}>Personalizado…</option>
+          <option value={CUSTOM_CONDITION_KEY}>{p.customOption}</option>
         </select>
         {key === EXHAUSTION_KEY ? (
           <input
@@ -161,7 +162,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
             min={1}
             max={EXHAUSTION_MAX}
             inputMode="numeric"
-            aria-label={`Nivel de ${t.condition(EXHAUSTION_KEY)}`}
+            aria-label={p.levelOf(t.condition(EXHAUSTION_KEY))}
             value={level}
             onChange={(e) => setLevel(e.target.value)}
           />
@@ -171,16 +172,16 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
         <div className={styles.line}>
           <input
             className={`${ui.input} ${styles.grow}`}
-            aria-label="Nombre del estado personalizado"
-            placeholder="Nombre"
+            aria-label={p.customName}
+            placeholder={p.customNamePlaceholder}
             maxLength={40}
             value={customName}
             onChange={(e) => setCustomName(e.target.value)}
           />
           <input
             className={`${ui.input} ${styles.grow}`}
-            aria-label="Descripción del estado personalizado"
-            placeholder="Descripción corta"
+            aria-label={p.customDesc}
+            placeholder={p.customDescPlaceholder}
             maxLength={300}
             value={customDesc}
             onChange={(e) => setCustomDesc(e.target.value)}
@@ -188,7 +189,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
           <input
             className={styles.color}
             type="color"
-            aria-label="Color del estado personalizado"
+            aria-label={p.customColor}
             value={customColor}
             onChange={(e) => setCustomColor(e.target.value)}
           />
@@ -197,13 +198,13 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
       <div className={styles.line}>
         <select
           className={`${ui.input} ${styles.grow}`}
-          aria-label="Duración"
+          aria-label={p.duration}
           value={kind}
           onChange={(e) => setKind(e.target.value as DurationKind)}
         >
-          {DURATIONS.map(([value, label]) => (
+          {DURATIONS.map((value) => (
             <option key={value} value={value}>
-              {label}
+              {p.durations[value]}
             </option>
           ))}
         </select>
@@ -214,7 +215,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
             min={1}
             max={100}
             inputMode="numeric"
-            aria-label="Número de rondas"
+            aria-label={p.roundsCount}
             value={rounds}
             onChange={(e) => setRounds(e.target.value)}
           />
@@ -222,13 +223,13 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
         {kind === 'untilStartOfTurn' || kind === 'untilEndOfTurn' ? (
           <select
             className={`${ui.input} ${styles.grow}`}
-            aria-label="Criatura cuyo turno termina el estado"
+            aria-label={p.whoseTurn}
             value={whoId}
             onChange={(e) => setWhoId(e.target.value)}
           >
             {view.combatants.map((x) => (
               <option key={x._id} value={x._id}>
-                {x.name}
+                {primaryName(t, x)}
               </option>
             ))}
           </select>
@@ -237,7 +238,7 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
           <>
             <select
               className={`${ui.input} ${styles.grow}`}
-              aria-label="Característica de la salvación"
+              aria-label={p.saveAbility}
               value={ability}
               onChange={(e) => setAbility(e.target.value)}
             >
@@ -253,14 +254,14 @@ export function ConditionsPanel({ view, combatant: c }: Props) {
               min={1}
               max={30}
               inputMode="numeric"
-              aria-label={`${t.dc} de la salvación`}
+              aria-label={p.saveDc}
               value={dc}
               onChange={(e) => setDc(e.target.value)}
             />
           </>
         ) : null}
         <button type="button" className={ui.btn} onClick={() => void add()}>
-          Añadir estado
+          {p.addCondition}
         </button>
       </div>
       {formError ? (

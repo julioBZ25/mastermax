@@ -7,6 +7,7 @@ import { AuthStatusContext } from '../../auth/status';
 import { routes } from '../../routes';
 import { useSettingsStore } from '../../store/settings';
 import { mutationMocks, queryResults, resetConvexMock } from '../../test/convexMock';
+import { spanishLeftovers } from '../../test/spanishSweep';
 import { PlayerCombat, UNDO_CHIP_MS } from './PlayerCombat';
 
 vi.mock('convex/react', async () => {
@@ -497,7 +498,7 @@ describe('hechizos', () => {
     expect(screen.getByText('Ataque de conjuro +7 · CD 15')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Bola de fuego/ }));
     const sheet = modalOf();
-    expect(within(sheet).getByText('45 m')).toBeInTheDocument();
+    expect(within(sheet).getByText('150 pies')).toBeInTheDocument();
     expect(within(sheet).getByText('Quema todo.')).toBeInTheDocument();
     mutation('castSpell').mockResolvedValueOnce({
       eventId: 'c1',
@@ -833,6 +834,7 @@ describe('términos en inglés (§9.3)', () => {
         lyra({
           hpTemp: 5,
           concentration: 'Bola de fuego',
+          concentrationEn: 'Fireball',
           conditions: [{ conditionKey: 'poisoned', duration: { kind: 'none' } }],
         }),
       ],
@@ -840,19 +842,19 @@ describe('términos en inglés (§9.3)', () => {
     view();
     expect(screen.getByRole('group', { name: 'Armor Class 16' })).toHaveTextContent('AC');
     expect(screen.getByText('Poisoned')).toBeInTheDocument();
-    expect(screen.getByText('Concentrado: Fireball')).toBeInTheDocument();
+    expect(screen.getByText('Concentration: Fireball')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Temp HP' })).toBeInTheDocument();
     expect(screen.getByText('Elf · Wizard 5')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Hechizos' }));
-    expect(screen.getByRole('button', { name: 'Fireball, Nivel 3' })).toHaveTextContent(
+    await user.click(screen.getByRole('tab', { name: 'Spells' }));
+    expect(screen.getByRole('button', { name: 'Fireball, Level 3' })).toHaveTextContent(
       'Bola de fuego',
     );
-    expect(screen.getByText('8d6 fire')).toBeInTheDocument();
+    expect(screen.getByText('8d6 Fire')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Hoja' }));
-    await user.click(screen.getByRole('button', { name: /Salvación de Wisdom/ }));
-    expect(within(modalOf()).getByRole('heading', { name: 'Salvación de Wisdom' })).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Sheet' }));
+    await user.click(screen.getByRole('button', { name: /Wisdom Saving Throw/ }));
+    expect(within(modalOf()).getByRole('heading', { name: 'Wisdom Saving Throw' })).toBeVisible();
     mutation('roll').mockResolvedValueOnce({
       eventId: 'e-s',
       kept: 10,
@@ -860,9 +862,171 @@ describe('términos en inglés (§9.3)', () => {
       total: 11,
       critical: false,
     });
-    await user.click(within(modalOf()).getByRole('button', { name: 'Tirar en la app' }));
+    await user.click(within(modalOf()).getByRole('button', { name: 'Roll in the app' }));
     expect(mutation('roll')).toHaveBeenCalledWith(
-      expect.objectContaining({ label: 'Salvación de Sabiduría' }),
+      expect.objectContaining({
+        label: 'Salvación de Sabiduría',
+        labelEn: 'Wisdom Saving Throw',
+      }),
     );
+  });
+
+  /** La mesa entera con dos nombres; lo escrito a mano en la hoja va en inglés. */
+  function setBilingual(over: ViewOver = {}) {
+    const plain = { time: 'Acción', damage: null, damageType: null };
+    setSheet({
+      features: 'Arcane Recovery.',
+      attacks: [
+        { name: 'Dagger', bonus: 5, damage: '1d4+3', damageType: 'perforante', note: null },
+      ],
+      spells: [
+        SPELL({ ...plain, nameEn: 'Fireball' }),
+        SPELL({
+          ...plain,
+          id: 'sp3',
+          nameEs: 'Bendición',
+          nameEn: 'Bless',
+          level: 1,
+          concentration: true,
+          resolution: 'none',
+          saveAbility: null,
+        }),
+      ],
+    });
+    setView({
+      combatants: [
+        lyra({
+          hpTemp: 5,
+          concentration: 'Bendición',
+          concentrationEn: 'Bless',
+          conditions: [
+            {
+              conditionKey: 'poisoned',
+              duration: { kind: 'rounds', rounds: 2 },
+              description: 'Desventaja en ataques.',
+            },
+          ],
+          pending: [
+            { kind: 'concentration', dc: 10, spell: 'Bendición', spellEn: 'Bless' },
+            {
+              kind: 'condition',
+              conditionId: 'c1',
+              ability: 'con',
+              dc: 12,
+              name: 'Envenenado',
+              nameEn: 'Poisoned',
+            },
+          ],
+        }),
+        mon('g1', 'Guerrero goblin A', 'herido', { nameEn: 'Goblin Warrior A' }),
+        mon('g2', 'Guerrero goblin B', 'derrotado', { nameEn: 'Goblin Warrior B' }),
+      ],
+      ...over,
+    });
+    queryResults.set('combat:playerLog', [
+      { version: 9, text: 'Lyra recibe 4 de daño.', textEn: 'Lyra takes 4 damage.', at: 1 },
+    ]);
+  }
+
+  it('ninguna pestaña ni tarjeta mezcla idiomas', async () => {
+    const user = userEvent.setup();
+    setBilingual();
+    view();
+    expect(screen.getByText(/^Disadvantage on attack rolls/)).toBeInTheDocument();
+    expect(spanishLeftovers()).toEqual([]);
+    for (const name of ['Spells', 'Sheet', 'Actions', 'Table']) {
+      await user.click(screen.getByRole('tab', { name }));
+      expect(spanishLeftovers()).toEqual([]);
+    }
+    const list = screen.getByRole('list', { name: 'Initiative order' });
+    const goblin = within(list).getByText('Goblin Warrior A').closest('li')!;
+    expect(goblin).toHaveTextContent('Wounded');
+    expect(goblin.querySelector('small')).toHaveTextContent('Guerrero goblin A');
+    expect(screen.getByText('Lyra takes 4 damage.')).toBeInTheDocument();
+  });
+
+  it('la hoja del conjuro usa el texto en inglés y no parpadea en español', async () => {
+    const user = userEvent.setup();
+    setBilingual();
+    view();
+    await user.click(screen.getByRole('tab', { name: 'Spells' }));
+    await user.click(screen.getByRole('button', { name: 'Fireball, Level 3' }));
+    expect(within(modalOf()).getByText('Loading details…')).toBeInTheDocument();
+    expect(within(modalOf()).queryByText('Quema todo.')).not.toBeInTheDocument();
+    queryResults.set('catalog:spellTextEn', {
+      time: 'Action',
+      range: '150 feet',
+      components: 'V, S, M',
+      duration: 'Instantaneous',
+      description: 'A bright streak.',
+      scaling: null,
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Fireball, Level 3' }));
+    expect(within(modalOf()).getByText('150 feet')).toBeInTheDocument();
+    expect(within(modalOf()).getByText('A bright streak.')).toBeInTheDocument();
+    // El segundo nombre del conjuro.
+    expect(spanishLeftovers(['Bola de fuego'])).toEqual([]);
+  });
+
+  it('turno ajeno, muerte e iniciativa también van en inglés', () => {
+    setBilingual({ current: 'g1' });
+    const first = view();
+    expect(screen.getByText("Goblin Warrior A's turn")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Waiting for Goblin Warrior A' })).toBeDisabled();
+    expect(spanishLeftovers()).toEqual([]);
+    first.unmount();
+
+    setView({ combatants: [lyra({ hp: 0, pending: [{ kind: 'death' }] })] });
+    const second = view();
+    expect(screen.getByRole('button', { name: 'Roll Death Saving Throw' })).toBeInTheDocument();
+    expect(spanishLeftovers()).toEqual([]);
+    second.unmount();
+
+    setView({ round: 0, combatants: [lyra({ initiative: undefined })] });
+    view();
+    expect(screen.getByRole('button', { name: 'Roll Initiative' })).toBeInTheDocument();
+    expect(spanishLeftovers()).toEqual([]);
+  });
+
+  it('la confirmación de cambiar de concentración va en inglés', async () => {
+    const user = userEvent.setup();
+    setBilingual();
+    view();
+    await user.click(screen.getByRole('tab', { name: 'Spells' }));
+    queryResults.set('catalog:spellTextEn', null);
+    mutation('castSpell').mockRejectedValueOnce(
+      new ConvexError({
+        code: 'replaceConcentration',
+        current: 'Bendición',
+        currentEn: 'Bless',
+        message: 'Lyra ya se concentra en Bendición.',
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Bless, Level 1' }));
+    await user.click(within(modalOf()).getByRole('button', { name: 'Cast' }));
+    const dialog = await screen.findByRole('dialog', { name: 'End Concentration' });
+    expect(dialog).toHaveTextContent('Lyra is already concentrating on Bless.');
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  });
+
+  it('los avisos sin combate también van en inglés', () => {
+    queryResults.set('combat:playerView', null);
+    view();
+    expect(screen.getByText('Combat hasn’t started yet.')).toBeInTheDocument();
+    expect(spanishLeftovers()).toEqual([]);
+  });
+
+  it('en español el principal es el español, con el inglés debajo', async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ terms: 'es' });
+    setBilingual();
+    view();
+    expect(screen.getByText('Concentrado: Bendición')).toBeInTheDocument();
+    expect(screen.getByText('Desventaja en ataques.')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Mesa' }));
+    const goblin = screen.getByText('Guerrero goblin A').closest('li')!;
+    expect(goblin.querySelector('small')).toHaveTextContent('Goblin Warrior A');
+    expect(screen.getByText('Lyra recibe 4 de daño.')).toBeInTheDocument();
   });
 });

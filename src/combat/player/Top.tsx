@@ -2,6 +2,7 @@ import { useMutation } from 'convex/react';
 import { useState } from 'react';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
+import { conditionSummary, useCombatPhrases } from '../../content/phrases/combat';
 import { useTerms } from '../../content/terms';
 import { formatBonus, isAbilityKey, spellSaveDc } from '../../rules/sheet';
 import { Token } from '../../tokens/Token';
@@ -9,11 +10,13 @@ import { HpOrb } from '../../ui/HpOrb';
 import { Icon } from '../../ui/icons';
 import ui from '../../ui/ui.module.css';
 import type { DiceRequest } from '../DiceModal';
+import { inLang, primaryName } from '../names';
 import { useGameAction } from '../useGameAction';
 import {
   classLine,
   isOut,
   pendingOf,
+  type PendingItem,
   type Me,
   type PCond,
   type PlayerView,
@@ -21,18 +24,21 @@ import {
   type TurnState,
 } from './model';
 import styles from './player.module.css';
+import { toFeet } from '../../content/distance';
 
 /* 2. Cinta de turno ------------------------------------------------------ */
 
 export function TurnRibbon({ view, state }: { view: PlayerView; state: TurnState }) {
   const current = view.combatants.find((c) => c._id === view.encounter.currentCombatantId);
+  const t = useTerms();
+  const p = useCombatPhrases();
   const text = {
-    mine: 'Tu turno',
-    next: 'Vas después',
-    enemies: 'Turno de los enemigos',
-    passing: 'Pasando el turno…',
-    setup: 'Preparando el combate',
-    other: `Turno de ${current?.name ?? 'otro combatiente'}`,
+    mine: p.yourTurn,
+    next: p.youAreNext,
+    enemies: p.enemiesTurn,
+    passing: p.passingTurn,
+    setup: p.settingUp,
+    other: p.turnOf(current === undefined ? null : primaryName(t, current)),
   }[state];
   const cls = [
     styles.ribbon,
@@ -46,7 +52,7 @@ export function TurnRibbon({ view, state }: { view: PlayerView; state: TurnState
     <div key={state} className={cls} role="status" data-state={state}>
       <span>{text}</span>
       {view.encounter.round >= 1 ? (
-        <span className={styles.round} aria-label={`Ronda ${view.encounter.round}`}>
+        <span className={styles.round} aria-label={p.roundN(view.encounter.round)}>
           R{view.encounter.round}
         </span>
       ) : null}
@@ -58,8 +64,10 @@ export function TurnRibbon({ view, state }: { view: PlayerView; state: TurnState
 
 export function MiniStrip({ view }: { view: PlayerView }) {
   const cur = view.encounter.currentCombatantId;
+  const t = useTerms();
+  const p = useCombatPhrases();
   return (
-    <ul className={styles.mini} aria-label="Franja de iniciativa">
+    <ul className={styles.mini} aria-label={p.initiativeStrip}>
       {view.combatants
         .filter((c) => !c.retired)
         .map((c) => (
@@ -69,7 +77,7 @@ export function MiniStrip({ view }: { view: PlayerView }) {
               size={34}
               current={c._id === cur}
               defeated={c.kind === 'monster' && c.defeated}
-              label={c.name}
+              label={primaryName(t, c)}
             />
           </li>
         ))}
@@ -88,15 +96,15 @@ export function InitiativeCard({
   me: Me;
   openDice: (r: DiceRequest) => void;
 }) {
+  const t = useTerms();
+  const p = useCombatPhrases();
   if (me.initiative === undefined) {
     return (
       <section className={styles.card} aria-labelledby="ini-t">
         <h2 id="ini-t" className={styles.cardTitle}>
-          Tira tu iniciativa
+          {p.rollYourInitiative}
         </h2>
-        <p className={styles.cardText}>
-          d20 {formatBonus(me.initMod)}. Con tu dado físico o con el de la app.
-        </p>
+        <p className={styles.cardText}>{p.initiativeHow(formatBonus(me.initMod))}</p>
         <button
           type="button"
           className={`${ui.btn} ${ui.primary}`}
@@ -104,12 +112,12 @@ export function InitiativeCard({
             openDice({
               type: 'initiative',
               actor: { id: me._id, name: me.name },
-              title: 'Iniciativa',
+              title: t.initiative,
               bonus: me.initMod,
             })
           }
         >
-          Tirar iniciativa
+          {p.rollInitiative}
         </button>
       </section>
     );
@@ -118,11 +126,13 @@ export function InitiativeCard({
   return (
     <section className={styles.card} aria-labelledby="ini-t">
       <h2 id="ini-t" className={styles.cardTitle}>
-        Iniciativa: {me.initiative}
+        {p.initiativeValue(me.initiative)}
       </h2>
-      <p className={styles.cardText}>Esperando al Master…</p>
+      <p className={styles.cardText}>{p.waitingMasterDots}</p>
       {missing.length > 0 ? (
-        <p className={styles.meta}>Falta por tirar: {missing.map((c) => c.name).join(', ')}.</p>
+        <p className={styles.meta}>
+          {p.missingRoll(missing.map((c) => primaryName(t, c)).join(', '))}
+        </p>
       ) : null}
     </section>
   );
@@ -132,6 +142,7 @@ export function InitiativeCard({
 
 export function Hero({ me, sheet, mine }: { me: Me; sheet: Sheet | undefined; mine: boolean }) {
   const t = useTerms();
+  const p = useCombatPhrases();
   const ability = sheet?.spellAbility ?? null;
   const dc =
     sheet !== undefined && ability !== null && isAbilityKey(ability)
@@ -141,10 +152,10 @@ export function Hero({ me, sheet, mine }: { me: Me; sheet: Sheet | undefined; mi
     <>
       <div className={styles.hero}>
         <div className={styles.heroLeft}>
-          <Token token={me.portrait} size={92} current={mine} label={`Token de ${me.name}`} />
+          <Token token={me.portrait} size={92} current={mine} label={p.tokenOf(me.name)} />
           <h2 className={styles.heroName}>{me.name}</h2>
           <p className={styles.sub}>
-            {sheet === undefined ? '' : classLine(sheet, t) || 'Personaje'}
+            {sheet === undefined ? '' : classLine(sheet, t) || p.character}
           </p>
         </div>
         <HpOrb hp={me.hp} hpMax={me.hpMax} hpTemp={me.hpTemp} size={132} />
@@ -156,15 +167,15 @@ export function Hero({ me, sheet, mine }: { me: Me; sheet: Sheet | undefined; mi
         <span
           className={styles.stat}
           role="group"
-          aria-label={`Iniciativa ${formatBonus(me.initMod)}`}
+          aria-label={`${t.initiative} ${formatBonus(me.initMod)}`}
         >
-          <Icon name="hourglass" /> <b>{formatBonus(me.initMod)}</b> <small>Iniciativa</small>
+          <Icon name="hourglass" /> <b>{formatBonus(me.initMod)}</b> <small>{t.initiative}</small>
         </span>
         {dc !== null ? (
           <span
             className={`${styles.stat} ${styles.statMana}`}
             role="group"
-            aria-label={`${t.dc} de conjuros ${dc}`}
+            aria-label={`${t.spellSaveDc} ${dc}`}
           >
             <Icon name="star4" /> <b>{dc}</b> <small>{t.dc}</small>
           </span>
@@ -182,13 +193,14 @@ export function HpControl({ me, onActed }: { me: Me; onActed?: () => void }) {
   const setTempHp = useMutation(api.combat.setTempHp);
   const { run, dialog } = useGameAction();
   const t = useTerms();
+  const p = useCombatPhrases();
   const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   function read(): number | null {
     const n = Number(amount);
     if (amount.trim() === '' || !Number.isInteger(n) || n < 1) {
-      setError('Escribe una cantidad entera mayor que 0.');
+      setError(p.needPositive);
       return null;
     }
     setError(null);
@@ -204,15 +216,15 @@ export function HpControl({ me, onActed }: { me: Me; onActed?: () => void }) {
   }
 
   return (
-    <section aria-label={`Mis ${t.lang === 'en' ? t.hitPoints : 'puntos de golpe'}`}>
+    <section aria-label={p.myHitPoints}>
       <div className={styles.hpRow}>
         <input
           className={ui.input}
           type="number"
           min={1}
           inputMode="numeric"
-          placeholder="Cant."
-          aria-label="Cantidad"
+          placeholder={p.amountShort}
+          aria-label={p.amount}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
@@ -221,14 +233,14 @@ export function HpControl({ me, onActed }: { me: Me; onActed?: () => void }) {
           className={`${ui.btn} ${ui.danger}`}
           onClick={() => void go((n) => applyDamage({ combatantId: me._id, amount: n }))}
         >
-          Daño
+          {p.damage}
         </button>
         <button
           type="button"
           className={`${ui.btn} ${styles.heal}`}
           onClick={() => void go((n) => heal({ combatantId: me._id, amount: n }))}
         >
-          Curar
+          {p.heal}
         </button>
         <button
           type="button"
@@ -250,39 +262,40 @@ export function HpControl({ me, onActed }: { me: Me; onActed?: () => void }) {
 
 /* 5. Estados y concentración ----------------------------------------------- */
 
-/** Nombre principal de un conjuro de la hoja a partir del que guarda el combate (en español). */
-function useSheetSpellName(sheet: Sheet | undefined) {
+export function Conditions({ me }: { me: Me }) {
   const t = useTerms();
-  return (name: string) => {
-    const s = sheet?.spells.find((x) => x.nameEs === name);
-    return s ? t.spell(s).primary : name;
-  };
-}
-
-export function Conditions({ me, sheet }: { me: Me; sheet?: Sheet }) {
-  const t = useTerms();
-  const spellName = useSheetSpellName(sheet);
+  const p = useCombatPhrases();
   const condLabel = (c: PCond) =>
     t.condition(c.conditionKey, c.custom) + (c.level !== undefined ? ` ${c.level}` : '');
   if (me.conditions.length === 0 && me.concentration === undefined) return null;
   return (
-    <section aria-label="Estados">
+    <section aria-label={p.conditions}>
       <ul className={styles.conds}>
         {me.conditions.map((c, i) => (
           <li key={`${c.conditionKey}-${i}`}>
             <span className={styles.pill}>
               {condLabel(c)}
               {c.duration.kind === 'rounds' && 'rounds' in c.duration ? (
-                <em aria-label={`${c.duration.rounds} rondas`}>{c.duration.rounds}</em>
+                <em aria-label={p.rounds(c.duration.rounds as number)}>{c.duration.rounds}</em>
               ) : null}
             </span>
-            {c.description ? <p className={styles.condText}>{c.description}</p> : null}
+            {c.description ? (
+              <p className={styles.condText}>
+                {/* El resumen del SRD llega en español; lo escrito a mano se muestra tal cual. */}
+                {toFeet(
+                  c.custom === undefined && t.lang === 'en'
+                    ? (conditionSummary(c.conditionKey, t.lang) ?? c.description)
+                    : c.description,
+                  t.lang,
+                )}
+              </p>
+            ) : null}
           </li>
         ))}
         {me.concentration !== undefined ? (
           <li>
             <span className={`${styles.pill} ${styles.pillMana}`}>
-              Concentrado: {spellName(me.concentration)}
+              {p.concentrating(inLang(t, me.concentration, me.concentrationEn))}
             </span>
           </li>
         ) : null}
@@ -293,46 +306,36 @@ export function Conditions({ me, sheet }: { me: Me; sheet?: Sheet }) {
 
 /* 6. Tiradas pendientes y salvaciones contra muerte -------------------------- */
 
-export function Pending({
-  me,
-  sheet,
-  openDice,
-}: {
-  me: Me;
-  sheet?: Sheet;
-  openDice: (r: DiceRequest) => void;
-}) {
+export function Pending({ me, openDice }: { me: Me; openDice: (r: DiceRequest) => void }) {
   const t = useTerms();
-  const spellName = useSheetSpellName(sheet);
+  const f = useCombatPhrases();
   const actor = { id: me._id, name: me.name };
-  const pending = pendingOf(me).filter((p) => p.kind !== 'death');
-  const death = pendingOf(me).some((p) => p.kind === 'death');
+  const pending = pendingOf(me).filter((q) => q.kind !== 'death');
+  const death = pendingOf(me).some((q) => q.kind === 'death');
+  const spellName = (q: PendingItem) =>
+    q.spell === undefined ? null : inLang(t, q.spell, q.spellEn);
+  const conditionName = (q: PendingItem) => inLang(t, q.name ?? f.conditionWord, q.nameEn);
   return (
     <>
       {me.dead === true ? (
         <section className={`${styles.card} ${styles.deathCard}`} aria-labelledby="muerte-t">
           <h2 id="muerte-t" className={styles.cardTitle}>
-            Tu personaje ha muerto
+            {f.pcDied}
           </h2>
-          <p className={styles.cardText}>
-            El Master puede revertirlo si la historia lo pide. Pregúntale.
-          </p>
+          <p className={styles.cardText}>{f.pcDiedText}</p>
         </section>
       ) : me.hp === 0 ? (
         <section className={`${styles.card} ${styles.deathCard}`} aria-labelledby="muerte-t">
           <h2 id="muerte-t" className={styles.cardTitle}>
-            Salvaciones contra muerte
+            {f.deathSaves}
           </h2>
-          <Pips label="Éxitos" count={me.deathSaves.successes} tone={styles.pipOk!} />
-          <Pips label="Fallos" count={me.deathSaves.failures} tone={styles.pipBad!} />
+          <Pips label={f.successes} count={me.deathSaves.successes} tone={styles.pipOk!} />
+          <Pips label={f.failures} count={me.deathSaves.failures} tone={styles.pipBad!} />
           {me.stable ? (
-            <p className={styles.cardText}>Estás estable: no tiras más salvaciones.</p>
+            <p className={styles.cardText}>{f.stableText}</p>
           ) : death ? (
             <>
-              <p className={styles.cardText}>
-                d20, sin ventaja. 10 o más es éxito; un 1 cuenta como dos fallos; un 20 te levanta
-                con 1 {t.hp}.
-              </p>
+              <p className={styles.cardText}>{f.deathRules}</p>
               <button
                 type="button"
                 className={`${ui.btn} ${ui.primary}`}
@@ -340,32 +343,25 @@ export function Pending({
                   openDice({
                     type: 'pending',
                     actor,
-                    title: 'Salvación contra muerte',
+                    title: f.deathSave,
                     pending: { kind: 'death' },
                   })
                 }
               >
-                Tirar salvación contra muerte
+                {f.rollDeathSave}
               </button>
             </>
           ) : (
-            <p className={styles.cardText}>Tirarás tu salvación al empezar tu turno.</p>
+            <p className={styles.cardText}>{f.deathSaveLater}</p>
           )}
         </section>
       ) : null}
       {pending.map((p, i) =>
         p.kind === 'concentration' ? (
-          <section
-            key={`c${i}`}
-            className={styles.card}
-            aria-label="Salvación de concentración pendiente"
-          >
-            <h2 className={styles.cardTitle}>
-              Concentración · {t.dc} {p.dc}
-            </h2>
+          <section key={`c${i}`} className={styles.card} aria-label={f.concentrationPending}>
+            <h2 className={styles.cardTitle}>{f.concentrationCard(p.dc)}</h2>
             <p className={styles.cardText}>
-              Recibiste daño: tira una salvación de {t.ability('con')} para mantener
-              {p.spell ? ` ${spellName(p.spell)}` : ' el conjuro'}.
+              {f.concentrationText(t.ability('con')!, spellName(p))}
             </p>
             <button
               type="button"
@@ -374,23 +370,23 @@ export function Pending({
                 openDice({
                   type: 'pending',
                   actor,
-                  title: 'Concentración',
+                  title: f.concentration,
                   pending: { kind: 'concentration' },
                   dc: p.dc,
                   ability: 'con',
                 })
               }
             >
-              Tirar concentración
+              {f.rollConcentration}
             </button>
           </section>
         ) : (
-          <section key={`s${i}`} className={styles.card} aria-label="Salvación pendiente">
+          <section key={`s${i}`} className={styles.card} aria-label={f.savePending}>
             <h2 className={styles.cardTitle}>
-              {t.conditionByName(p.name ?? 'Estado')} · {t.dc} {p.dc}
+              {conditionName(p)} · {t.dc} {p.dc}
             </h2>
             <p className={styles.cardText}>
-              Tira una salvación de {t.ability(p.ability ?? '') ?? p.ability} para librarte.
+              {f.saveText(t.ability(p.ability ?? '') ?? p.ability ?? '')}
             </p>
             <button
               type="button"
@@ -399,7 +395,7 @@ export function Pending({
                 openDice({
                   type: 'pending',
                   actor,
-                  title: `Salvación: ${t.conditionByName(p.name ?? 'estado')}`,
+                  title: f.conditionSaveTitle(conditionName(p)),
                   pending: {
                     kind: 'condition',
                     conditionId: p.conditionId as Id<'combatantConditions'>,
@@ -409,7 +405,7 @@ export function Pending({
                 })
               }
             >
-              Tirar salvación
+              {f.rollSave}
             </button>
           </section>
         ),
@@ -419,8 +415,9 @@ export function Pending({
 }
 
 function Pips({ label, count, tone }: { label: string; count: number; tone: string }) {
+  const p = useCombatPhrases();
   return (
-    <div className={styles.pips} role="img" aria-label={`${label}: ${count} de 3`}>
+    <div className={styles.pips} role="img" aria-label={p.pips(label, count)}>
       <span className={styles.pipLabel} aria-hidden="true">
         {label}
       </span>

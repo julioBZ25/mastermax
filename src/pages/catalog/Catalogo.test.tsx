@@ -200,6 +200,16 @@ describe('Catálogo', () => {
     );
   });
 
+  it('el alcance se muestra en pies y, sin tocarlo, se guarda como estaba', async () => {
+    queryResults.set('catalog:getSpell', ownSpell('fuego'));
+    renderAt('/catalogo/conjuros/propio/c1/editar');
+    expect(screen.getByLabelText('Alcance')).toHaveValue('60 pies');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar conjuro' }));
+    expect(mutationMocks.get('spells:updateCustom')).toHaveBeenCalledWith(
+      expect.objectContaining({ range: '18 m', description: 'Chispas.' }),
+    );
+  });
+
   it('editar un conjuro con "Cortante" selecciona "cortante"', () => {
     queryResults.set('catalog:getSpell', ownSpell('Cortante'));
     renderAt('/catalogo/conjuros/propio/c1/editar');
@@ -250,7 +260,7 @@ describe('términos en inglés y nombre en inglés (§9.3)', () => {
     expect(link).toHaveTextContent('Bola de fuego');
     expect(link).toHaveTextContent('Evocation');
     expect(queryArgs.get('catalog:listSpells')).toMatchObject({ lang: 'en' });
-    const school = within(screen.getByLabelText('Escuela')).getByRole('option', {
+    const school = within(screen.getByLabelText('School')).getByRole('option', {
       name: 'Evocation',
     });
     expect(school).toHaveValue('Evocación');
@@ -259,11 +269,11 @@ describe('términos en inglés y nombre en inglés (§9.3)', () => {
   it('el formulario propio guarda el nombre en inglés y los valores en español', async () => {
     const user = userEvent.setup();
     renderAt('/catalogo/conjuros/nuevo');
-    await user.type(screen.getByLabelText('Nombre'), 'Lanza');
-    await user.type(screen.getByLabelText('Nombre en inglés'), ' Ember Lance ');
-    await user.type(screen.getByLabelText('Alcance'), '9 m');
-    await user.selectOptions(screen.getByLabelText('Escuela'), 'Necromancy');
-    await user.click(screen.getByRole('button', { name: 'Guardar conjuro' }));
+    await user.type(screen.getByLabelText('Name'), 'Lanza');
+    await user.type(screen.getByLabelText('English name'), ' Ember Lance ');
+    await user.type(screen.getByLabelText('Range'), '9 m');
+    await user.selectOptions(screen.getByLabelText('School'), 'Necromancy');
+    await user.click(screen.getByRole('button', { name: 'Save spell' }));
     expect(mutationMocks.get('spells:createCustom')).toHaveBeenCalledWith(
       expect.objectContaining({ nameEn: 'Ember Lance', school: 'Nigromancia' }),
     );
@@ -294,8 +304,8 @@ describe('términos en inglés y nombre en inglés (§9.3)', () => {
       classes: [],
     });
     renderAt('/catalogo/conjuros/propio/c1/editar');
-    await user.clear(screen.getByLabelText('Nombre en inglés'));
-    await user.click(screen.getByRole('button', { name: 'Guardar conjuro' }));
+    await user.clear(screen.getByLabelText('English name'));
+    await user.click(screen.getByRole('button', { name: 'Save spell' }));
     expect(mutationMocks.get('spells:updateCustom')).toHaveBeenCalledWith(
       expect.objectContaining({ nameEn: '' }),
     );

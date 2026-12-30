@@ -187,7 +187,7 @@ describe('información oculta (§7)', () => {
     const log = await w.p1.as.query(api.combat.playerLog, { encounterId: w.encounterId });
     expect(log.length).toBeGreaterThan(0);
     for (const entry of log) {
-      expect(Object.keys(entry).sort()).toEqual(['at', 'text', 'version']);
+      expect(Object.keys(entry).sort()).toEqual(['at', 'text', 'textEn', 'version']);
     }
   });
 

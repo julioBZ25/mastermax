@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import { isConnected } from '../../../convex/rules/codes';
+import { useMarkGameScreen } from '../../content/gameScreen';
 import { useHeartbeat } from '../../lobby/useHeartbeat';
 import { useNow } from '../../lobby/useNow';
 import { Token } from '../../tokens/Token';
@@ -68,6 +69,8 @@ export function Lobby() {
 
   const live = session != null && session.status === 'open' && session.viewerInSession;
   useHeartbeat(session?._id ?? null, live);
+  // Con combate, esta ruta es una pantalla del juego (§9.3).
+  useMarkGameScreen(asPlayer && fightId !== null);
 
   if (session === undefined) {
     return (

@@ -6,6 +6,7 @@ import { displayNameOf } from '../campaignAccess';
 import { logEvent } from '../events';
 import { isInverse, restorePatch, revertOrder } from '../../rules/inverse';
 import { lastUndoable, loadActor } from './access';
+import { bi } from './text';
 
 export const undoArgs = {
   encounterId: v.id('encounters'),
@@ -45,13 +46,24 @@ export async function undoAction(ctx: MutationCtx, args: ObjectType<typeof undoA
   }
 
   const fresh = (await ctx.db.get('encounters', args.encounterId))!;
-  const who = actor.isMaster ? 'el Master' : await displayNameOf(ctx, actor.userId);
+  const player = actor.isMaster ? null : await displayNameOf(ctx, actor.userId);
+  const who = bi(player ?? 'el Master', player ?? 'the Master');
   const undoId = await logEvent(ctx, fresh, actor.userId, {
     type: 'undo',
     subjectCombatantId: last.subjectCombatantId,
     payload: { undoneEventId: last._id, undoneType: last.type },
-    publicText: last.publicText === undefined ? undefined : `Acción deshecha por ${who}.`,
-    privateText: `Deshecho por ${who}: ${last.privateText}`,
+    publicText:
+      last.publicText === undefined
+        ? undefined
+        : bi(`Acción deshecha por ${who.es}.`, `Action undone by ${who.en}.`),
+    // Un suceso antiguo no tiene inglés: el privado queda solo en español, sin mezclar.
+    privateText:
+      last.privateTextEn === undefined
+        ? { es: `Deshecho por ${who.es}: ${last.privateText}`, en: null }
+        : bi(
+            `Deshecho por ${who.es}: ${last.privateText}`,
+            `Undone by ${who.en}: ${last.privateTextEn}`,
+          ),
   });
   await ctx.db.patch('events', last._id, { undoneBy: undoId });
   return { undone: true as const, eventId: undoId, undoneEventId: last._id, type: last.type };

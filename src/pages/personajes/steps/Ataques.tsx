@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { DAMAGE_TYPES, LIMITS, normalizeDamage } from '../../../rules/sheet';
+import { useCharacterPhrases } from '../../../content/phrases/characters';
 import { useTerms } from '../../../content/terms';
 import { Icon } from '../../../ui/icons';
 import { SelectOrOther } from '../../../ui/SelectOrOther';
@@ -54,21 +55,22 @@ export function Ataques({ character, onSave, onBack }: Props) {
   const [nextKey, setNextKey] = useState(rows.length);
   const id = useId();
   const t = useTerms();
+  const p = useCharacterPhrases();
 
   const setRow = (key: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
   async function submit() {
     const attacks = rows.map((r, i) => {
-      const label = r.name.trim() || `Ataque ${i + 1}`;
-      if (r.name.trim() === '') throw new Error(`${label}: falta el nombre.`);
+      const label = r.name.trim() || p.attackN(i + 1);
+      if (r.name.trim() === '') throw new Error(p.missingName(label));
       if (normalizeDamage(r.damage) === null) {
-        throw new Error(`${label}: el daño debe ser como 1d8+3 o 2d6.`);
+        throw new Error(p.badDamage(label));
       }
-      if (r.damageType.trim() === '') throw new Error(`${label}: escribe el tipo de daño.`);
+      if (r.damageType.trim() === '') throw new Error(p.missingDamageType(label));
       return {
         name: r.name.trim(),
-        bonus: toInt(r.bonus, `${label}, bono`),
+        bonus: toInt(r.bonus, p.attackBonusValue(label), p),
         damage: r.damage,
         damageType: r.damageType.trim(),
         note: r.note.trim() || undefined,
@@ -78,13 +80,8 @@ export function Ataques({ character, onSave, onBack }: Props) {
   }
 
   return (
-    <StepShell
-      title="Ataques"
-      intro="Armas y ataques que usarás en combate. Puedes dejarlo vacío y volver luego."
-      onSubmit={submit}
-      onBack={onBack}
-    >
-      {rows.length === 0 ? <p className={ui.text}>Aún no hay ataques.</p> : null}
+    <StepShell title={p.stepTitles[4]!} intro={p.attacksIntro} onSubmit={submit} onBack={onBack}>
+      {rows.length === 0 ? <p className={ui.text}>{p.noAttacksYet}</p> : null}
       <ul className={styles.rows}>
         {rows.map((r, i) => {
           const titleId = `${id}-${r.key}-titulo`;
@@ -94,11 +91,11 @@ export function Ataques({ character, onSave, onBack }: Props) {
             <li key={r.key}>
               <div role="group" aria-labelledby={titleId} className={styles.item}>
                 <h3 id={titleId} className={ui.text} style={{ margin: 0 }}>
-                  Ataque {i + 1}
+                  {p.attackN(i + 1)}
                 </h3>
                 <div className={styles.fields}>
                   <label className={`${ui.field} ${styles.full}`}>
-                    Nombre
+                    {p.name}
                     <input
                       className={ui.input}
                       value={r.name}
@@ -108,7 +105,7 @@ export function Ataques({ character, onSave, onBack }: Props) {
                     />
                   </label>
                   <div className={ui.field}>
-                    <label htmlFor={bonusId}>Bono de ataque</label>
+                    <label htmlFor={bonusId}>{p.attackBonusField}</label>
                     <input
                       id={bonusId}
                       aria-describedby={`${bonusId}-ayuda`}
@@ -119,12 +116,11 @@ export function Ataques({ character, onSave, onBack }: Props) {
                       onChange={(e) => setRow(r.key, { bonus: e.target.value })}
                     />
                     <p id={`${bonusId}-ayuda`} className={ui.meta}>
-                      Lo que sumas al d20 para acertar: característica +{' '}
-                      {t.lang === 'en' ? t.proficiencyBonus : 'competencia'}.
+                      {p.attackBonusHint}
                     </p>
                   </div>
                   <div className={ui.field}>
-                    <label htmlFor={damageId}>Daño</label>
+                    <label htmlFor={damageId}>{p.damageField}</label>
                     <input
                       id={damageId}
                       aria-describedby={`${damageId}-ayuda`}
@@ -138,14 +134,13 @@ export function Ataques({ character, onSave, onBack }: Props) {
                       onChange={(e) => setRow(r.key, { damage: e.target.value })}
                     />
                     <p id={`${damageId}-ayuda`} className={ui.meta}>
-                      Dados + característica, sin{' '}
-                      {t.lang === 'en' ? `el ${t.proficiencyBonus}` : 'la competencia'}. Ej.: 1d8+3.
+                      {p.damageHint}
                     </p>
                   </div>
                   <SelectOrOther
-                    label="Tipo de daño"
-                    otherLabel="Escribe el tipo de daño"
-                    otherOptionLabel="Otro…"
+                    label={p.damageTypeField}
+                    otherLabel={p.damageTypeOwn}
+                    otherOptionLabel={p.otherDamageType}
                     ignoreCase
                     options={DAMAGE_TYPES}
                     labelOf={t.damageType}
@@ -156,12 +151,12 @@ export function Ataques({ character, onSave, onBack }: Props) {
                     onChange={(damageType) => setRow(r.key, { damageType })}
                   />
                   <label className={`${ui.field} ${styles.full}`}>
-                    Nota
+                    {p.note}
                     <input
                       className={ui.input}
                       value={r.note}
                       maxLength={LIMITS.noteMax}
-                      placeholder="Opcional: ataque furtivo, alcance…"
+                      placeholder={p.notePlaceholder}
                       autoComplete="off"
                       onChange={(e) => setRow(r.key, { note: e.target.value })}
                     />
@@ -172,7 +167,7 @@ export function Ataques({ character, onSave, onBack }: Props) {
                   className={`${ui.btn} ${ui.danger}`}
                   onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
                 >
-                  Quitar ataque {i + 1}
+                  {p.removeAttack(i + 1)}
                 </button>
               </div>
             </li>
@@ -188,7 +183,7 @@ export function Ataques({ character, onSave, onBack }: Props) {
           setNextKey(nextKey + 1);
         }}
       >
-        <Icon name="plus" size={18} /> Añadir ataque
+        <Icon name="plus" size={18} /> {p.addAttack}
       </button>
     </StepShell>
   );

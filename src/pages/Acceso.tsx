@@ -6,6 +6,7 @@ import { useLocation } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
 import { returnPath } from '../auth/returnPath';
 import { hasBackend } from '../convex';
+import { Credit } from '../ui/Credit';
 import styles from '../ui/ui.module.css';
 
 type SendError = { error: string; retryAfterMs?: number };
@@ -203,6 +204,7 @@ export function Acceso() {
           )}
         </section>
         <p className={styles.meta}>Compatible con la quinta edición</p>
+        <Credit />
       </div>
     </main>
   );

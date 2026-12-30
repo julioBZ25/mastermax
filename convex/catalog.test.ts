@@ -3,6 +3,9 @@ import { api, internal } from './_generated/api';
 import spells from '../data/srd/spells.json';
 import monsters from '../data/srd/monsters.json';
 import conditions from '../data/srd/conditions.json';
+import spellsEn from '../data/srd/spells.en.json';
+import monstersEn from '../data/srd/monsters.en.json';
+import conditionsEn from '../data/srd/conditions.en.json';
 import { setupTest } from './test.setup';
 
 const keys = [
@@ -245,5 +248,90 @@ describe('catálogo: monstruos y estados', () => {
     const detail = await ana.as.query(api.catalog.getCondition, { id: found[0]!.id });
     expect(detail).toMatchObject({ srdKey: 'exhaustion', hasLevels: true });
     expect(detail?.description).toContain('Niveles de cansancio');
+  });
+});
+
+describe('catálogo: textos en inglés (§9.3)', () => {
+  const only = <T extends { srdKey: string }>(list: T[], wanted: string[]) =>
+    list.filter((x) => wanted.includes(x.srdKey));
+
+  async function withTexts() {
+    const w = await seeded();
+    await w.t.mutation(internal.srd.upsertSpellTexts, { items: only(spellsEn, ['fireball']) });
+    await w.t.mutation(internal.srd.upsertMonsterTexts, {
+      items: only(monstersEn, ['aboleth', 'ogre']),
+    });
+    await w.t.mutation(internal.srd.upsertConditionTexts, { items: conditionsEn });
+    const idOf = (table: 'spellsSrd' | 'monsters', srdKey: string) =>
+      w.t.run(async (ctx) => {
+        const doc = await ctx.db
+          .query(table)
+          .withIndex('by_srdKey', (q) => q.eq('srdKey', srdKey))
+          .first();
+        return doc!._id as string;
+      });
+    return { ...w, idOf };
+  }
+
+  test('las tres consultas exigen sesión', async () => {
+    const { t, idOf } = await withTexts();
+    const spell = await idOf('spellsSrd', 'fireball');
+    const monster = await idOf('monsters', 'ogre');
+    await expect(t.query(api.catalog.spellTextEn, { id: spell })).rejects.toThrow('iniciar sesión');
+    await expect(t.query(api.catalog.monsterTextEn, { id: monster })).rejects.toThrow(
+      'iniciar sesión',
+    );
+    await expect(t.query(api.catalog.conditionTextEn, { srdKey: 'prone' })).rejects.toThrow(
+      'iniciar sesión',
+    );
+  });
+
+  test('devuelven el texto del SRD, o null si no hay', async () => {
+    const { ana, idOf } = await withTexts();
+    const fireball = await ana.as.query(api.catalog.spellTextEn, {
+      id: await idOf('spellsSrd', 'fireball'),
+    });
+    expect(fireball?.range).toBe('150 feet');
+    expect(fireball?.description).toContain('8d6 Fire damage');
+    expect(
+      await ana.as.query(api.catalog.spellTextEn, { id: await idOf('spellsSrd', 'haste') }),
+    ).toBeNull();
+    expect(await ana.as.query(api.catalog.spellTextEn, { id: 'no-existe' })).toBeNull();
+    const prone = await ana.as.query(api.catalog.conditionTextEn, { srdKey: 'prone' });
+    expect(prone?.description).toContain('Prone condition');
+    expect(await ana.as.query(api.catalog.conditionTextEn, { srdKey: 'nada' })).toBeNull();
+  });
+
+  test('copia propia: solo lo que sigue igual, en el orden de la copia', async () => {
+    const { t, ana, makeUser, idOf } = await withTexts();
+    const original = await idOf('monsters', 'aboleth');
+    const srd = await ana.as.query(api.catalog.monsterTextEn, { id: original });
+    const copy = await t.run(async (ctx) => {
+      const doc = await ctx.db.get('monsters', ctx.db.normalizeId('monsters', original)!);
+      const { _id, _creationTime, srdKey, ...rest } = doc!;
+      void [_id, _creationTime];
+      const [first, second, ...others] = rest.actions;
+      return await ctx.db.insert('monsters', {
+        ...rest,
+        source: 'custom',
+        ownerId: ana.userId,
+        basedOnSrdKey: srdKey,
+        speed: '1 m',
+        actions: [
+          { ...second!, description: `${second!.description} Editado.` },
+          first!,
+          ...others,
+          { name: 'Nueva', description: 'Inventada.' },
+        ],
+      });
+    });
+    const en = await ana.as.query(api.catalog.monsterTextEn, { id: copy });
+    expect(en?.speed).toBeNull();
+    expect(en?.senses).toBe(srd?.senses);
+    expect(en?.actions).toEqual([null, srd?.actions[0], ...(srd?.actions.slice(2) ?? []), null]);
+    expect(en?.traits).toEqual(srd?.traits);
+
+    const luis = await makeUser('Luis');
+    expect(await luis.as.query(api.catalog.monsterTextEn, { id: copy })).toBeNull();
   });
 });

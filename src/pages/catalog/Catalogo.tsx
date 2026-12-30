@@ -6,10 +6,15 @@ import {
   CLASSES,
   CR_OPTIONS,
   SCHOOLS,
-  levelLabel,
+  levelName,
   sourceToUrl,
   type Source,
 } from '../../content/catalog';
+import {
+  monsterSizeLabel,
+  monsterTypeLabel,
+  useCatalogPhrases,
+} from '../../content/phrases/catalog';
 import { byPrimary, useTerms } from '../../content/terms';
 import { DualName } from '../../ui/DualName';
 import ui from '../../ui/ui.module.css';
@@ -17,9 +22,9 @@ import styles from './catalog.module.css';
 import { Origin } from './shared';
 
 const TABS = [
-  { id: 'conjuros', label: 'Conjuros' },
-  { id: 'monstruos', label: 'Monstruos' },
-  { id: 'estados', label: 'Estados' },
+  { id: 'conjuros', label: 'tabSpells' },
+  { id: 'monstruos', label: 'tabMonsters' },
+  { id: 'estados', label: 'tabConditions' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -45,6 +50,7 @@ function useParam(name: string) {
 function SearchBox({ label }: { label: string }) {
   const [q, setQ] = useParam('q');
   const [text, setText] = useState(q);
+  const p = useCatalogPhrases();
   useEffect(() => {
     const t = setTimeout(() => {
       if (text !== q) setQ(text);
@@ -59,7 +65,7 @@ function SearchBox({ label }: { label: string }) {
         type="search"
         className={ui.input}
         value={text}
-        placeholder="Nombre en español o en inglés"
+        placeholder={p.searchPlaceholder}
         autoComplete="off"
         onChange={(e) => setText(e.target.value)}
       />
@@ -88,15 +94,26 @@ function Select({
   );
 }
 
-function ShowMore({ shown, total, onMore }: { shown: number; total: number; onMore: () => void }) {
+function ShowMore({
+  kind,
+  shown,
+  total,
+  onMore,
+}: {
+  kind: 'spells' | 'monsters';
+  shown: number;
+  total: number;
+  onMore: () => void;
+}) {
+  const p = useCatalogPhrases();
   return (
     <>
       <p className={styles.count} role="status">
-        {total === 0 ? 'Sin resultados' : `Mostrando ${shown} de ${total}`}
+        {total === 0 ? p.noResults : p.showing(shown, total, kind)}
       </p>
       {shown < total ? (
         <button type="button" className={`${ui.btn} ${ui.block}`} onClick={onMore}>
-          Mostrar más
+          {p.showMore}
         </button>
       ) : null}
     </>
@@ -110,6 +127,7 @@ function SpellsTab() {
   const [klass, setKlass] = useParam('clase');
   const [limit, setLimit] = useState(PAGE);
   const t = useTerms();
+  const p = useCatalogPhrases();
   const res = useQuery(api.catalog.listSpells, {
     // Solo se envía en inglés: el servidor ordena por ese nombre antes de recortar.
     ...(t.lang === 'en' ? { lang: t.lang } : {}),
@@ -122,30 +140,30 @@ function SpellsTab() {
   return (
     <>
       <div className={styles.searchRow}>
-        <SearchBox label="Buscar conjuro" />
+        <SearchBox label={p.searchSpell} />
         <Link to="/catalogo/conjuros/nuevo" className={`${ui.btn} ${ui.primary}`}>
-          Nuevo conjuro
+          {p.newSpell}
         </Link>
       </div>
       <div className={styles.filters}>
-        <Select label="Nivel" value={level} onChange={setLevel}>
-          <option value="">Todos</option>
+        <Select label={t.level} value={level} onChange={setLevel}>
+          <option value="">{p.filterAll}</option>
           {Array.from({ length: 10 }, (_, i) => (
             <option key={i} value={i}>
-              {levelLabel(i)}
+              {levelName(i, t)}
             </option>
           ))}
         </Select>
-        <Select label="Escuela" value={school} onChange={setSchool}>
-          <option value="">Todas</option>
+        <Select label={t.schoolLabel} value={school} onChange={setSchool}>
+          <option value="">{p.filterAllFeminine}</option>
           {SCHOOLS.map((s) => (
             <option key={s} value={s}>
               {t.school(s)}
             </option>
           ))}
         </Select>
-        <Select label="Clase" value={klass} onChange={setKlass}>
-          <option value="">Todas</option>
+        <Select label={p.classLabel} value={klass} onChange={setKlass}>
+          <option value="">{p.filterAllFeminine}</option>
           {CLASSES.map((c) => (
             <option key={c} value={c}>
               {t.className(c[0]!.toUpperCase() + c.slice(1))}
@@ -155,7 +173,7 @@ function SpellsTab() {
       </div>
       {res === undefined ? (
         <p role="status" className={ui.meta}>
-          Cargando…
+          {p.loading}
         </p>
       ) : (
         <>
@@ -170,10 +188,10 @@ function SpellsTab() {
                     <DualName names={t.spell(s)} className={styles.rowName} />
                     <span className={styles.rowMeta}>
                       {[
-                        levelLabel(s.level),
+                        levelName(s.level, t),
                         t.school(s.school),
-                        s.concentration ? 'Concentración' : null,
-                        s.ritual ? 'Ritual' : null,
+                        s.concentration ? t.concentration : null,
+                        s.ritual ? t.ritual : null,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -188,6 +206,7 @@ function SpellsTab() {
             ))}
           </ul>
           <ShowMore
+            kind="spells"
             shown={res.items.length}
             total={res.total}
             onMore={() => setLimit((n) => n + PAGE)}
@@ -205,6 +224,7 @@ function MonstersTab() {
   const [crMax, setCrMax] = useParam('vdMax');
   const [limit, setLimit] = useState(PAGE);
   const t = useTerms();
+  const p = useCatalogPhrases();
   const res = useQuery(api.catalog.listMonsters, {
     ...(t.lang === 'en' ? { lang: t.lang } : {}),
     search: q || undefined,
@@ -216,27 +236,27 @@ function MonstersTab() {
   return (
     <>
       <div className={styles.searchRow}>
-        <SearchBox label="Buscar monstruo" />
+        <SearchBox label={p.searchMonster} />
       </div>
       <div className={styles.filters}>
-        <Select label="Tipo" value={type} onChange={setType}>
-          <option value="">Todos</option>
-          {(res?.types ?? []).map((t) => (
-            <option key={t} value={t}>
-              {t}
+        <Select label={p.typeLabel} value={type} onChange={setType}>
+          <option value="">{p.filterAll}</option>
+          {(res?.types ?? []).map((v) => (
+            <option key={v} value={v}>
+              {monsterTypeLabel(v, t.lang)}
             </option>
           ))}
         </Select>
-        <Select label={`${t.cr} desde`} value={crMin} onChange={setCrMin}>
-          <option value="">Cualquiera</option>
+        <Select label={p.crFrom} value={crMin} onChange={setCrMin}>
+          <option value="">{p.filterAny}</option>
           {CR_OPTIONS.map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
           ))}
         </Select>
-        <Select label={`${t.cr} hasta`} value={crMax} onChange={setCrMax}>
-          <option value="">Cualquiera</option>
+        <Select label={p.crTo} value={crMax} onChange={setCrMax}>
+          <option value="">{p.filterAny}</option>
           {CR_OPTIONS.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -246,7 +266,7 @@ function MonstersTab() {
       </div>
       {res === undefined ? (
         <p role="status" className={ui.meta}>
-          Cargando…
+          {p.loading}
         </p>
       ) : (
         <>
@@ -255,12 +275,16 @@ function MonstersTab() {
               <li key={m.id}>
                 <Link to={`/catalogo/monstruos/${m.id}`} className={styles.row}>
                   <span className={styles.rowMain}>
-                    <span className={styles.rowName}>
-                      {t.monster(m.nameEs, m.nameEn, m.renamed).primary}
-                    </span>
+                    <DualName
+                      names={t.monster(m.nameEs, m.nameEn, m.renamed)}
+                      className={styles.rowName}
+                    />
                     <span className={styles.rowMeta}>
                       {[
-                        m.size ? `${m.type} ${m.size}` : m.type,
+                        p.typeSize(
+                          monsterTypeLabel(m.type, t.lang),
+                          m.size ? monsterSizeLabel(m.size, t.lang) : null,
+                        ),
                         `${t.cr} ${m.cr}`,
                         m.category === 'animal' ? 'Animal' : null,
                       ]
@@ -279,6 +303,7 @@ function MonstersTab() {
             ))}
           </ul>
           <ShowMore
+            kind="monsters"
             shown={res.items.length}
             total={res.total}
             onMore={() => setLimit((n) => n + PAGE)}
@@ -293,17 +318,18 @@ function ConditionsTab() {
   const [q] = useParam('q');
   const res = useQuery(api.catalog.listConditions, { search: q || undefined });
   const t = useTerms();
+  const p = useCatalogPhrases();
   const rows = (res ?? [])
     .map((c) => ({ ...c, names: t.spell(c) }))
     .sort((a, b) => byPrimary(a.names, b.names));
   return (
     <>
       <div className={styles.searchRow}>
-        <SearchBox label="Buscar estado" />
+        <SearchBox label={p.searchCondition} />
       </div>
       {res === undefined ? (
         <p role="status" className={ui.meta}>
-          Cargando…
+          {p.loading}
         </p>
       ) : (
         <>
@@ -313,9 +339,11 @@ function ConditionsTab() {
                 <Link to={`/catalogo/estados/${c.id}`} className={styles.row}>
                   <span className={styles.rowMain}>
                     <span className={styles.rowName}>{c.names.primary}</span>
-                    <span className={styles.rowMeta}>
-                      {c.hasLevels ? `${c.names.secondary} · con niveles` : c.names.secondary}
-                    </span>
+                    {p.conditionMeta(c.names.secondary, c.hasLevels).map((line) => (
+                      <span key={line} className={styles.rowMeta}>
+                        {line}
+                      </span>
+                    ))}
                   </span>
                   <span className={styles.rowSide}>
                     <Origin source="srd" />
@@ -325,7 +353,7 @@ function ConditionsTab() {
             ))}
           </ul>
           <p className={styles.count} role="status">
-            {res.length === 0 ? 'Sin resultados' : `${res.length} estados`}
+            {res.length === 0 ? p.noResults : p.conditionCount(res.length)}
           </p>
         </>
       )}
@@ -335,6 +363,7 @@ function ConditionsTab() {
 
 export function Catalogo() {
   const [params, setParams] = useSearchParams();
+  const p = useCatalogPhrases();
   const tab = (TABS.find((t) => t.id === params.get('pestana'))?.id ?? 'conjuros') as TabId;
 
   function select(id: TabId) {
@@ -351,10 +380,10 @@ export function Catalogo() {
     <main className={ui.shell}>
       <div className={styles.wide}>
         <Link to="/" className={styles.back}>
-          ← Inicio
+          ← {p.home}
         </Link>
-        <h1 className={ui.title}>Catálogo</h1>
-        <div role="tablist" aria-label="Catálogo" className={styles.tabs} onKeyDown={onKey}>
+        <h1 className={ui.title}>{p.catalog}</h1>
+        <div role="tablist" aria-label={p.catalog} className={styles.tabs} onKeyDown={onKey}>
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -367,7 +396,7 @@ export function Catalogo() {
               className={styles.tab}
               onClick={() => select(t.id)}
             >
-              {t.label}
+              {p[t.label]}
             </button>
           ))}
         </div>

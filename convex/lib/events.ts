@@ -1,10 +1,13 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
+import type { Bi } from './combat/text';
 
 /**
  * Escribe un evento y sube `encounter.version` (§10.3). El texto público no
  * debe contener PV exactos de monstruos; si el evento trata de un combatiente
- * oculto, no se pasa `publicText`.
+ * oculto, no se pasa `publicText`. Cada texto va en los dos idiomas (§9.3): `publicTextEn`
+ * existe exactamente cuando existe `publicText`. Solo el texto privado puede quedar sin
+ * inglés (`en: null`), cuando cita un suceso antiguo que no lo tiene.
  */
 export async function logEvent(
   ctx: MutationCtx,
@@ -14,8 +17,8 @@ export async function logEvent(
     type: string;
     subjectCombatantId?: Id<'combatants'>;
     payload?: unknown;
-    publicText?: string;
-    privateText: string;
+    publicText?: Bi;
+    privateText: Bi | { es: string; en: null };
     inverse?: unknown;
   },
 ): Promise<Id<'events'>> {
@@ -28,8 +31,10 @@ export async function logEvent(
     subjectCombatantId: event.subjectCombatantId,
     type: event.type,
     payload: event.payload ?? {},
-    publicText: event.publicText,
-    privateText: event.privateText,
+    publicText: event.publicText?.es,
+    privateText: event.privateText.es,
+    publicTextEn: event.publicText?.en,
+    privateTextEn: event.privateText.en ?? undefined,
     inverse: event.inverse ?? {},
     version,
     round: encounter.round,

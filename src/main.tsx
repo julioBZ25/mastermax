@@ -10,7 +10,7 @@ const router = createBrowserRouter(routes);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Backend>
+    <Backend router={router}>
       <RouterProvider router={router} />
     </Backend>
   </StrictMode>,

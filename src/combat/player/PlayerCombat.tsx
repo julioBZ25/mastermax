@@ -2,8 +2,11 @@ import { useMutation, useQuery } from 'convex/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
+import { useCombatPhrases } from '../../content/phrases/combat';
+import { useTerms } from '../../content/terms';
 import { ToastProvider } from '../../ui/Toast';
 import { DiceModal, type DiceRequest } from '../DiceModal';
+import { primaryName } from '../names';
 import { useGameAction } from '../useGameAction';
 import { afterEndTurn, diceTargets, findMe, pendingOf, turnState, type PlayerView } from './model';
 import { ActionsTab, SheetTab, SpellsTab, TableTab } from './Tabs';
@@ -15,13 +18,8 @@ export const UNDO_CHIP_MS = 5000;
 /** Vibración al empezar tu turno (ESPECIFICACION §4.6). */
 export const TURN_VIBRATION_MS = 200;
 
-const TABS = [
-  ['acc', 'Acciones'],
-  ['hech', 'Hechizos'],
-  ['mesa', 'Mesa'],
-  ['hoja', 'Hoja'],
-] as const;
-type Tab = (typeof TABS)[number][0];
+const TABS = ['acc', 'hech', 'mesa', 'hoja'] as const;
+type Tab = (typeof TABS)[number];
 
 /**
  * La vista de combate del jugador (T11, ESPECIFICACION §5, DISENO §8). Solo usa `playerView`
@@ -37,11 +35,12 @@ export function PlayerCombat({ encounterId }: { encounterId: Id<'encounters'> })
 
 function Loaded({ encounterId }: { encounterId: Id<'encounters'> }) {
   const view = useQuery(api.combat.playerView, { encounterId });
+  const p = useCombatPhrases();
   if (view === undefined) {
     return (
       <main className={styles.screen}>
         <p role="status" className={styles.notice}>
-          Cargando el combate…
+          {p.loadingCombat}
         </p>
       </main>
     );
@@ -50,7 +49,7 @@ function Loaded({ encounterId }: { encounterId: Id<'encounters'> }) {
     return (
       <main className={styles.screen}>
         <p role="status" className={styles.notice}>
-          El combate aún no empieza.
+          {p.notStarted}
         </p>
       </main>
     );
@@ -60,6 +59,8 @@ function Loaded({ encounterId }: { encounterId: Id<'encounters'> }) {
 
 function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'encounters'> }) {
   const me = findMe(view);
+  const t = useTerms();
+  const p = useCombatPhrases();
   const sheetDoc = useQuery(
     api.characters.get,
     me?.characterId !== undefined ? { characterId: me.characterId } : 'skip',
@@ -110,7 +111,7 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
   const chip = view.canUndo && armed === version && expired !== version;
 
   const onUndo = useCallback(() => void run(() => undo({ encounterId })), [run, undo, encounterId]);
-  const targets = useMemo(() => diceTargets(view), [view]);
+  const targets = useMemo(() => diceTargets(view, t), [view, t]);
 
   const diceModal =
     dice === null ? null : (
@@ -129,7 +130,7 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
         <TurnRibbon view={view} state={state} />
         <div className={styles.body}>
           <section className={styles.card} role="status">
-            <h2 className={styles.cardTitle}>Hay un combate en curso. El Master puede añadirte.</h2>
+            <h2 className={styles.cardTitle}>{p.addYou}</h2>
           </section>
           <TableTab view={view} log={log} meId={undefined} onUndo={onUndo} />
         </div>
@@ -138,24 +139,22 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
     );
   }
 
-  const blocked = pendingOf(me).some((p) => p.kind === 'death');
+  const blocked = pendingOf(me).some((q) => q.kind === 'death');
   const setup = state === 'setup';
   const current = view.combatants.find((c) => c._id === view.encounter.currentCombatantId);
   const waiting = view.encounter.enemyTurn
-    ? 'los enemigos'
-    : current !== undefined
-      ? current.name
-      : 'el siguiente';
+    ? p.waitingEnemies
+    : p.waitingFor(current === undefined ? null : primaryName(t, current));
   const canEnd = isMine && !blocked;
   const endLabel = canEnd
-    ? 'Terminar turno'
+    ? p.endTurn
     : isMine
-      ? 'Tira tu salvación contra muerte'
+      ? p.rollYourDeathSave
       : setup
-        ? 'Esperando al Master'
+        ? p.waitingMaster
         : state === 'passing'
-          ? 'Pasando el turno…'
-          : `Esperando a ${waiting}`;
+          ? p.passingTurn
+          : waiting;
 
   const tabProps = { me, sheet, blocked, openDice };
 
@@ -168,12 +167,12 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
           {setup ? <InitiativeCard view={view} me={me} openDice={openDice} /> : null}
           <Hero me={me} sheet={sheet} mine={isMine} />
           <HpControl me={me} />
-          <Conditions me={me} sheet={sheet ?? undefined} />
-          <Pending me={me} sheet={sheet ?? undefined} openDice={openDice} />
+          <Conditions me={me} />
+          <Pending me={me} openDice={openDice} />
         </div>
 
-        <div className={styles.seg} role="tablist" aria-label="Secciones">
-          {TABS.map(([key, label]) => (
+        <div className={styles.seg} role="tablist" aria-label={p.sections}>
+          {TABS.map((key) => (
             <button
               key={key}
               type="button"
@@ -183,7 +182,7 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
               aria-controls="pt-panel"
               onClick={() => setTab(key)}
             >
-              {label}
+              {p.tabs[key]}
             </button>
           ))}
         </div>
@@ -198,7 +197,7 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
       {chip ? (
         <div className={styles.undo}>
           <button type="button" className={styles.undoBtn} onClick={onUndo}>
-            Deshacer
+            {p.undo}
           </button>
         </div>
       ) : null}

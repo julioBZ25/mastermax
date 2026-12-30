@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useSettingsStore } from '../store/settings';
 import { TokenPicker } from './TokenPicker';
 import { HERO_KEYS, MONSTER_KEYS, PORTRAIT_LABELS, SWATCH_KEYS } from './keys';
 import { Token } from './Token';
@@ -13,6 +14,8 @@ const portraitLabels = () =>
     .slice(0, HERO_KEYS.length + MONSTER_KEYS.length);
 
 describe('TokenPicker', () => {
+  afterEach(() => useSettingsStore.setState({ terms: 'es' }));
+
   it('jugadores: solo los 12 héroes y los 6 colores, sin retratos de monstruos', () => {
     render(<TokenPicker allowed="heroes" value={null} onChange={() => {}} />);
     const labels = galleryButtons().map((b) => b.getAttribute('aria-label'));
@@ -30,6 +33,20 @@ describe('TokenPicker', () => {
     ]);
     const titles = screen.getAllByText(/^(Monstruos|Héroes)$/).map((e) => e.textContent);
     expect(titles).toEqual(['Monstruos', 'Héroes']);
+  });
+
+  it('en inglés nombra retratos y grupos en inglés y guarda la misma clave', async () => {
+    useSettingsStore.setState({ terms: 'en' });
+    const onChange = vi.fn();
+    render(<TokenPicker allowed="all" value={null} onChange={onChange} />);
+    const titles = screen.getAllByText(/^(Monsters|Heroes)$/).map((e) => e.textContent);
+    expect(titles).toEqual(['Monsters', 'Heroes']);
+    expect(screen.getByRole('button', { name: 'Skeleton' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Purple' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Gallery' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Token preview' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Wizard' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'pool', key: 'mage', color: 'azul' });
   });
 
   it('elegir un retrato y un color informa de la selección', async () => {

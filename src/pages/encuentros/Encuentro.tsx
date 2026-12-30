@@ -5,9 +5,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { SRD_LABEL } from '../../content/catalog';
+import { useCharacterPhrases } from '../../content/phrases/characters';
+import { monsterTypeLabel, useCatalogPhrases } from '../../content/phrases/catalog';
 import { useTerms } from '../../content/terms';
 import { Token } from '../../tokens/Token';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
+import { DualName } from '../../ui/DualName';
 import { Icon } from '../../ui/icons';
 import ui from '../../ui/ui.module.css';
 import styles from '../bestiario/bestiario.module.css';
@@ -29,12 +32,13 @@ export const groupName = (instanceName: string) => instanceName.replace(/ [A-Z]{
 export function Encuentro() {
   const { id = '', encId = '' } = useParams();
   const data = useQuery(api.encounters.get, { encounterId: encId as Id<'encounters'> });
+  const p = useCatalogPhrases();
 
   if (data === undefined) {
     return (
       <main className={ui.shell}>
         <p role="status" className={ui.text}>
-          Cargando…
+          {p.loading}
         </p>
       </main>
     );
@@ -44,10 +48,10 @@ export function Encuentro() {
       <main className={ui.shell}>
         <div className={ui.column}>
           <p role="alert" className={ui.error}>
-            No encontramos este encuentro.
+            {p.encounterNotFound}
           </p>
           <Link to={`/campanas/${id}`} className={ui.btn}>
-            Volver a la campaña
+            {p.backToCampaign}
           </Link>
         </div>
       </main>
@@ -59,7 +63,7 @@ export function Encuentro() {
 
 /** Un encuentro que ya empezó o terminó: no se edita; se vuelve al combate o a la campaña. */
 function Played({ data }: { data: EncounterData }) {
-  const t = useTerms();
+  const p = useCatalogPhrases();
   const { encounter, campaign, combatants } = data;
   const active = encounter.status === 'active';
   return (
@@ -69,36 +73,30 @@ function Played({ data }: { data: EncounterData }) {
           ← {campaign.name}
         </Link>
         <h1 className={ui.title}>{encounter.name}</h1>
-        <section className={`${ui.frame} ${ui.stack}`} aria-label="Estado del combate">
+        <section className={`${ui.frame} ${ui.stack}`} aria-label={p.combatState}>
           <div className={ui.row}>
             <span className={`${ui.badge} ${active ? ui.badgeLive : ''}`}>
-              {active ? 'En combate' : 'Terminado'}
+              {active ? p.statusActive : p.statusFinished}
             </span>
-            <span className={ui.meta}>{combatants.length} combatientes</span>
+            <span className={ui.meta}>{p.combatantCount(combatants.length)}</span>
           </div>
           {active ? (
             <>
               <p className={ui.text}>
-                {encounter.round === 0
-                  ? 'El combate está en la fase de iniciativa.'
-                  : `El combate sigue en la ronda ${encounter.round}.`}
+                {encounter.round === 0 ? p.fightInitiative : p.fightRound(encounter.round)}
               </p>
               <Link
                 to={`/campanas/${campaign._id}/encuentros/${encounter._id}/combate`}
                 className={`${ui.btn} ${ui.primary} ${ui.block}`}
               >
-                Ir al combate
+                {p.goToCombat}
               </Link>
             </>
           ) : (
             <>
-              <p className={ui.text}>
-                El combate terminó
-                {encounter.round > 0 ? ` en la ronda ${encounter.round}` : ''}. Los personajes
-                conservan los {t.hp} con los que acabaron.
-              </p>
+              <p className={ui.text}>{p.fightEnded(encounter.round)}</p>
               <Link to={`/campanas/${campaign._id}`} className={`${ui.btn} ${ui.block}`}>
-                Volver a la campaña
+                {p.backToCampaign}
               </Link>
             </>
           )}
@@ -120,6 +118,8 @@ function Builder({ data }: { data: EncounterData }) {
   const remove = useMutation(api.encounters.remove);
   const rollHp = useMutation(api.encounters.rollHp);
   const t = useTerms();
+  const p = useCatalogPhrases();
+  const cp = useCharacterPhrases();
   const [name, setName] = useState(encounter.name);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -133,7 +133,7 @@ function Builder({ data }: { data: EncounterData }) {
       await startCombat({ encounterId, groupMonsters });
       navigate(`/campanas/${campaign._id}/encuentros/${encounterId}/combate`);
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorMessage(e, cp));
       setStarting(false);
     }
   }
@@ -148,19 +148,20 @@ function Builder({ data }: { data: EncounterData }) {
       await fn();
       if (done) setStatus(done);
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorMessage(e, cp));
     }
   }
 
   function onRename(e: FormEvent) {
     e.preventDefault();
-    void act(() => rename({ encounterId, name }), 'Nombre guardado.');
+    void act(() => rename({ encounterId, name }), p.nameSaved);
   }
 
   // Agrupa las instancias por monstruo (las que perdieron su ficha, por su nombre base).
   const groups: {
     key: string;
     title: string;
+    titleEn: string | null;
     monsterId: Id<'monsters'> | null;
     items: Instance[];
   }[] = [];
@@ -168,7 +169,8 @@ function Builder({ data }: { data: EncounterData }) {
     const key = c.monsterId ?? `x:${groupName(c.name)}`;
     let g = groups.find((x) => x.key === key);
     if (!g) {
-      g = { key, title: groupName(c.name), monsterId: c.monsterId, items: [] };
+      const titleEn = c.nameEn ? groupName(c.nameEn) : null;
+      g = { key, title: groupName(c.name), titleEn, monsterId: c.monsterId, items: [] };
       groups.push(g);
     }
     g.items.push(c);
@@ -183,17 +185,14 @@ function Builder({ data }: { data: EncounterData }) {
         <header className={ui.stack} style={{ gap: 'var(--space-2)' }}>
           <h1 className={ui.title}>{encounter.name}</h1>
           <div className={ui.row}>
-            <span className={ui.badge}>Preparado</span>
-            <span className={ui.meta}>
-              {combatants.length} de {max} combatientes · {hidden}{' '}
-              {hidden === 1 ? 'oculto' : 'ocultos'}
-            </span>
+            <span className={ui.badge}>{p.statusPrepared}</span>
+            <span className={ui.meta}>{p.combatantSummary(combatants.length, max, hidden)}</span>
           </div>
         </header>
 
         {monsters.length > MONSTER_WARNING_FROM ? (
           <p className={styles.warn} role="status">
-            Deja sitio para hasta 6 personajes: el combate admite {max} combatientes.
+            {p.roomWarning(max)}
           </p>
         ) : null}
         {error ? (
@@ -207,47 +206,50 @@ function Builder({ data }: { data: EncounterData }) {
           </p>
         ) : null}
 
-        <section className={`${ui.frame} ${ui.stack}`} aria-label="Monstruos del encuentro">
+        <section className={`${ui.frame} ${ui.stack}`} aria-label={p.encounterMonsters}>
           <h2 className={ui.sectionTitle} style={{ margin: 0 }}>
-            Monstruos del encuentro
+            {p.encounterMonsters}
           </h2>
           {groups.length === 0 ? (
-            <p className={ui.text}>Añade monstruos con el buscador de abajo.</p>
+            <p className={ui.text}>{p.addWithSearch}</p>
           ) : (
-            groups.map((g) => (
-              <div key={g.key} className={styles.group} role="group" aria-label={g.title}>
-                <div className={styles.groupHead}>
-                  <h3 className={styles.groupTitle}>
-                    {g.title} <span className={ui.meta}>×{g.items.length}</span>
-                  </h3>
-                  {g.items.some((i) => i.hpFormula) ? (
-                    <button
-                      type="button"
-                      className={ui.btn}
-                      aria-label={`Tirar ${t.hp} de todos: ${g.title}`}
-                      onClick={() =>
-                        void act(
-                          () =>
-                            g.monsterId
-                              ? rollHp({ encounterId, monsterId: g.monsterId })
-                              : Promise.resolve(),
-                          `${t.hp} tirados.`,
-                        )
-                      }
-                    >
-                      <Icon name="dice" size={18} /> Tirar {t.hp} (todos)
-                    </button>
-                  ) : null}
+            groups.map((g) => {
+              const names = t.monster(g.title, g.titleEn);
+              return (
+                <div key={g.key} className={styles.group} role="group" aria-label={names.primary}>
+                  <div className={styles.groupHead}>
+                    <h3 className={styles.groupTitle}>
+                      <DualName names={names} /> <span className={ui.meta}>×{g.items.length}</span>
+                    </h3>
+                    {g.items.some((i) => i.hpFormula) ? (
+                      <button
+                        type="button"
+                        className={ui.btn}
+                        aria-label={p.rollHpAllAria(names.primary)}
+                        onClick={() =>
+                          void act(
+                            () =>
+                              g.monsterId
+                                ? rollHp({ encounterId, monsterId: g.monsterId })
+                                : Promise.resolve(),
+                            p.hpRolled,
+                          )
+                        }
+                      >
+                        <Icon name="dice" size={18} /> {p.rollHpAll}
+                      </button>
+                    ) : null}
+                  </div>
+                  <ul className={styles.rows}>
+                    {g.items.map((c) => (
+                      <li key={`${c._id}-${c.name}-${c.hp}`}>
+                        <InstanceRow combatant={c} encounterId={encounterId} act={act} />
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className={styles.rows}>
-                  {g.items.map((c) => (
-                    <li key={`${c._id}-${c.name}-${c.hp}`}>
-                      <InstanceRow combatant={c} encounterId={encounterId} act={act} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
+              );
+            })
           )}
         </section>
 
@@ -258,10 +260,10 @@ function Builder({ data }: { data: EncounterData }) {
           room={max - combatants.length}
         />
 
-        <section className={`${ui.frame} ${ui.stack}`} aria-label="Datos del encuentro">
+        <section className={`${ui.frame} ${ui.stack}`} aria-label={p.encounterDetails}>
           <form className={ui.stack} onSubmit={onRename} noValidate>
             <label className={ui.field}>
-              Nombre del encuentro
+              {p.encounterName}
               <input
                 className={ui.input}
                 value={name}
@@ -275,7 +277,7 @@ function Builder({ data }: { data: EncounterData }) {
                 className={ui.btn}
                 disabled={name.trim() === encounter.name || name.trim() === ''}
               >
-                Guardar nombre
+                {p.saveName}
               </button>
               <button
                 type="button"
@@ -287,20 +289,20 @@ function Builder({ data }: { data: EncounterData }) {
                   })
                 }
               >
-                <Icon name="copy" size={18} /> Duplicar
+                <Icon name="copy" size={18} /> {p.duplicate}
               </button>
               <button
                 type="button"
                 className={`${ui.btn} ${ui.danger}`}
                 onClick={() => setDeleting(true)}
               >
-                <Icon name="trash" size={18} /> Borrar
+                <Icon name="trash" size={18} /> {p.delete}
               </button>
             </div>
           </form>
           <div className={ui.stack}>
             <label className={ui.switchRow}>
-              <span>Agrupar monstruos en una tirada</span>
+              <span>{p.groupMonsters}</span>
               <input
                 type="checkbox"
                 role="switch"
@@ -316,20 +318,20 @@ function Builder({ data }: { data: EncounterData }) {
               aria-describedby="iniciar-motivo"
               onClick={() => void onStart()}
             >
-              {starting ? 'Iniciando…' : 'Iniciar combate'}
+              {starting ? p.starting : p.startCombat}
             </button>
             <p id="iniciar-motivo" className={ui.meta}>
               {openSession === null ? (
                 <>
-                  Para iniciar el combate hay que abrir una sesión.{' '}
+                  {p.needSession}{' '}
                   <Link to={`/campanas/${campaign._id}`} className={ui.link}>
-                    Abrir sesión en la campaña
+                    {p.openSessionLink}
                   </Link>
                 </>
               ) : combatants.length === 0 ? (
-                'Añade al menos un monstruo.'
+                p.needMonster
               ) : (
-                'Entran los personajes conectados a la sesión. Tirarán su iniciativa desde el celular.'
+                p.startHint
               )}
             </p>
           </div>
@@ -337,9 +339,11 @@ function Builder({ data }: { data: EncounterData }) {
 
         {deleting ? (
           <ConfirmDialog
-            title={`Borrar «${encounter.name}»`}
-            text="Se borra el encuentro con todos sus monstruos. Tu bestiario no cambia. No se puede deshacer."
-            confirmLabel="Borrar encuentro"
+            title={p.deleteTitle(encounter.name)}
+            text={p.deleteEncounterText}
+            confirmLabel={p.deleteEncounter}
+            cancelLabel={p.cancel}
+            busyLabel={p.deleting}
             error={deleteError}
             onConfirm={async () => {
               setDeleteError(null);
@@ -347,7 +351,7 @@ function Builder({ data }: { data: EncounterData }) {
                 await remove({ encounterId });
                 navigate(`/campanas/${campaign._id}`, { replace: true });
               } catch (e) {
-                setDeleteError(errorMessage(e));
+                setDeleteError(errorMessage(e, cp));
               }
             }}
             onCancel={() => {
@@ -375,9 +379,13 @@ function InstanceRow({
   const revealAc = useMutation(api.encounters.revealAc);
   const rollHp = useMutation(api.encounters.rollHp);
   const t = useTerms();
+  const p = useCatalogPhrases();
   const removeCombatant = useMutation(api.encounters.removeCombatant);
   const [name, setName] = useState(c.name);
   const [hp, setHp] = useState(String(c.hp));
+  const names = t.monster(c.name, c.nameEn);
+  // En inglés el principal no es el campo editable: se muestra encima y se rotula el guardado.
+  const englishFirst = names.primary !== c.name;
 
   function saveName() {
     if (name.trim() !== c.name) void act(() => update({ combatantId: c._id, name }));
@@ -391,22 +399,38 @@ function InstanceRow({
     <div className={`${styles.inst} ${c.hidden ? styles.instHidden : ''}`}>
       <Token token={c.token} size={48} hidden={c.hidden} />
       <div className={styles.instFields}>
-        <input
-          className={ui.input}
-          aria-label={`Nombre de ${c.name}`}
-          value={name}
-          maxLength={60}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={saveName}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        />
+        <div>
+          {englishFirst ? (
+            <>
+              <span className={styles.cardName}>{names.primary}</span>
+              <span className={ui.meta} style={{ display: 'block' }}>
+                {p.savedNameLabel}
+              </span>
+            </>
+          ) : null}
+          <input
+            className={ui.input}
+            style={{ width: '100%' }}
+            aria-label={p.nameOf(c.name)}
+            value={name}
+            maxLength={60}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={saveName}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+          {!englishFirst && names.secondary !== null ? (
+            <span className={ui.meta} style={{ display: 'block', overflowWrap: 'anywhere' }}>
+              {names.secondary}
+            </span>
+          ) : null}
+        </div>
         <input
           className={ui.input}
           type="number"
           inputMode="numeric"
           min={1}
           max={999}
-          aria-label={`${t.hp} de ${c.name}`}
+          aria-label={p.hpAria(names.primary)}
           value={hp}
           onChange={(e) => setHp(e.target.value)}
           onBlur={saveHp}
@@ -421,37 +445,37 @@ function InstanceRow({
           type="button"
           className={`${ui.btn} ${styles.iconBtn} ${c.hidden ? styles.on : ''}`}
           aria-pressed={c.hidden}
-          aria-label={`Oculto: ${c.name}`}
+          aria-label={p.hiddenAria(names.primary)}
           onClick={() => void act(() => setHidden({ combatantId: c._id, hidden: !c.hidden }))}
         >
-          <Icon name={c.hidden ? 'eyeOff' : 'eye'} size={18} /> {c.hidden ? 'Oculto' : 'Visible'}
+          <Icon name={c.hidden ? 'eyeOff' : 'eye'} size={18} /> {c.hidden ? p.hidden : p.visible}
         </button>
         <button
           type="button"
           className={`${ui.btn} ${styles.iconBtn} ${c.acRevealed ? styles.on : ''}`}
           aria-pressed={c.acRevealed}
-          aria-label={`${t.ac} revelada: ${c.name}`}
+          aria-label={p.acRevealedAria(names.primary)}
           onClick={() => void act(() => revealAc({ combatantId: c._id, revealed: !c.acRevealed }))}
         >
-          <Icon name="shield" size={18} /> {c.acRevealed ? `${t.ac} revelada` : `Revelar ${t.ac}`}
+          <Icon name="shield" size={18} /> {c.acRevealed ? p.acRevealed : p.revealAc}
         </button>
         {c.hpFormula ? (
           <button
             type="button"
             className={`${ui.btn} ${styles.iconBtn}`}
-            aria-label={`Tirar ${t.hp} de ${c.name}`}
+            aria-label={p.rollHpAria(names.primary)}
             onClick={() => void act(() => rollHp({ encounterId, combatantId: c._id }))}
           >
-            <Icon name="dice" size={18} /> Tirar {t.hp}
+            <Icon name="dice" size={18} /> {p.rollHp}
           </button>
         ) : null}
         <button
           type="button"
           className={`${ui.btn} ${ui.danger} ${styles.iconBtn}`}
-          aria-label={`Quitar ${c.name}`}
+          aria-label={p.removeAria(names.primary)}
           onClick={() => void act(() => removeCombatant({ combatantId: c._id }))}
         >
-          <Icon name="trash" size={18} /> Quitar
+          <Icon name="trash" size={18} /> {p.remove}
         </button>
       </div>
     </div>
@@ -476,6 +500,8 @@ function AddMonsters({
   const term = search.trim();
   const [shown, setShown] = useState(PICKER_PAGE);
   const t = useTerms();
+  const p = useCatalogPhrases();
+  const cp = useCharacterPhrases();
   const sort = t.lang === 'en' ? { lang: t.lang } : {};
   // Sin búsqueda: solo mi bestiario (6). Con búsqueda: bestiario y SRD juntos (12, con "Mostrar más").
   const res = useQuery(
@@ -498,27 +524,25 @@ function AddMonsters({
         quantity: qty,
         hidden: asHidden,
       });
-      setNote(
-        `${qty} × ${label} añadido${qty === 1 ? '' : 's'}${r.imported ? ' (importado a tu bestiario)' : ''}.`,
-      );
+      setNote(p.addedMonsters(qty, label, Boolean(r.imported)));
     } catch (e) {
-      onError(errorMessage(e));
+      onError(errorMessage(e, cp));
     }
   }
 
   return (
-    <section className={`${ui.frame} ${ui.stack}`} aria-label="Añadir monstruos">
+    <section className={`${ui.frame} ${ui.stack}`} aria-label={p.addMonsters}>
       <h2 className={ui.sectionTitle} style={{ margin: 0 }}>
-        Añadir monstruos
+        {p.addMonsters}
       </h2>
       <div className={styles.filters}>
         <label className={ui.field}>
-          Buscar
+          {p.search}
           <input
             className={ui.input}
             type="search"
             value={search}
-            placeholder="En tu bestiario y en el SRD"
+            placeholder={p.pickerPlaceholder}
             onChange={(e) => {
               setSearch(e.target.value);
               setShown(PICKER_PAGE);
@@ -526,7 +550,7 @@ function AddMonsters({
           />
         </label>
         <label className={ui.field}>
-          Cantidad
+          {p.quantity}
           <input
             className={`${ui.input} ${styles.qty}`}
             type="number"
@@ -539,7 +563,7 @@ function AddMonsters({
         </label>
       </div>
       <label className={ui.switchRow}>
-        <span>Añadir como ocultos</span>
+        <span>{p.addAsHidden}</span>
         <input
           type="checkbox"
           role="switch"
@@ -549,9 +573,9 @@ function AddMonsters({
         />
       </label>
       {full ? (
-        <p className={ui.hint}>El encuentro está lleno (25 combatientes).</p>
+        <p className={ui.hint}>{p.encounterFull}</p>
       ) : (
-        <p className={ui.meta}>Caben {room} más.</p>
+        <p className={ui.meta}>{p.roomFor(room)}</p>
       )}
       {note ? (
         <p role="status" className={ui.hint}>
@@ -560,29 +584,33 @@ function AddMonsters({
       ) : null}
       {res === undefined ? (
         <p role="status" className={ui.meta}>
-          Cargando…
+          {p.loading}
         </p>
       ) : res.items.length === 0 && term !== '' ? (
-        <p className={ui.text}>Ningún monstruo coincide.</p>
+        <p className={ui.text}>{p.noMonsterMatches}</p>
       ) : (
         <ul className={`${styles.rows} ${styles.scroll}`}>
           {res.items
-            .map((i) => ({ ...i, name: t.monster(i.name, i.nameEn, i.renamed).primary }))
+            .map((i) => {
+              const names = t.monster(i.name, i.nameEn, i.renamed);
+              return { ...i, names, name: names.primary };
+            })
             .map((m) => (
               <li key={`${m.source}-${m.id}`} className={styles.srdRow}>
                 <Token token={m.token} size={44} />
                 <span className={styles.cardText}>
-                  <span className={styles.cardName}>{m.name}</span>
+                  <DualName names={m.names} className={styles.cardName} />
                   <span className={ui.meta}>
-                    {m.type} · {t.cr} {m.cr} · {t.ac} {m.ac} · {t.hp} {m.hp}
+                    {monsterTypeLabel(m.type, t.lang)} · {t.cr} {m.cr} · {t.ac} {m.ac} · {t.hp}{' '}
+                    {m.hp}
                   </span>
                   <span className={styles.tags}>
                     <span className={`${styles.tag} ${m.source === 'own' ? styles.tagOwn : ''}`}>
-                      {m.source === 'own' ? 'Tu bestiario' : SRD_LABEL}
+                      {m.source === 'own' ? p.yourBestiary : SRD_LABEL}
                     </span>
                     {m.inBestiary ? (
                       <span className={`${styles.tag} ${styles.tagOwn}`}>
-                        Ya está en tu bestiario
+                        {p.alreadyInBestiary}
                       </span>
                     ) : null}
                   </span>
@@ -591,21 +619,21 @@ function AddMonsters({
                   type="button"
                   className={`${ui.btn} ${ui.primary}`}
                   disabled={full}
-                  aria-label={`Añadir ${m.name}${m.source === 'srd' ? ' (SRD)' : ''}`}
+                  aria-label={p.addAria(`${m.name}${m.source === 'srd' ? ' (SRD)' : ''}`)}
                   onClick={() => void add(m.id, m.name)}
                 >
-                  <Icon name="plus" size={18} /> Añadir
+                  <Icon name="plus" size={18} /> {p.add}
                 </button>
               </li>
             ))}
         </ul>
       )}
       {res !== undefined && term === '' ? (
-        <p className={ui.meta}>Escribe para buscar también en el SRD ({res.srdTotal} monstruos)</p>
+        <p className={ui.meta}>{p.typeToSearchSrd(res.srdTotal)}</p>
       ) : null}
       {res !== undefined && term !== '' && res.total > res.items.length ? (
         <button type="button" className={ui.btn} onClick={() => setShown((n) => n + PICKER_PAGE)}>
-          Mostrar más
+          {p.showMore}
         </button>
       ) : null}
     </section>

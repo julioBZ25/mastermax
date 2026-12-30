@@ -11,6 +11,7 @@ export const IMAGE_ERRORS = {
   size: 'La imagen pesa más de 5 MB.',
   small: 'La imagen es muy pequeña (mínimo 128×128).',
   decode: 'No se pudo leer la imagen.',
+  upload: 'No se pudo subir la imagen.',
 } as const;
 
 /** Comprueba tipo y peso antes de leer la imagen. Devuelve el mensaje de error o `null`. */
@@ -127,7 +128,7 @@ export async function uploadBlob(uploadUrl: string, blob: Blob): Promise<string>
     headers: { 'Content-Type': blob.type },
     body: blob,
   });
-  if (!res.ok) throw new Error('No se pudo subir la imagen.');
+  if (!res.ok) throw new Error(IMAGE_ERRORS.upload);
   const { storageId } = (await res.json()) as { storageId: string };
   return storageId;
 }

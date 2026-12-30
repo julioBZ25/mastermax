@@ -164,7 +164,7 @@
     "extraDamage": [
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "ácido"
      }
     ]
    },
@@ -257,7 +257,7 @@
     "extraDamage": [
      {
       "damage": "1d10",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
@@ -349,13 +349,13 @@
     "extraDamage": [
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
    {
     "name": "Aliento de fuego (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 18, todas las criaturas en una línea de 18 m de largo y 1,5 m de ancho. Fallo: 45 (10d8) de daño de fuego. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 18, todas las criaturas en una línea de 18 m de largo y 1,5 m de ancho. Fallo: 45 (10d8) de daño de fuego. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento somnífero",
@@ -450,13 +450,13 @@
     "extraDamage": [
      {
       "damage": "1d10",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
    {
     "name": "Aliento de relámpago (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 19, todas las criaturas en una línea de 27 m de largo y 1,5 m de ancho. Fallo: 55 (10d10) de daño de relámpago. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 19, todas las criaturas en una línea de 27 m de largo y 1,5 m de ancho. Fallo: 55 (10d10) de daño de relámpago. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento repulsor",
@@ -547,13 +547,13 @@
     "extraDamage": [
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "ácido"
      }
     ]
    },
    {
     "name": "Aliento ácido (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 18, todas las criaturas en una línea de 18 m de largo y 1,5 m de ancho. Fallo: 54 (12d8) de daño de ácido. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 18, todas las criaturas en una línea de 18 m de largo y 1,5 m de ancho. Fallo: 54 (12d8) de daño de ácido. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento ralentizador",
@@ -648,13 +648,13 @@
     "extraDamage": [
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
    {
     "name": "Aliento de fuego (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 21, todas las criaturas en un cono de 18 m. Fallo: 66 (12d10) de daño de fuego. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 21, todas las criaturas en un cono de 18 m. Fallo: 66 (12d10) de daño de fuego. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento debilitador",
@@ -751,7 +751,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -844,7 +844,7 @@
     "extraDamage": [
      {
       "damage": "2d4",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -937,13 +937,13 @@
     "extraDamage": [
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    },
    {
     "name": "Aliento gélido (recarga 5–6)",
-    "text": ". Tirada de salvación de Constitución: CD 20, todas las criaturas en un cono de 18 m. Fallo: 54 (12d8) de daño de frío. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Constitución: CD 20, todas las criaturas en un cono de 18 m. Fallo: 54 (12d8) de daño de frío. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento paralizante",
@@ -1037,7 +1037,7 @@
     "extraDamage": [
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    },
@@ -1133,7 +1133,7 @@
     "attackType": "melee",
     "bonus": 8,
     "damage": "2d8+5",
-    "damageType": "de"
+    "damageType": "trueno"
    },
    {
     "name": "Torbellino (recarga 4–6)",
@@ -1268,7 +1268,7 @@
     "extraDamage": [
      {
       "damage": "2d8",
-      "damageType": "de"
+      "damageType": "ácido"
      }
     ]
    },
@@ -1361,7 +1361,7 @@
     "extraDamage": [
      {
       "damage": "2d10",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
@@ -1454,13 +1454,13 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
    {
     "name": "Aliento de fuego (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 21, todas las criaturas en una línea de 27 m de largo y 1,5 m de ancho. Fallo: 58 (13d8) de daño de fuego. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 21, todas las criaturas en una línea de 27 m de largo y 1,5 m de ancho. Fallo: 58 (13d8) de daño de fuego. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento somnífero",
@@ -1555,13 +1555,13 @@
     "extraDamage": [
      {
       "damage": "2d8",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
    {
     "name": "Aliento de relámpago (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 23, todas las criaturas en una línea de 36 m de largo y 3 m de ancho. Fallo: 82 (15d10) de daño de relámpago. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 23, todas las criaturas en una línea de 36 m de largo y 3 m de ancho. Fallo: 82 (15d10) de daño de relámpago. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento repulsor",
@@ -1652,13 +1652,13 @@
     "extraDamage": [
      {
       "damage": "2d8",
-      "damageType": "de"
+      "damageType": "ácido"
      }
     ]
    },
    {
     "name": "Aliento ácido (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 22, todas las criaturas en una línea de 27 m de largo y 3 m de ancho. Fallo: 63 (14d8) de daño de ácido. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 22, todas las criaturas en una línea de 27 m de largo y 3 m de ancho. Fallo: 63 (14d8) de daño de ácido. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento ralentizador",
@@ -1753,13 +1753,13 @@
     "extraDamage": [
      {
       "damage": "2d8",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
    {
     "name": "Aliento de fuego (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 24, todas las criaturas en un cono de 27 m. Fallo: 71 (13d10) de daño de fuego. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 24, todas las criaturas en un cono de 27 m. Fallo: 71 (13d10) de daño de fuego. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento debilitador",
@@ -1856,7 +1856,7 @@
     "extraDamage": [
      {
       "damage": "3d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -1949,7 +1949,7 @@
     "extraDamage": [
      {
       "damage": "3d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -2042,13 +2042,13 @@
     "extraDamage": [
      {
       "damage": "2d8",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    },
    {
     "name": "Aliento gélido (recarga 5–6)",
-    "text": ". Tirada de salvación de Constitución: CD 24, todas las criaturas en un cono de 27 m. Fallo: 67 (15d8) de daño de frío. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Constitución: CD 24, todas las criaturas en un cono de 27 m. Fallo: 67 (15d8) de daño de frío. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento paralizante",
@@ -2143,7 +2143,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    },
@@ -2417,7 +2417,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "ácido"
      }
     ]
    },
@@ -2666,7 +2666,7 @@
     "attackType": "melee-or-ranged",
     "bonus": 9,
     "damage": "4d10+5",
-    "damageType": "de"
+    "damageType": "fuerza"
    },
    {
     "name": "Lanzamiento de conjuros",
@@ -2748,7 +2748,7 @@
     "extraDamage": [
      {
       "damage": "5d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -2762,7 +2762,7 @@
     "extraDamage": [
      {
       "damage": "6d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -2996,7 +2996,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    }
@@ -3187,11 +3187,11 @@
     "attackType": "melee",
     "bonus": 14,
     "damage": "3d8+8",
-    "damageType": "de",
+    "damageType": "fuerza",
     "extraDamage": [
      {
       "damage": "4d10",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
@@ -3201,11 +3201,11 @@
     "attackType": "melee",
     "bonus": 14,
     "damage": "3d6+8",
-    "damageType": "de",
+    "damageType": "fuerza",
     "extraDamage": [
      {
       "damage": "5d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    }
@@ -3436,7 +3436,7 @@
     "attackType": "ranged",
     "bonus": 5,
     "damage": "5d6",
-    "damageType": "de"
+    "damageType": "fuego"
    }
   ],
   "bonusActions": [],
@@ -3490,7 +3490,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -3684,7 +3684,7 @@
     "extraDamage": [
      {
       "damage": "2d10",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
@@ -3876,7 +3876,7 @@
     "extraDamage": [
      {
       "damage": "1d4",
-      "damageType": "de"
+      "damageType": "ácido"
      }
     ]
    },
@@ -3958,7 +3958,7 @@
     "attackType": "melee",
     "bonus": 5,
     "damage": "4d6+3",
-    "damageType": "de"
+    "damageType": "ácido"
    }
   ],
   "bonusActions": [],
@@ -4142,7 +4142,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
@@ -4288,7 +4288,7 @@
     "extraDamage": [
      {
       "damage": "4d8",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -4429,7 +4429,7 @@
    },
    {
     "name": "Aliento de relámpago (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 12, todas las criaturas en una línea de 12 m de largo y 1,5 m de ancho. Fallo: 16 (3d10) de daño de relámpago. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 12, todas las criaturas en una línea de 12 m de largo y 1,5 m de ancho. Fallo: 16 (3d10) de daño de relámpago. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento repulsor",
@@ -4483,7 +4483,7 @@
    },
    {
     "name": "Garra",
-    "text": ". Tirada de ataque cuerpo a cuerpo: +5, alcance 1,5 m. Acierto: 5 (1d4 + 3) de daño cortante. Si el objetivo es una criatura Grande o más pequeña, tendrá el estado de derribada.",
+    "text": "Tirada de ataque cuerpo a cuerpo: +5, alcance 1,5 m. Acierto: 5 (1d4 + 3) de daño cortante. Si el objetivo es una criatura Grande o más pequeña, tendrá el estado de derribada.",
     "attackType": "melee",
     "bonus": 5,
     "damage": "1d4+3",
@@ -4491,7 +4491,7 @@
    },
    {
     "name": "Mordisco",
-    "text": ". Tirada de ataque cuerpo a cuerpo: +5, alcance 1,5 m. Acierto: 7 (1d8 + 3) de daño perforante.",
+    "text": "Tirada de ataque cuerpo a cuerpo: +5, alcance 1,5 m. Acierto: 7 (1d8 + 3) de daño perforante.",
     "attackType": "melee",
     "bonus": 5,
     "damage": "1d8+3",
@@ -5196,7 +5196,7 @@
     "extraDamage": [
      {
       "damage": "1d12",
-      "damageType": "de"
+      "damageType": "ácido"
      }
     ]
    }
@@ -5342,7 +5342,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "trueno"
      }
     ]
    },
@@ -5352,7 +5352,7 @@
     "attackType": "ranged",
     "bonus": 12,
     "damage": "3d6+8",
-    "damageType": "de"
+    "damageType": "trueno"
    },
    {
     "name": "Lanzamiento de conjuros",
@@ -5581,7 +5581,7 @@
    },
    {
     "name": "Aliento ácido (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 11, todas las criaturas en una línea de 6 m de largo y 1,5 m de ancho. Fallo: 18 (4d8) de daño de ácido. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 11, todas las criaturas en una línea de 6 m de largo y 1,5 m de ancho. Fallo: 18 (4d8) de daño de ácido. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento ralentizador",
@@ -6281,7 +6281,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
@@ -6291,7 +6291,7 @@
     "attackType": "ranged",
     "bonus": 9,
     "damage": "3d8",
-    "damageType": "de"
+    "damageType": "trueno"
    },
    {
     "name": "Crear torbellino",
@@ -6494,7 +6494,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -6629,7 +6629,7 @@
     "attackType": "ranged",
     "bonus": 6,
     "damage": "3d6+3",
-    "damageType": "de"
+    "damageType": "veneno"
    },
    {
     "name": "Pata delantera",
@@ -6700,7 +6700,7 @@
     "extraDamage": [
      {
       "damage": "1d4",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -7071,7 +7071,7 @@
     "extraDamage": [
      {
       "damage": "2d12",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -7081,7 +7081,7 @@
     "attackType": "ranged",
     "bonus": 8,
     "damage": "7d6",
-    "damageType": "de"
+    "damageType": "fuego"
    },
    {
     "name": "Lanzamiento de conjuros",
@@ -7135,7 +7135,7 @@
    },
    {
     "name": "Colmillos",
-    "text": ". Tirada de ataque cuerpo a cuerpo: +8, alcance 1,5 m. Acierto: 15 (2d8 + 6) de daño perforante. Si el objetivo es una criatura Enorme o más pequeña y el elefante recorre al menos 6 m en línea recta hacia ella justo antes de acertarle, tendrá el estado de derribada.",
+    "text": "Tirada de ataque cuerpo a cuerpo: +8, alcance 1,5 m. Acierto: 15 (2d8 + 6) de daño perforante. Si el objetivo es una criatura Enorme o más pequeña y el elefante recorre al menos 6 m en línea recta hacia ella justo antes de acertarle, tendrá el estado de derribada.",
     "attackType": "melee",
     "bonus": 8,
     "damage": "2d8+6",
@@ -7368,7 +7368,7 @@
     "extraDamage": [
      {
       "damage": "1d4",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -7535,7 +7535,7 @@
     "attackType": "melee",
     "bonus": 6,
     "damage": "2d6+3",
-    "damageType": "de"
+    "damageType": "fuego"
    }
   ],
   "bonusActions": [],
@@ -7599,7 +7599,7 @@
     "extraDamage": [
      {
       "damage": "3d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -7613,7 +7613,7 @@
     "extraDamage": [
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    }
@@ -7704,7 +7704,7 @@
     "extraDamage": [
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    }
@@ -7761,7 +7761,7 @@
     "attackType": "melee",
     "bonus": 4,
     "damage": "2d4",
-    "damageType": "de"
+    "damageType": "veneno"
    }
   ],
   "bonusActions": [],
@@ -7882,7 +7882,7 @@
     "extraDamage": [
      {
       "damage": "2d8",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    },
@@ -7896,7 +7896,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    }
@@ -8036,7 +8036,7 @@
     "attackType": "melee",
     "bonus": 4,
     "damage": "3d6+2",
-    "damageType": "de"
+    "damageType": "ácido"
    },
    {
     "name": "Absorber",
@@ -9404,7 +9404,7 @@
     "extraDamage": [
      {
       "damage": "2d10",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -9602,7 +9602,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -9671,7 +9671,7 @@
     "extraDamage": [
      {
       "damage": "2d4",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -9731,7 +9731,7 @@
     "extraDamage": [
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -9849,7 +9849,7 @@
     "extraDamage": [
      {
       "damage": "2d4",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -9960,7 +9960,7 @@
     "extraDamage": [
      {
       "damage": "2d4",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -10576,7 +10576,7 @@
    },
    {
     "name": "Aliento de fuego (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 13, todas las criaturas en un cono de 4,5 m. Fallo: 22 (4d10) de daño de fuego. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 13, todas las criaturas en un cono de 4,5 m. Fallo: 22 (4d10) de daño de fuego. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento debilitador",
@@ -10714,7 +10714,7 @@
     "attackType": "melee",
     "bonus": 3,
     "damage": "2d8+1",
-    "damageType": "de"
+    "damageType": "ácido"
    }
   ],
   "bonusActions": [],
@@ -10784,7 +10784,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -10861,7 +10861,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -11227,7 +11227,7 @@
     "extraDamage": [
      {
       "damage": "4d10",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -11301,13 +11301,7 @@
     "attackType": "melee",
     "bonus": 7,
     "damage": "1d4+4",
-    "damageType": "cortante",
-    "extraDamage": [
-     {
-      "damage": "2d6",
-      "damageType": "del"
-     }
-    ]
+    "damageType": "cortante"
    },
    {
     "name": "Aliento de dragón (recarga 5–6)",
@@ -11483,7 +11477,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -11572,7 +11566,7 @@
     "extraDamage": [
      {
       "damage": "2d8",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -11824,7 +11818,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -11838,7 +11832,7 @@
     "extraDamage": [
      {
       "damage": "2d4",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -11907,7 +11901,7 @@
     "extraDamage": [
      {
       "damage": "3d4",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -12049,7 +12043,7 @@
     "extraDamage": [
      {
       "damage": "2d8",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -12059,7 +12053,7 @@
     "attackType": "ranged",
     "bonus": 8,
     "damage": "5d8+4",
-    "damageType": "de"
+    "damageType": "fuego"
    },
    {
     "name": "Cola infernal",
@@ -12325,7 +12319,7 @@
     "extraDamage": [
      {
       "damage": "4d8",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    },
@@ -12339,7 +12333,7 @@
     "extraDamage": [
      {
       "damage": "3d6",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    },
@@ -12412,7 +12406,7 @@
     "extraDamage": [
      {
       "damage": "1d4",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    },
@@ -12488,7 +12482,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -12649,7 +12643,7 @@
     "attackType": "melee",
     "bonus": 7,
     "damage": "2d6+4",
-    "damageType": "de"
+    "damageType": "fuerza"
    },
    {
     "name": "Vórtice",
@@ -12735,7 +12729,7 @@
     "extraDamage": [
      {
       "damage": "3d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -12745,7 +12739,7 @@
     "attackType": "ranged",
     "bonus": 10,
     "damage": "8d8",
-    "damageType": "de"
+    "damageType": "fuego"
    },
    {
     "name": "Aliento venenoso (recarga 6)",
@@ -13237,7 +13231,7 @@
     "attackType": "melee",
     "bonus": 2,
     "damage": "1d4",
-    "damageType": "de"
+    "damageType": "veneno"
    }
   ],
   "bonusActions": [],
@@ -13318,7 +13312,7 @@
     "attackType": "melee-or-ranged",
     "bonus": 12,
     "damage": "4d12+5",
-    "damageType": "de"
+    "damageType": "fuerza"
    },
    {
     "name": "Toque paralizante",
@@ -13326,7 +13320,7 @@
     "attackType": "melee",
     "bonus": 12,
     "damage": "3d6+5",
-    "damageType": "de"
+    "damageType": "frío"
    },
    {
     "name": "Lanzamiento de conjuros",
@@ -13526,7 +13520,7 @@
     "attackType": "melee-or-ranged",
     "bonus": 6,
     "damage": "3d8+3",
-    "damageType": "de"
+    "damageType": "fuerza"
    },
    {
     "name": "Lanzamiento de conjuros",
@@ -13607,7 +13601,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -13670,7 +13664,7 @@
     "attackType": "melee",
     "bonus": 4,
     "damage": "2d4+2",
-    "damageType": "de"
+    "damageType": "fuego"
    }
   ],
   "bonusActions": [
@@ -14019,7 +14013,7 @@
     "extraDamage": [
      {
       "damage": "4d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -14029,7 +14023,7 @@
     "attackType": "ranged",
     "bonus": 5,
     "damage": "2d8+2",
-    "damageType": "de"
+    "damageType": "veneno"
    }
   ],
   "bonusActions": [
@@ -14093,7 +14087,7 @@
     "extraDamage": [
      {
       "damage": "1d4",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    }
@@ -14237,7 +14231,7 @@
      },
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "ácido"
      }
     ]
    },
@@ -14251,7 +14245,7 @@
     "extraDamage": [
      {
       "damage": "1d8",
-      "damageType": "de"
+      "damageType": "ácido"
      }
     ]
    }
@@ -14737,7 +14731,7 @@
     "extraDamage": [
      {
       "damage": "2d10",
-      "damageType": "de"
+      "damageType": "fuerza"
      }
     ]
    },
@@ -14903,7 +14897,7 @@
     "extraDamage": [
      {
       "damage": "3d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -15036,7 +15030,7 @@
     "attackType": "melee",
     "bonus": 4,
     "damage": "3d6+2",
-    "damageType": "de"
+    "damageType": "ácido"
    }
   ],
   "bonusActions": [],
@@ -15219,7 +15213,7 @@
   "actions": [
    {
     "name": "Golpe",
-    "text": "Tirada de ataque cuerpo a cuerpo: +6, alcance 1,5 m. Acierto: 13 (2d8 + 4) de daño contundente.\nAnimales",
+    "text": "Tirada de ataque cuerpo a cuerpo: +6, alcance 1,5 m. Acierto: 13 (2d8 + 4) de daño contundente.",
     "attackType": "melee",
     "bonus": 6,
     "damage": "2d8+4",
@@ -15678,7 +15672,7 @@
     "extraDamage": [
      {
       "damage": "2d8",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -15965,11 +15959,11 @@
     "attackType": "melee",
     "bonus": 14,
     "damage": "4d6+8",
-    "damageType": "de",
+    "damageType": "fuerza",
     "extraDamage": [
      {
       "damage": "6d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -15983,7 +15977,7 @@
     "extraDamage": [
      {
       "damage": "6d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -16583,7 +16577,7 @@
     "extraDamage": [
      {
       "damage": "10d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -16924,7 +16918,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -17051,7 +17045,7 @@
     "extraDamage": [
      {
       "damage": "4d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    }
@@ -17584,7 +17578,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -17699,7 +17693,7 @@
     "attackType": "melee",
     "bonus": 2,
     "damage": "1d6",
-    "damageType": "de"
+    "damageType": "veneno"
    }
   ],
   "bonusActions": [],
@@ -18039,7 +18033,7 @@
     "extraDamage": [
      {
       "damage": "2d4",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
@@ -18125,7 +18119,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "fuerza"
      }
     ]
    }
@@ -18246,7 +18240,7 @@
    },
    {
     "name": "Aliento gélido (recarga 5–6)",
-    "text": ". Tirada de salvación de Constitución: CD 13, todas las criaturas en un cono de 4,5 m. Fallo: 18 (4d8) de daño de frío. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Constitución: CD 13, todas las criaturas en un cono de 4,5 m. Fallo: 18 (4d8) de daño de frío. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento paralizante",
@@ -18817,7 +18811,7 @@
     "attackType": "melee",
     "bonus": 4,
     "damage": "1d4",
-    "damageType": "de"
+    "damageType": "veneno"
    }
   ],
   "bonusActions": [],
@@ -18890,7 +18884,7 @@
     "extraDamage": [
      {
       "damage": "4d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -19022,7 +19016,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -19036,7 +19030,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -19112,7 +19106,7 @@
     "extraDamage": [
      {
       "damage": "1d4",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -19322,7 +19316,7 @@
     "extraDamage": [
      {
       "damage": "2d8",
-      "damageType": "de"
+      "damageType": "fuerza"
      }
     ]
    },
@@ -19332,7 +19326,7 @@
     "attackType": "ranged",
     "bonus": 9,
     "damage": "4d10",
-    "damageType": "de"
+    "damageType": "fuerza"
    }
   ],
   "bonusActions": [
@@ -19410,7 +19404,7 @@
     "extraDamage": [
      {
       "damage": "3d8",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
@@ -19420,7 +19414,7 @@
     "attackType": "ranged",
     "bonus": 14,
     "damage": "2d12+9",
-    "damageType": "de"
+    "damageType": "relámpago"
    },
    {
     "name": "Lanzamiento de conjuros",
@@ -19731,11 +19725,11 @@
     "attackType": "melee",
     "bonus": 3,
     "damage": "2d4+1",
-    "damageType": "de",
+    "damageType": "veneno",
     "extraDamage": [
      {
       "damage": "1d4+1",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -20045,7 +20039,7 @@
      },
      {
       "damage": "3d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -21099,7 +21093,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    }
@@ -21239,7 +21233,7 @@
     "extraDamage": [
      {
       "damage": "3d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -22128,7 +22122,7 @@
     "extraDamage": [
      {
       "damage": "1d4",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    },
@@ -22307,7 +22301,7 @@
     "attackType": "melee",
     "bonus": 4,
     "damage": "2d8+2",
-    "damageType": "de"
+    "damageType": "relámpago"
    }
   ],
   "bonusActions": [
@@ -22623,7 +22617,7 @@
     "extraDamage": [
      {
       "damage": "7d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -22783,7 +22777,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "ácido"
      }
     ]
    },
@@ -22852,7 +22846,7 @@
     "extraDamage": [
      {
       "damage": "1d10",
-      "damageType": "de"
+      "damageType": "relámpago"
      }
     ]
    },
@@ -22921,7 +22915,7 @@
    },
    {
     "name": "Aliento de fuego (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 14, todas las criaturas en una línea de 12 m de largo y 1,5 m de ancho. Fallo: 38 (11d6) de daño de fuego. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 14, todas las criaturas en una línea de 12 m de largo y 1,5 m de ancho. Fallo: 38 (11d6) de daño de fuego. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento somnífero",
@@ -22993,7 +22987,7 @@
    },
    {
     "name": "Aliento de relámpago (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 15, todas las criaturas en una línea de 18 m de largo y 1,5 m de ancho. Fallo: 49 (9d10) de daño de relámpago. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 15, todas las criaturas en una línea de 18 m de largo y 1,5 m de ancho. Fallo: 49 (9d10) de daño de relámpago. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento repulsor",
@@ -23132,7 +23126,7 @@
    },
    {
     "name": "Aliento de fuego (recarga 5–6)",
-    "text": ". Tirada de salvación de Destreza: CD 17, todas las criaturas en un cono de 9 m. Fallo: 55 (10d10) de daño de fuego. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Destreza: CD 17, todas las criaturas en un cono de 9 m. Fallo: 55 (10d10) de daño de fuego. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento debilitador",
@@ -23206,7 +23200,7 @@
     "extraDamage": [
      {
       "damage": "2d6",
-      "damageType": "de"
+      "damageType": "veneno"
      }
     ]
    },
@@ -23275,7 +23269,7 @@
     "extraDamage": [
      {
       "damage": "1d6",
-      "damageType": "de"
+      "damageType": "fuego"
      }
     ]
    },
@@ -23344,7 +23338,7 @@
    },
    {
     "name": "Aliento gélido (recarga 5–6)",
-    "text": ". Tirada de salvación de Constitución: CD 17, todas las criaturas en un cono de 9 m. Fallo: 49 (11d8) de daño de frío. Éxito: la mitad del daño."
+    "text": "Tirada de salvación de Constitución: CD 17, todas las criaturas en un cono de 9 m. Fallo: 49 (11d8) de daño de frío. Éxito: la mitad del daño."
    },
    {
     "name": "Aliento paralizante",
@@ -23416,7 +23410,7 @@
     "extraDamage": [
      {
       "damage": "1d4",
-      "damageType": "de"
+      "damageType": "frío"
      }
     ]
    },

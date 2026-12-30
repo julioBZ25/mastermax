@@ -8,13 +8,21 @@ import {
   DICE_RE,
   RESOLUTIONS,
   SCHOOLS,
-  levelLabel,
+  levelName,
 } from '../../content/catalog';
+import {
+  CATALOG_PHRASES,
+  spellValueLabel,
+  storedSpellValue,
+  useCatalogPhrases,
+  type CatalogPhrases,
+} from '../../content/phrases/catalog';
 import { useTerms } from '../../content/terms';
 import { SelectOrOther } from '../../ui/SelectOrOther';
 import ui from '../../ui/ui.module.css';
 import styles from './catalog.module.css';
 import { BackLink, Loading, errorText } from './shared';
+import { toFeet } from '../../content/distance';
 
 type Draft = {
   name: string;
@@ -55,40 +63,51 @@ const EMPTY: Draft = {
 };
 
 /** Validación local (el servidor vuelve a validar, §9.2). Devuelve un mensaje o null. */
-export function validateDraft(d: Draft): string | null {
-  if (d.name.trim() === '') return 'El nombre es obligatorio.';
+export function validateDraft(d: Draft, p: CatalogPhrases = CATALOG_PHRASES.es): string | null {
+  if (d.name.trim() === '') return p.errName;
   const level = Number(d.level);
-  if (!Number.isInteger(level) || level < 0 || level > 9)
-    return 'El nivel debe estar entre 0 (truco) y 9.';
-  for (const [label, v] of [
-    ['El tiempo de lanzamiento', d.time],
-    ['El alcance', d.range],
-    ['Los componentes', d.components],
-    ['La duración', d.duration],
-  ] as const) {
-    if (v.trim() === '') return `${label} es obligatorio.`;
+  if (!Number.isInteger(level) || level < 0 || level > 9) return p.errLevel;
+  for (const field of ['time', 'range', 'components', 'duration'] as const) {
+    if (d[field].trim() === '') return p.errRequired(field);
   }
   const dice = d.damage.replace(/\s+/g, '').toLowerCase();
-  if (dice !== '' && !DICE_RE.test(dice))
-    return 'Los dados de daño deben tener el formato 2d6 o 1d10+3.';
-  if (d.damageType.trim() !== '' && dice === '')
-    return 'Indica los dados de daño o quita el tipo de daño.';
+  if (dice !== '' && !DICE_RE.test(dice)) return p.errDiceFormat;
+  if (d.damageType.trim() !== '' && dice === '') return p.errDamageWithoutDice;
   return null;
 }
 
-function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
+const CONVERTED = ['time', 'range', 'components', 'duration', 'scaling', 'description'] as const;
+
+/**
+ * Los valores conocidos se editan en el idioma de los términos (se guardan en español), y las
+ * distancias en pies.
+ */
+function shownDraft(d: Draft, lang: 'es' | 'en'): Draft {
+  const shown = {
+    ...d,
+    time: spellValueLabel(d.time, lang),
+    range: spellValueLabel(d.range, lang),
+    duration: spellValueLabel(d.duration, lang),
+  };
+  for (const field of CONVERTED) shown[field] = toFeet(shown[field], lang);
+  return shown;
+}
+
+function Form({ stored, spellId }: { stored: Draft; spellId?: string }) {
   const create = useMutation(api.spells.createCustom);
   const update = useMutation(api.spells.updateCustom);
   const navigate = useNavigate();
-  const [d, setD] = useState<Draft>(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const t = useTerms();
+  const p = useCatalogPhrases();
+  const [initial] = useState(() => shownDraft(stored, p.lang));
+  const [d, setD] = useState<Draft>(initial);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const problem = validateDraft(d);
+    const problem = validateDraft(d, p);
     if (problem) {
       setError(problem);
       return;
@@ -97,23 +116,30 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
     setError(null);
     // Sin el argumento el servidor conserva lo que haya; vacío lo borra.
     const nameEn = d.nameEn.trim();
+    // Un campo sin tocar se guarda exactamente como estaba (de eso depende el inglés).
+    const saved = (field: (typeof CONVERTED)[number]) =>
+      d[field] === initial[field]
+        ? stored[field]
+        : field === 'time' || field === 'range' || field === 'duration'
+          ? storedSpellValue(d[field].trim())
+          : d[field].trim();
     const args = {
       name: d.name.trim(),
       ...(nameEn !== '' || initial.nameEn !== '' ? { nameEn } : {}),
       level: Number(d.level),
       school: d.school,
-      time: d.time.trim(),
-      range: d.range.trim(),
-      components: d.components.trim(),
-      duration: d.duration.trim(),
+      time: saved('time'),
+      range: saved('range'),
+      components: saved('components'),
+      duration: saved('duration'),
       concentration: d.concentration,
       ritual: d.ritual,
       resolution: d.resolution,
       saveAbility: d.resolution === 'save' ? d.saveAbility : undefined,
       damage: d.damage.trim() === '' ? undefined : d.damage.trim(),
       damageType: d.damageType.trim() === '' ? undefined : d.damageType.trim(),
-      scaling: d.scaling.trim() === '' ? undefined : d.scaling.trim(),
-      description: d.description.trim(),
+      scaling: d.scaling.trim() === '' ? undefined : saved('scaling'),
+      description: saved('description'),
     };
     try {
       const id = spellId
@@ -121,7 +147,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
         : await create(args);
       navigate(`/catalogo/conjuros/propio/${id}`, { replace: true });
     } catch (err) {
-      setError(errorText(err, 'No pudimos guardar el conjuro. Inténtalo de nuevo.'));
+      setError(errorText(err, p.saveSpellError));
     } finally {
       setBusy(false);
     }
@@ -132,11 +158,11 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
       className={`${ui.frame} ${ui.stack}`}
       onSubmit={onSubmit}
       noValidate
-      aria-label="Conjuro propio"
+      aria-label={p.ownSpellForm}
     >
-      <h1 className={ui.title}>{spellId ? 'Editar conjuro' : 'Nuevo conjuro'}</h1>
+      <h1 className={ui.title}>{spellId ? p.editSpell : p.newSpell}</h1>
       <label className={ui.field}>
-        Nombre
+        {p.name}
         <input
           className={ui.input}
           value={d.name}
@@ -145,19 +171,19 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
         />
       </label>
       <label className={ui.field}>
-        Nombre en inglés
+        {p.englishName}
         <input
           className={ui.input}
           value={d.nameEn}
           maxLength={120}
-          placeholder="Opcional"
+          placeholder={p.optional}
           lang="en"
           onChange={(e) => set('nameEn', e.target.value)}
         />
       </label>
       <div className={styles.grid2}>
         <label className={ui.field}>
-          Nivel
+          {t.level}
           <select
             className={ui.input}
             value={d.level}
@@ -165,13 +191,13 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
           >
             {Array.from({ length: 10 }, (_, i) => (
               <option key={i} value={i}>
-                {levelLabel(i)}
+                {levelName(i, t)}
               </option>
             ))}
           </select>
         </label>
         <label className={ui.field}>
-          Escuela
+          {t.schoolLabel}
           <select
             className={ui.input}
             value={d.school}
@@ -185,7 +211,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
           </select>
         </label>
         <label className={ui.field}>
-          Tiempo de lanzamiento
+          {t.castingTime}
           <input
             className={ui.input}
             value={d.time}
@@ -194,27 +220,27 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
           />
         </label>
         <label className={ui.field}>
-          Alcance
+          {t.range}
           <input
             className={ui.input}
             value={d.range}
             maxLength={120}
-            placeholder="18 m"
+            placeholder={p.rangePlaceholder}
             onChange={(e) => set('range', e.target.value)}
           />
         </label>
         <label className={ui.field}>
-          Componentes
+          {t.components}
           <input
             className={ui.input}
             value={d.components}
             maxLength={120}
-            placeholder="V, S, M (una pizca de sal)"
+            placeholder={p.componentsPlaceholder}
             onChange={(e) => set('components', e.target.value)}
           />
         </label>
         <label className={ui.field}>
-          Duración
+          {t.duration}
           <input
             className={ui.input}
             value={d.duration}
@@ -229,7 +255,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
           checked={d.concentration}
           onChange={(e) => set('concentration', e.target.checked)}
         />
-        Concentración
+        {t.concentration}
       </label>
       <label className={styles.check}>
         <input
@@ -237,11 +263,11 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
           checked={d.ritual}
           onChange={(e) => set('ritual', e.target.checked)}
         />
-        Ritual
+        {t.ritual}
       </label>
       <div className={styles.grid2}>
         <label className={ui.field}>
-          Cómo se resuelve
+          {p.resolutionLabel}
           <select
             className={ui.input}
             value={d.resolution}
@@ -249,14 +275,14 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
           >
             {RESOLUTIONS.map((r) => (
               <option key={r.value} value={r.value}>
-                {r.label}
+                {p.resolutionOption(r.value)}
               </option>
             ))}
           </select>
         </label>
         {d.resolution === 'save' ? (
           <label className={ui.field}>
-            Salvación de
+            {p.saveOfLabel}
             <select
               className={ui.input}
               value={d.saveAbility}
@@ -271,7 +297,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
           </label>
         ) : null}
         <label className={ui.field}>
-          Dados de daño
+          {p.damageDice}
           <input
             className={ui.input}
             value={d.damage}
@@ -282,10 +308,10 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
           />
         </label>
         <SelectOrOther
-          label="Tipo de daño"
-          otherLabel="Escribe el tipo de daño"
-          emptyLabel="Sin tipo"
-          otherOptionLabel="Otro…"
+          label={t.damageTypeLabel}
+          otherLabel={p.typeDamage}
+          emptyLabel={p.noType}
+          otherOptionLabel={p.otherType}
           ignoreCase
           options={DAMAGE_TYPES}
           labelOf={t.damageType}
@@ -295,7 +321,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
         />
       </div>
       <label className={ui.field}>
-        Con niveles superiores (escalado)
+        {p.higherLevelsField}
         <textarea
           className={`${ui.input} ${styles.textarea}`}
           value={d.scaling}
@@ -303,7 +329,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
         />
       </label>
       <label className={ui.field}>
-        Descripción
+        {p.description}
         <textarea
           className={`${ui.input} ${styles.textarea}`}
           value={d.description}
@@ -317,7 +343,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
       ) : null}
       <div className={ui.row}>
         <button type="submit" className={`${ui.btn} ${ui.primary}`} disabled={busy}>
-          {busy ? 'Guardando…' : 'Guardar conjuro'}
+          {busy ? p.saving : p.saveSpell}
         </button>
       </div>
     </form>
@@ -326,6 +352,7 @@ function Form({ initial, spellId }: { initial: Draft; spellId?: string }) {
 
 export function SpellFormPage() {
   const { id } = useParams();
+  const p = useCatalogPhrases();
   const editing = id !== undefined;
   const spell = useQuery(api.catalog.getSpell, editing ? { source: 'custom', id } : 'skip');
   return (
@@ -333,17 +360,17 @@ export function SpellFormPage() {
       <div className={styles.wide}>
         <BackLink />
         {!editing ? (
-          <Form initial={EMPTY} />
+          <Form stored={EMPTY} />
         ) : spell === undefined ? (
           <Loading />
         ) : spell === null ? (
           <p role="alert" className={ui.error}>
-            No encontramos este conjuro.
+            {p.spellNotFound}
           </p>
         ) : (
           <Form
             spellId={spell.id}
-            initial={{
+            stored={{
               name: spell.nameEs,
               nameEn: spell.nameEn ?? '',
               level: String(spell.level),

@@ -1,5 +1,6 @@
 import type { FunctionReturnType } from 'convex/server';
 import type { api } from '../../convex/_generated/api';
+import { COMBAT_PHRASES } from '../content/phrases/combat';
 import { ES_TERMS, type Terms } from '../content/terms';
 
 /** Lo que `combat.masterView` entrega al Master (ESPECIFICACION §10.3). */
@@ -78,25 +79,24 @@ export const moveBy = <T>(ids: readonly T[], id: T, delta: -1 | 1): T[] =>
 export const sameOrder = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((x, i) => x === b[i]);
 
-export const roundsText = (n: number) => `${n} ${n === 1 ? 'ronda' : 'rondas'}`;
-
 /** Cuándo termina un estado, en una frase corta (§6.4). Vacío si no tiene límite. */
 export function durationText(
   d: Cond['duration'],
   nameOf: (id: string) => string,
   terms: Terms = ES_TERMS,
 ): string {
+  const p = COMBAT_PHRASES[terms.lang];
   switch (d.kind) {
     case 'none':
       return '';
     case 'rounds':
-      return roundsText(d.n);
+      return p.rounds(d.n);
     case 'untilStartOfTurn':
-      return `hasta el inicio del turno de ${nameOf(d.combatantId)}`;
+      return p.untilStartOf(nameOf(d.combatantId));
     case 'untilEndOfTurn':
-      return `hasta el final del turno de ${nameOf(d.combatantId)}`;
+      return p.untilEndOf(nameOf(d.combatantId));
     case 'untilSave':
-      return `hasta superar salvación de ${terms.abilityShort(d.ability)} ${terms.dc} ${d.dc}`;
+      return p.untilSaveOf(terms.abilityShort(d.ability), d.dc);
   }
 }
 

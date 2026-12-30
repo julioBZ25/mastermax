@@ -14,6 +14,7 @@ import { firstInOrder } from '../../rules/turns';
 import { MSG, fail } from '../access';
 import { MAX_COMBATANTS_PER_ENCOUNTER } from '../limits';
 import { pcSnapshot, snapshotFor } from '../combatants';
+import { combatantNameEn } from '../monster';
 import {
   allActiveConditions,
   combatantsOf,
@@ -26,7 +27,6 @@ import {
 import { d20Args, describeD20, resolveD20 } from './d20';
 import { rng } from './rng';
 import {
-  SOURCE_TEXT,
   isSkipped,
   orderOf,
   pub,
@@ -35,6 +35,7 @@ import {
   turnEntries,
   type Combatant,
 } from './state';
+import { SOURCE_BI, bi, joinBi, nameOf, type Bi } from './text';
 import { CombatTx } from './tx';
 import { passTurn, startTurn, turnTexts, type TurnLog } from './turns';
 
@@ -167,7 +168,7 @@ export async function startCombatAction(
   }
 
   // Los monstruos tiran solos.
-  const rolled: string[] = [];
+  const rolled: Bi[] = [];
   const groupTotals = new Map<string, number>();
   for (const m of existing.filter((c) => c.kind === 'monster')) {
     const key = m.monsterId;
@@ -177,7 +178,8 @@ export async function startCombatAction(
       if (args.groupMonsters === true && key !== undefined) groupTotals.set(key, total);
     }
     await tx.patch('combatants', m._id, { initiative: total });
-    rolled.push(`${m.name} ${total}`);
+    const who = nameOf(m);
+    rolled.push(bi(`${who.es} ${total}`, `${who.en} ${total}`));
   }
 
   await tx.patch('encounters', encounter._id, {
@@ -186,11 +188,19 @@ export async function startCombatAction(
     sessionId: session._id,
     currentCombatantId: undefined,
   });
+  const list = joinBi(rolled, ', ');
+  const joined = characters.length;
   const eventId = await tx.log({
     type: 'combat_started',
     payload: { characterIds, groupMonsters: args.groupMonsters === true },
-    publicText: 'Comienza el combate. Tira tu iniciativa.',
-    privateText: `Comienza el combate. Entran ${characters.length} personajes. Iniciativa de los monstruos: ${rolled.join(', ') || 'ninguno'}.`,
+    publicText: bi(
+      'Comienza el combate. Tira tu iniciativa.',
+      'Combat begins. Roll your Initiative.',
+    ),
+    privateText: bi(
+      `Comienza el combate. Entran ${joined} personajes. Iniciativa de los monstruos: ${list.es || 'ninguno'}.`,
+      `Combat begins. ${joined} ${joined === 1 ? 'character joins' : 'characters join'}. Monster Initiative: ${list.en || 'none'}.`,
+    ),
   });
   return { eventId };
 }
@@ -220,12 +230,23 @@ export async function rollInitiativeAction(
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   await clearOverrides(tx, await combatantsOf(ctx, c.encounterId));
   await tx.patch('combatants', c._id, { initiative: total });
+  const who = nameOf(c);
+  const text = bi(
+    `${who.es} saca ${total} de iniciativa`,
+    `${who.en} rolls ${total} for Initiative`,
+  );
+  const die = describeD20(d20);
+  const mod = `${c.initMod >= 0 ? '+' : '−'}${Math.abs(c.initMod)}`;
+  const origin = SOURCE_BI[d20.source];
   const eventId = await tx.log({
     type: 'initiative',
     subjectCombatantId: c._id,
     payload: { combatantId: c._id, source: d20.source, rolls: d20.rolls, kept: d20.kept, total },
-    publicText: pub(c, `${c.name} saca ${total} de iniciativa.`),
-    privateText: `${c.name} saca ${total} de iniciativa (d20 ${describeD20(d20)} ${c.initMod >= 0 ? '+' : '−'}${Math.abs(c.initMod)}; ${SOURCE_TEXT[d20.source]}).`,
+    publicText: pub(c, bi(`${text.es}.`, `${text.en}.`)),
+    privateText: bi(
+      `${text.es} (d20 ${die.es} ${mod}; ${origin.es}).`,
+      `${text.en} (d20 ${die.en} ${mod}; ${origin.en}).`,
+    ),
   });
   return { eventId, total, kept: d20.kept };
 }
@@ -251,12 +272,17 @@ export async function setInitiativeAction(
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   await clearOverrides(tx, await combatantsOf(ctx, c.encounterId));
   await tx.patch('combatants', c._id, { initiative: args.initiative });
+  const who = nameOf(c);
+  const text = bi(
+    `El Master fija la iniciativa de ${who.es} en ${args.initiative}.`,
+    `The Master sets ${who.en}'s Initiative to ${args.initiative}.`,
+  );
   const eventId = await tx.log({
     type: 'initiative_set',
     subjectCombatantId: c._id,
     payload: { combatantId: c._id, initiative: args.initiative },
-    publicText: pub(c, `El Master fija la iniciativa de ${c.name} en ${args.initiative}.`),
-    privateText: `El Master fija la iniciativa de ${c.name} en ${args.initiative}.`,
+    publicText: pub(c, text),
+    privateText: text,
   });
   return { eventId };
 }
@@ -318,12 +344,18 @@ export async function reorderAction(ctx: MutationCtx, args: ObjectType<typeof re
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   const overrides = overridesFromOrder(args.order);
   for (const c of all) await tx.patch('combatants', c._id, { sortOverride: overrides.get(c._id) });
-  const names = args.order.map((id) => all.find((c) => c._id === id)!.name);
+  const names = joinBi(
+    args.order.map((id) => nameOf(all.find((c) => c._id === id)!)),
+    ' → ',
+  );
   const eventId = await tx.log({
     type: 'reorder',
     payload: { order: args.order },
-    publicText: 'El Master reordena la iniciativa.',
-    privateText: `El Master reordena la iniciativa: ${names.join(' → ')}.`,
+    publicText: bi('El Master reordena la iniciativa.', 'The Master reorders the Initiative.'),
+    privateText: bi(
+      `El Master reordena la iniciativa: ${names.es}.`,
+      `The Master reorders the Initiative: ${names.en}.`,
+    ),
   });
   return { eventId };
 }
@@ -369,6 +401,8 @@ export async function addCombatantAction(
   const hidden = args.kind === 'monster' && args.hidden === true;
   const d20 = args.initiative === undefined ? rollD20(rng, 'normal').kept : undefined;
   const initiative = args.initiative ?? d20! + base.initMod;
+  const nameEn =
+    args.kind === 'monster' ? await combatantNameEn(ctx, args.monsterId, base.name) : undefined;
 
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   const id = await tx.insert('combatants', {
@@ -377,6 +411,7 @@ export async function addCombatantAction(
     characterId: args.kind === 'pc' ? args.characterId : undefined,
     monsterId: args.kind === 'monster' ? args.monsterId : undefined,
     name: base.name,
+    nameEn,
     initiative,
     initMod: base.initMod,
     hp: base.hp,
@@ -398,14 +433,21 @@ export async function addCombatantAction(
     for (const e of order)
       await tx.patch('combatants', e.id as Id<'combatants'>, { sortOverride: overrides.get(e.id) });
   }
+  const who = nameOf({ name: base.name, nameEn });
   const eventId = await tx.log({
     type: 'combatant_added',
     subjectCombatantId: id,
     payload: { combatantId: id, initiative },
     publicText: hidden
       ? undefined
-      : `${base.name} se une al combate con ${initiative} de iniciativa.`,
-    privateText: `${base.name} se une al combate${hidden ? ' (oculto)' : ''} con ${initiative} de iniciativa.`,
+      : bi(
+          `${who.es} se une al combate con ${initiative} de iniciativa.`,
+          `${who.en} joins the combat with ${initiative} Initiative.`,
+        ),
+    privateText: bi(
+      `${who.es} se une al combate${hidden ? ' (oculto)' : ''} con ${initiative} de iniciativa.`,
+      `${who.en} joins the combat${hidden ? ' (hidden)' : ''} with ${initiative} Initiative.`,
+    ),
   });
   return { eventId, combatantId: id, initiative };
 }
@@ -430,19 +472,22 @@ export async function retireCombatantAction(
   await tx.patch('combatants', c._id, { retired: args.retired ? true : undefined });
   // Si se retira a quien tiene el turno, el turno pasa al siguiente (sin cerrar el suyo).
   const log: TurnLog = { publicParts: [], privateParts: [] };
-  let turnText: { publicText: string; privateText: string } | null = null;
+  let turnText: { publicText: Bi; privateText: Bi } | null = null;
   if (args.retired && actor.encounter.currentCombatantId === c._id && actor.encounter.round >= 1) {
     const all = await combatantsOf(ctx, c.encounterId);
     const { next, wrapped } = await passTurn(tx, all, c._id, false, log);
     turnText = turnTexts(next, tx.encounter.round, wrapped, log);
   }
-  const verb = args.retired ? 'abandona el combate' : 'vuelve al combate';
+  const who = nameOf(c);
+  const text = args.retired
+    ? bi(`${who.es} abandona el combate.`, `${who.en} leaves the combat.`)
+    : bi(`${who.es} vuelve al combate.`, `${who.en} returns to the combat.`);
   const eventId = await tx.log({
     type: 'combatant_retired',
     subjectCombatantId: c._id,
     payload: { combatantId: c._id, retired: args.retired },
-    publicText: pub(c, `${c.name} ${verb}.${turnText ? ` ${turnText.publicText}` : ''}`),
-    privateText: `${c.name} ${verb}.${turnText ? ` ${turnText.privateText}` : ''}`,
+    publicText: pub(c, turnText ? joinBi([text, turnText.publicText], ' ') : text),
+    privateText: turnText ? joinBi([text, turnText.privateText], ' ') : text,
   });
   return { changed: true as const, eventId };
 }
@@ -463,13 +508,16 @@ export async function setHiddenAction(ctx: MutationCtx, args: ObjectType<typeof 
   if (c.hidden === args.hidden) return { changed: false as const };
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   await tx.patch('combatants', c._id, { hidden: args.hidden });
+  const who = nameOf(c);
   const eventId = await tx.log({
     type: args.hidden ? 'combatant_hidden' : 'combatant_revealed',
     subjectCombatantId: c._id,
     payload: { combatantId: c._id, hidden: args.hidden },
     // Revelar escribe "Aparece X". Ocultar no tiene texto público (§6.10).
-    publicText: args.hidden ? undefined : `Aparece ${c.name}.`,
-    privateText: args.hidden ? `${c.name} pasa a estar oculto.` : `${c.name} se revela.`,
+    publicText: args.hidden ? undefined : bi(`Aparece ${who.es}.`, `${who.en} appears.`),
+    privateText: args.hidden
+      ? bi(`${who.es} pasa a estar oculto.`, `${who.en} is now hidden.`)
+      : bi(`${who.es} se revela.`, `${who.en} is revealed.`),
   });
   return { changed: true as const, eventId };
 }
@@ -489,12 +537,18 @@ export async function setAcRevealedAction(
   if (c.acRevealed === args.revealed) return { changed: false as const };
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   await tx.patch('combatants', c._id, { acRevealed: args.revealed });
+  const who = nameOf(c);
   const eventId = await tx.log({
     type: 'ac_reveal',
     subjectCombatantId: c._id,
     payload: { combatantId: c._id, revealed: args.revealed },
-    publicText: args.revealed ? pub(c, `Se revela la CA de ${c.name}.`) : undefined,
-    privateText: `${args.revealed ? 'Revela' : 'Oculta'} la CA de ${c.name} (${c.ac}).`,
+    publicText: args.revealed
+      ? pub(c, bi(`Se revela la CA de ${who.es}.`, `${who.en}'s AC is revealed.`))
+      : undefined,
+    privateText: bi(
+      `${args.revealed ? 'Revela' : 'Oculta'} la CA de ${who.es} (${c.ac}).`,
+      `${args.revealed ? 'Reveals' : 'Hides'} ${who.en}'s AC (${c.ac}).`,
+    ),
   });
   return { changed: true as const, eventId };
 }
@@ -538,8 +592,11 @@ export async function endCombatAction(ctx: MutationCtx, args: ObjectType<typeof 
   const eventId = await tx.log({
     type: 'combat_ended',
     payload: { round: actor.encounter.round },
-    publicText: 'Termina el combate.',
-    privateText: `Termina el combate en la ronda ${actor.encounter.round}. Se guardan los PV de ${saved} personajes.`,
+    publicText: bi('Termina el combate.', 'Combat ends.'),
+    privateText: bi(
+      `Termina el combate en la ronda ${actor.encounter.round}. Se guardan los PV de ${saved} personajes.`,
+      `Combat ends in round ${actor.encounter.round}. HP saved for ${saved} ${saved === 1 ? 'character' : 'characters'}.`,
+    ),
   });
   return { eventId };
 }

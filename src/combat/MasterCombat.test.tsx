@@ -7,6 +7,7 @@ import { AuthStatusContext } from '../auth/status';
 import { routes } from '../routes';
 import { useSettingsStore } from '../store/settings';
 import { mutationMocks, queryResults, resetConvexMock } from '../test/convexMock';
+import { spanishLeftovers } from '../test/spanishSweep';
 
 vi.mock('convex/react', async () => {
   const m = await import('../test/convexMock');
@@ -664,6 +665,7 @@ describe('diálogo de dados', () => {
       combatantId: 'g1',
       kind: 'attack',
       label: 'Cimitarra',
+      labelEn: 'Cimitarra',
       bonus: 4,
       dc: undefined,
       source: 'app',
@@ -685,6 +687,7 @@ describe('diálogo de dados', () => {
       combatantId: 'g1',
       kind: 'damage',
       label: 'Cimitarra',
+      labelEn: 'Cimitarra',
       formula: '1d6+2',
       critical: false,
       damageType: 'cortante',
@@ -880,37 +883,206 @@ describe('atajos documentados', () => {
   });
 });
 
+/** Un combate con monstruos de dos nombres, un PJ caído y un concentrador. */
+function setBilingual(current = 'g1', round = 2) {
+  const scimitar = { name: 'Cimitarra', bonus: 4, damage: '1d6+2', damageType: 'cortante' };
+  const gob = (id: string, es: string, en: string, over: Record<string, unknown> = {}) =>
+    monster(id, es, {
+      nameEn: en,
+      monsterId: 'mg',
+      attacks: [{ ...scimitar, note: null }],
+      ...over,
+    });
+  setView({
+    round,
+    current,
+    last: {
+      eventId: 'ev9',
+      type: 'damage',
+      text: 'Lyra recibe 4 de daño.',
+      textEn: 'Lyra takes 4 damage.',
+    },
+    combatants: [
+      person('lyra', 'Lyra', {
+        nameEn: null,
+        hp: 0,
+        concentration: 'Bendición',
+        concentrationEn: 'Bless',
+        deathSaves: { successes: 1, failures: 0 },
+        pending: [{ kind: 'death' }, { kind: 'concentration', spell: 'Bendición', dc: 10 }],
+      }),
+      gob('g1', 'Guerrero goblin A', 'Goblin Warrior A', {
+        traits: { resist: ['fuego'], vuln: [], immune: [] },
+        conditions: [
+          { _id: 'x1', conditionKey: 'prone', duration: { kind: 'rounds', n: 2 } },
+          {
+            _id: 'x2',
+            conditionKey: 'poisoned',
+            duration: { kind: 'untilStartOfTurn', combatantId: 'g2' },
+          },
+        ],
+      }),
+      gob('g2', 'Jefe goblin A', 'Goblin Boss A', { hidden: true }),
+    ],
+  });
+  queryResults.set('catalog:getMonster', {
+    actions: [
+      { name: 'Ataque múltiple', description: 'x' },
+      { name: 'Cimitarra', description: 'y', bonus: 4 },
+    ],
+  });
+  queryResults.set('catalog:monsterTextEn', {
+    actions: [
+      { name: 'Multiattack', text: 'Two attacks.' },
+      { name: 'Scimitar', text: 'Melee attack.' },
+    ],
+  });
+  queryResults.set('combat:masterLog', [
+    {
+      eventId: 'ev9',
+      version: 9,
+      type: 'damage',
+      round: 2,
+      text: 'Lyra recibe 4 de daño.',
+      textEn: 'Lyra takes 4 damage.',
+      undone: true,
+      at: 1,
+    },
+  ]);
+  queryResults.set('bestiary:list', {
+    total: 1,
+    max: 200,
+    types: [],
+    items: [
+      {
+        id: 'm1',
+        name: 'Guerrero goblin',
+        nameEn: 'Goblin Warrior',
+        ac: 15,
+        hp: 10,
+        token: { kind: 'pool', key: 'goblin', color: 'rojo' },
+      },
+    ],
+  });
+}
+
+/** Lo escrito a mano en este combate. */
+const OWN = ['Emboscada en la mina', 'La Mina Perdida'];
+
 describe('términos en inglés (§9.3)', () => {
   beforeEach(() => useSettingsStore.setState({ terms: 'en' }));
   afterEach(() => useSettingsStore.setState({ terms: 'es' }));
 
-  it('la vista del Master muestra los términos y envía los valores en español', async () => {
+  const enStrip = () => screen.findByRole('list', { name: 'Initiative order' });
+
+  it('el panel del monstruo va entero en inglés, con el nombre español debajo', async () => {
     const user = userEvent.setup();
-    setView({
-      current: 'g1',
-      combatants: [
-        monster('g1', 'Guerrero goblin A', {
-          conditions: [{ _id: 'x1', conditionKey: 'prone', duration: { kind: 'none' } }],
-        }),
-      ],
-    });
+    setBilingual();
     renderAt();
-    await pick(user, /Guerrero goblin A/);
-    expect(screen.getByText('Feérico · CR 1/4')).toBeInTheDocument();
-    expect(
-      screen.getByRole('progressbar', { name: 'Hit Points de Guerrero goblin A' }),
-    ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Dar Temp HP' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Revelar AC' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Quitar Prone a Guerrero goblin A' })).toBeVisible();
-    expect(
-      within(screen.getByLabelText('Estado')).getByRole('option', { name: 'Blinded' }),
-    ).toHaveValue('blinded');
-    await user.type(screen.getByLabelText('Cantidad'), '3');
-    await user.selectOptions(screen.getByLabelText('Tipo de daño'), 'Fire');
-    await user.click(screen.getByRole('button', { name: 'Daño' }));
+    const heading = await screen.findByRole('heading', { level: 2, name: /Goblin Warrior A/ });
+    expect(heading.querySelector('small')).toHaveTextContent('Guerrero goblin A');
+    expect(screen.getByText('Fey · CR 1/4')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Give Temp HP' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reveal AC' })).toBeInTheDocument();
+    expect(screen.getByText('Scimitar')).toBeInTheDocument();
+    expect(screen.getByText("until the start of Goblin Boss A's turn")).toBeInTheDocument();
+    expect(screen.getByText('Lyra takes 4 damage.')).toBeInTheDocument();
+    // La tira distingue dos monstruos que empiezan igual.
+    const strip = await enStrip();
+    expect(strip).toHaveTextContent('WarriorA');
+    expect(strip).toHaveTextContent('BossA');
+    expect(spanishLeftovers(OWN)).toEqual([]);
+
+    await user.selectOptions(screen.getByLabelText('Damage Type'), 'Fire');
+    await user.type(screen.getByLabelText('Amount'), '9');
+    await user.click(screen.getByRole('button', { name: 'Damage' }));
     expect(mutation('applyDamage')).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 3, damageType: 'fuego' }),
+      expect.objectContaining({ amount: 9, damageType: 'fuego' }),
+    );
+    expect(spanishLeftovers(OWN)).toEqual([]);
+  });
+
+  it('el PJ caído, sus tiradas pendientes y el diálogo de dados van en inglés', async () => {
+    const user = userEvent.setup();
+    setBilingual('lyra');
+    renderAt();
+    expect(await screen.findByText('Concentration: Bless')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Success 1' })).toBeInTheDocument();
+    expect(spanishLeftovers(OWN)).toEqual([]);
+    await user.click(screen.getByRole('button', { name: /^Roll: Concentration Saving Throw/ }));
+    expect(
+      screen.getByRole('heading', { name: 'Concentration Saving Throw (Bless)' }),
+    ).toBeInTheDocument();
+    expect(spanishLeftovers(OWN)).toEqual([]);
+  });
+
+  it('el ataque del monstruo se lee en inglés y envía las dos etiquetas', async () => {
+    const user = userEvent.setup();
+    setBilingual();
+    renderAt();
+    await user.click(await screen.findByRole('button', { name: 'Roll Scimitar' }));
+    expect(spanishLeftovers(OWN)).toEqual([]);
+    mutation('roll').mockResolvedValueOnce({ eventId: 'e', kept: 10, rolls: [10], total: 14 });
+    await user.click(screen.getByRole('button', { name: 'Roll in the app' }));
+    expect(mutation('roll')).toHaveBeenCalledWith(
+      expect.objectContaining({ label: 'Cimitarra', labelEn: 'Scimitar' }),
+    );
+    expect(spanishLeftovers(OWN)).toEqual([]);
+  });
+
+  it('mientras llega el texto en inglés no enseña el español', async () => {
+    setBilingual();
+    queryResults.delete('catalog:monsterTextEn');
+    renderAt();
+    expect(await screen.findByRole('button', { name: 'Roll …' })).toBeDisabled();
+    expect(screen.queryByText('Cimitarra')).not.toBeInTheDocument();
+  });
+
+  it('la fase de iniciativa va en inglés', async () => {
+    setBilingual('g1', 0);
+    renderAt();
+    expect(await screen.findByRole('heading', { name: 'Initiative' })).toBeInTheDocument();
+    expect(spanishLeftovers(OWN)).toEqual([]);
+  });
+
+  it('botones, atajos, avisos y confirmación de terminar también van en inglés', async () => {
+    const user = userEvent.setup();
+    setBilingual();
+    renderAt();
+    expect(await screen.findByRole('button', { name: 'Next turn' })).toBeInTheDocument();
+    expect(screen.getByText('Keyboard shortcuts')).toHaveAttribute(
+      'title',
+      expect.stringContaining('N = next turn'),
+    );
+    await user.click(screen.getByRole('button', { name: 'End combat' }));
+    const dialog = screen.getByRole('dialog', { name: 'End Combat' });
+    expect(within(dialog).getByRole('button', { name: 'End combat' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(spanishLeftovers(OWN)).toEqual([]);
+  });
+
+  it('las pantallas sin combate también van en inglés', async () => {
+    queryResults.set('encounters:get', null);
+    renderAt();
+    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t find this combat');
+    expect(spanishLeftovers()).toEqual([]);
+  });
+
+  it('en español el principal es el español, con el inglés debajo', async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ terms: 'es' });
+    setBilingual();
+    renderAt();
+    const heading = await screen.findByRole('heading', { level: 2, name: /Guerrero goblin A/ });
+    expect(heading.querySelector('small')).toHaveTextContent('Goblin Warrior A');
+    expect(screen.getByText('Feérico · VD 1/4')).toBeInTheDocument();
+    expect(screen.getByText('Lyra recibe 4 de daño.')).toBeInTheDocument();
+    // La etiqueta en inglés se envía también con los términos en español.
+    await user.click(screen.getByRole('button', { name: 'Tirar Cimitarra' }));
+    mutation('roll').mockResolvedValueOnce({ eventId: 'e', kept: 10, rolls: [10], total: 14 });
+    await user.click(screen.getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('roll')).toHaveBeenCalledWith(
+      expect.objectContaining({ label: 'Cimitarra', labelEn: 'Scimitar' }),
     );
   });
 });

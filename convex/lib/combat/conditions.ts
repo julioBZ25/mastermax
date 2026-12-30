@@ -5,7 +5,6 @@ import {
   EXHAUSTION_KEY,
   EXHAUSTION_MAX,
   breaksConcentration,
-  conditionName,
   isSrdCondition,
   validateDuration,
   validateExhaustionLevel,
@@ -28,6 +27,7 @@ import {
   pub,
   removeCondition as softRemove,
 } from './state';
+import { NOTHING, bi, conditionBi, joinBi, nameOf, spellBi, type Bi } from './text';
 import { CombatTx } from './tx';
 
 const customValidator = v.object({
@@ -145,32 +145,59 @@ export async function addConditionAction(
     await orphanDependents(tx, c._id, all);
   }
 
-  const name = conditionName(key, custom) + (level !== undefined ? ` (nivel ${level})` : '');
-  const tail =
-    lostConcentration !== undefined ? ` Pierde la concentración en ${lostConcentration}.` : '';
+  const who = nameOf(c);
+  const base = conditionBi(key, custom);
+  const name =
+    level !== undefined ? joinBi([base, bi(` (nivel ${level})`, ` (level ${level})`)]) : base;
+  let tail = NOTHING;
+  if (lostConcentration !== undefined) {
+    const spell = await spellBi(ctx, c, lostConcentration);
+    tail = bi(
+      ` Pierde la concentración en ${spell.es}.`,
+      ` ${who.en} loses Concentration on ${spell.en}.`,
+    );
+  }
+  const head = bi(
+    `${who.es} queda con el estado ${name.es}`,
+    `${who.en} has the ${name.en} condition`,
+  );
+  const dot = bi('.', '.');
   const eventId = await tx.log({
     type: 'condition_added',
     subjectCombatantId: c._id,
     payload: { combatantId: c._id, conditionId, conditionKey: key, level, duration },
-    publicText: pub(c, `${c.name} queda con el estado ${name}.${tail}`),
-    privateText: `${c.name} queda con el estado ${name}${durationText(duration, all)}.${tail}`,
+    publicText: pub(c, joinBi([head, dot, tail])),
+    privateText: joinBi([head, durationText(duration, all), dot, tail]),
   });
   return { eventId, conditionId };
 }
 
-function durationText(d: Duration, all: { _id: string; name: string }[]): string {
-  const who = (id: string) => all.find((x) => x._id === id)?.name ?? '?';
+function durationText(d: Duration, all: { _id: string; name: string; nameEn?: string }[]): Bi {
+  const who = (id: string) => {
+    const found = all.find((x) => x._id === id);
+    return found === undefined ? bi('?', '?') : nameOf(found);
+  };
   switch (d.kind) {
     case 'none':
-      return '';
+      return NOTHING;
     case 'rounds':
-      return ` (${d.n} ${d.n === 1 ? 'ronda' : 'rondas'})`;
-    case 'untilStartOfTurn':
-      return ` (hasta el inicio del turno de ${who(d.combatantId)})`;
-    case 'untilEndOfTurn':
-      return ` (hasta el final del turno de ${who(d.combatantId)})`;
+      return bi(
+        ` (${d.n} ${d.n === 1 ? 'ronda' : 'rondas'})`,
+        ` (${d.n} ${d.n === 1 ? 'round' : 'rounds'})`,
+      );
+    case 'untilStartOfTurn': {
+      const x = who(d.combatantId);
+      return bi(` (hasta el inicio del turno de ${x.es})`, ` (until the start of ${x.en}'s turn)`);
+    }
+    case 'untilEndOfTurn': {
+      const x = who(d.combatantId);
+      return bi(` (hasta el final del turno de ${x.es})`, ` (until the end of ${x.en}'s turn)`);
+    }
     case 'untilSave':
-      return ` (hasta superar una salvación, CD ${d.dc})`;
+      return bi(
+        ` (hasta superar una salvación, CD ${d.dc})`,
+        ` (until a successful saving throw, DC ${d.dc})`,
+      );
   }
 }
 
@@ -193,13 +220,18 @@ export async function removeConditionAction(
   await tx.patch('combatants', c._id, {
     pending: pendingWithout(c.pending, (p) => p.kind === 'condition' && p.conditionId === cond._id),
   });
-  const name = conditionName(cond.conditionKey, cond.custom);
+  const name = conditionBi(cond.conditionKey, cond.custom);
+  const who = nameOf(c);
+  const text = bi(
+    `Se quita el estado ${name.es} de ${who.es}.`,
+    `The ${name.en} condition is removed from ${who.en}.`,
+  );
   const eventId = await tx.log({
     type: 'condition_removed',
     subjectCombatantId: c._id,
     payload: { combatantId: c._id, conditionId: cond._id, conditionKey: cond.conditionKey },
-    publicText: pub(c, `Se quita el estado ${name} de ${c.name}.`),
-    privateText: `Se quita el estado ${name} de ${c.name}.`,
+    publicText: pub(c, text),
+    privateText: text,
   });
   return { eventId };
 }

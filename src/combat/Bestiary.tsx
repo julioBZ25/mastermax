@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
+import { useCombatPhrases } from '../content/phrases/combat';
 import { byPrimary, useTerms } from '../content/terms';
 import { Token } from '../tokens/Token';
 import { Icon } from '../ui/icons';
@@ -20,6 +21,7 @@ export function Bestiary({ encounterId }: { encounterId: Id<'encounters'> }) {
   const { run, dialog } = useGameAction();
   const toast = useToast();
   const t = useTerms();
+  const p = useCombatPhrases();
   const items = (list?.items ?? [])
     .map((m) => ({ ...m, names: t.monster(m.name, m.nameEn, m.renamed) }))
     .sort((a, b) => byPrimary(a.names, b.names));
@@ -33,31 +35,31 @@ export function Bestiary({ encounterId }: { encounterId: Id<'encounters'> }) {
         hidden: true,
       }),
     );
-    if (r !== undefined) toast(`${name} entra oculto, con ${r.initiative} de iniciativa.`);
+    if (r !== undefined) toast(p.entersHidden(name, r.initiative));
   }
 
   return (
     <section className={`${styles.panel} ${styles.corn}`} aria-labelledby="bestiario-titulo">
       <h3 id="bestiario-titulo" className={styles.h3}>
-        Bestiario
+        {p.bestiary}
       </h3>
       <input
         className={ui.input}
         type="search"
-        aria-label="Buscar en el bestiario"
-        placeholder="Buscar monstruo"
+        aria-label={p.searchBestiary}
+        placeholder={p.searchMonster}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
       {list === undefined ? (
         <p role="status" className={styles.metaText}>
-          Cargando…
+          {p.loading}
         </p>
       ) : list.items.length === 0 ? (
         <p className={styles.metaText}>
-          {term === '' ? 'Tu bestiario está vacío. ' : 'Ningún monstruo coincide. '}
+          {term === '' ? p.emptyBestiary : p.noMonsterMatch}
           <Link to="/bestiario" className={ui.link}>
-            Abrir el bestiario
+            {p.openBestiary}
           </Link>
         </p>
       ) : (
@@ -67,6 +69,9 @@ export function Bestiary({ encounterId }: { encounterId: Id<'encounters'> }) {
               <Token token={m.token} size={48} />
               <div>
                 <b>{m.names.primary}</b>
+                {m.names.secondary === null ? null : (
+                  <small className={styles.other}>{m.names.secondary}</small>
+                )}
                 <span className={styles.metaText}>
                   {t.ac} {m.ac} · {m.hp} {t.hp}
                 </span>
@@ -74,8 +79,8 @@ export function Bestiary({ encounterId }: { encounterId: Id<'encounters'> }) {
               <button
                 type="button"
                 className={`${ui.btn} ${styles.sq}`}
-                aria-label={`Añadir ${m.names.primary} al combate`}
-                title="Añadir al combate (oculto)"
+                aria-label={p.addToCombat(m.names.primary)}
+                title={p.addHiddenTitle}
                 onClick={() => void add(m.id, m.names.primary)}
               >
                 <Icon name="plus" />

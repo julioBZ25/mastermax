@@ -339,14 +339,26 @@ Se aplica tal como está en `DISENO.md` §15:
 - **No se incluye ni se sugiere** contenido protegido fuera del SRD.
 
 ### 9.3 Términos del juego: español o inglés
-Para quien tiene el manual en inglés. No es una traducción de la app: solo cambian los términos del juego.
+Para quien tiene el manual en inglés. **Regla principal: ninguna pantalla mezcla idiomas.** Con Inglés, las pantallas del juego (hoja y editor de personaje, combate, catálogo, bestiario y encuentros) salen enteras en inglés, botones incluidos. Las pantallas de la app (acceso, Inicio, Ajustes, campañas y lobby) siguen en español, salvo los términos del juego que muestren, que van en frases enteras.
 
-- **Ajuste por dispositivo** ("Términos del juego": Español, por defecto, o Inglés), en Ajustes. Sustituye al selector "Idioma". No se guarda en el servidor: en la misma mesa cada persona puede ver los suyos.
-- **Cambian:** las siglas (PV → HP, CA → AC, CD → DC, VD → CR, FUE… → STR…), características, habilidades, competencia y pericia, especies, clases, escuelas, tipos de daño, y los nombres de conjuros, monstruos y estados del SRD.
-- **Siguen en español:** botones, menús, ayudas, descripciones, el registro de combate y todo lo escrito a mano (incluidos los nombres de los combatientes).
-- **Conjuros, siempre con los dos nombres:** el del idioma elegido va como principal y el otro debajo, más pequeño, sea cual sea el ajuste. Se buscan por cualquiera de los dos.
-- **Hechizo propio:** nombre y, opcional, "Nombre en inglés". Si falta, se muestra el único que hay.
-- **Lo guardado no cambia:** especies, clases y tipos de daño se guardan en español; el inglés es solo presentación. Un valor propio se muestra tal cual.
+- **Ajuste por dispositivo** ("Términos del juego": Español, por defecto, o Inglés), en Ajustes. No se guarda en el servidor: en la misma mesa cada persona ve los suyos.
+- **En inglés:** siglas (PV → HP, CA → AC, CD → DC, VD → CR, FUE… → STR…), características, habilidades, especies, clases, escuelas, tipos de daño, estados, etiquetas de la hoja, de las fichas y del combate (Initiative, Speed, Cantrip, Level 1, Range…), descripciones del SRD y registro de combate.
+- **Únicas excepciones en español dentro de una pantalla del juego:** lo escrito a mano, el segundo nombre de la jerarquía y los errores que redacta el servidor.
+- **Dos nombres, según la jerarquía:** conjuros, monstruos y estados del SRD muestran como principal el nombre del idioma elegido y el otro debajo, más pequeño; al cambiar el ajuste se invierten. Donde no caben dos líneas (tira de iniciativa, chips, selectores, frases) va solo el principal. Se buscan por cualquiera de los dos.
+- **Monstruos en combate:** el combatiente guarda sus dos nombres con la misma letra ("Guerrero goblin A" / "Goblin Warrior A"). **Si el Master le cambia el nombre, se borra el otro**: el subtítulo no puede revelar a los jugadores qué es.
+- **Registro de combate:** cada suceso se guarda redactado en los dos idiomas, con las mismas reglas de ocultación (§7) en ambos. Los sucesos anteriores a este cambio solo existen en español.
+- **Textos del SRD en inglés:** proceden del SRD 5.2.1 oficial en inglés, sin traducir ni convertir (usa pies, no metros). Van en una tabla aparte y solo se leen al abrir un elemento. Con textos en inglés en la app, "Acerca de" incluye también la atribución oficial en inglés (§9.1).
+- **Copias de monstruos:** un texto que el Master editó se muestra como lo escribió; el inglés solo sustituye a los textos que siguen iguales al original.
+- **Hechizo propio:** nombre y, opcional, "Nombre en inglés". Lo escrito a mano se muestra tal cual, sin traducir.
+- **Lo guardado no cambia:** especies, clases y tipos de daño se guardan en español; el inglés es solo presentación.
+
+### 9.4 Distancias en pies
+La mesa juega con casillas de 5 pies. **Toda distancia del juego se muestra en pies, en los dos idiomas** ("30 pies", "30 ft."): velocidad, alcances, áreas y textos del SRD.
+
+- El SRD en español viene en metros. Se convierte **al mostrarlo**, con la equivalencia del propio manual: 1,5 m = 5 pies, 1,5 km = 1 milla, 2,5 cm = 1 pulgada. Pesos y volúmenes no cambian.
+- El texto guardado no se modifica. Una comprobación automática compara cada distancia convertida con la del SRD oficial en inglés.
+- La velocidad del personaje se escribe en pies, en múltiplos de 5, y se sigue guardando en metros, así los personajes ya creados no cambian.
+- "Acerca de" indica que las distancias del texto en español se han convertido a pies (la licencia CC BY exige señalar los cambios). La atribución oficial queda literal.
 
 ---
 

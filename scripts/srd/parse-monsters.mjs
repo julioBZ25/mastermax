@@ -56,7 +56,9 @@ export const MLANGS = {
     ],
     attackRe:
       /Tirada de ataque (cuerpo a cuerpo o a distancia|cuerpo a cuerpo|a distancia)\s*:\s*([+−-]\d+)/i,
-    dmgRe: /\d+\s*\((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)\s+de\s+daño\s+(\p{L}+)/giu,
+    // "de daño cortante", "de daño de ácido". Solo los 13 tipos: "daño del tipo elegido" no lo es.
+    dmgRe:
+      /\d+\s*\((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)\s+de\s+daño\s+(?:de\s+)?(ácido|contundente|cortante|frío|fuego|fuerza|necrótico|perforante|psíquico|radiante|relámpago|trueno|veneno)(?!\p{L})/giu,
     meleeRanged: {
       'cuerpo a cuerpo o a distancia': 'melee-or-ranged',
       'cuerpo a cuerpo': 'melee',
@@ -229,8 +231,14 @@ function splitImmunities(raw, cfg) {
   return { damage, cond };
 }
 
-/** Rasgos/acciones de una sección: [{ name, text }] y el posible texto introductorio. */
-function parseFeatures(lines) {
+/** Línea sin las primeras `skip` tiradas de fuente (el título de un rasgo). */
+const without = (l, skip) => ({ ...l, runs: l.runs.slice(skip) });
+
+/**
+ * Rasgos/acciones de una sección: [{ name, text }] y el posible texto introductorio.
+ * `blocks` compone el texto a partir de las líneas (lo usa el texto en inglés).
+ */
+function parseFeatures(lines, blocks) {
   const features = [];
   let intro = [];
   let cur = null;
@@ -244,13 +252,14 @@ function parseFeatures(lines) {
         .join('')
         .trim();
       if (rest) cur.paras[0].push(rest);
+      if (rest) cur.lines.push(without(l, 1));
       if (/\.$/.test(cur.name)) cur.open = false;
       continue;
     }
     if (first?.bold && first.italic) {
       let name = first.text.trim();
       let rest = l.runs.slice(1);
-      cur = { name, paras: [[]] };
+      cur = { name, paras: [[]], lines: rest.length > 0 ? [without(l, 1)] : [] };
       features.push(cur);
       if (rest.length > 0 || /[.)]$/.test(name)) {
         cur.name = name;
@@ -266,20 +275,29 @@ function parseFeatures(lines) {
       continue;
     }
     if (!cur) {
-      intro.push(l.text);
+      intro.push(l);
       continue;
     }
+    cur.lines.push(l);
     if (l.indent >= 5 && cur.paras[cur.paras.length - 1].length > 0) cur.paras.push([l.text]);
     else cur.paras[cur.paras.length - 1].push(l.text);
   }
+  const compose = (ls) =>
+    blocks(ls)
+      .map((p) => p.text)
+      .join('\n');
   const out = features.map((f) => ({
     name: clean(f.name.replace(/\.$/, '')),
-    text: f.paras
-      .map((p) => joinLines(p))
-      .filter(Boolean)
-      .join('\n'),
+    // Algún título lleva su punto final en otra tirada de fuente y queda al principio del texto.
+    text: (blocks
+      ? compose(f.lines)
+      : f.paras
+          .map((p) => joinLines(p))
+          .filter(Boolean)
+          .join('\n')
+    ).replace(/^\.\s*/, ''),
   }));
-  return { features: out, intro: joinLines(intro) };
+  return { features: out, intro: blocks ? compose(intro) : joinLines(intro.map((l) => l.text)) };
 }
 
 function enrichAttack(f, cfg) {
@@ -298,7 +316,7 @@ function enrichAttack(f, cfg) {
 }
 
 /** Parsea todos los perfiles. */
-export function parseMonsters(sectionLines, lang) {
+export function parseMonsters(sectionLines, lang, { blocks: compose, join = joinLines } = {}) {
   const cfg = MLANGS[lang];
   const L = sectionLines;
   const blocks = findStatBlocks(L, lang);
@@ -359,7 +377,7 @@ export function parseMonsters(sectionLines, lang) {
       }
       if (label && l.size === 9 && !first?.bold) fields[label].push(l.text);
     }
-    const f = (k) => (fields[k] ? joinLines(fields[k]) : null);
+    const f = (k) => (fields[k] ? join(fields[k]) : null);
     m.ac = f('ac') ? Number(/^\d+/.exec(f('ac'))?.[0]) : null;
     m.acNote =
       f('ac') && /^\d+\s+\((.*)\)/.exec(f('ac'))?.[1] ? /^\d+\s+\((.*)\)/.exec(f('ac'))[1] : null;
@@ -412,6 +430,8 @@ export function parseMonsters(sectionLines, lang) {
     const secs = {};
     let curSec = null;
     for (const l of sectionLinesAll) {
+      // Título del capítulo siguiente ("Animales"): el perfil ya ha terminado.
+      if (l.size >= 17) break;
       if (l.size === 12 && !l.runs[0]?.bold && cfg.sections[l.text]) {
         curSec = cfg.sections[l.text];
         secs[curSec] = [];
@@ -420,7 +440,7 @@ export function parseMonsters(sectionLines, lang) {
       if (curSec) secs[curSec].push(l);
     }
     for (const key of ['traits', 'actions', 'bonusActions', 'reactions', 'legendaryActions']) {
-      const parsed = parseFeatures(secs[key] ?? []);
+      const parsed = parseFeatures(secs[key] ?? [], compose);
       m[key] = parsed.features.map((x) =>
         key === 'actions' || key === 'bonusActions' || key === 'legendaryActions'
           ? enrichAttack(x, cfg)

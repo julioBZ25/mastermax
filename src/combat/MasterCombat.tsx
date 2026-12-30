@@ -3,12 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
+import { useCombatPhrases } from '../content/phrases/combat';
 import { useTerms } from '../content/terms';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Scene } from '../ui/Scene';
 import { ToastProvider } from '../ui/Toast';
 import ui from '../ui/ui.module.css';
-import { errorMessage } from '../pages/personajes/shared';
 import { Bestiary } from './Bestiary';
 import { CombatLog } from './CombatLog';
 import { DiceModal, type DiceRequest, type DiceTarget } from './DiceModal';
@@ -16,12 +16,9 @@ import { Inspect } from './Inspect';
 import { InitiativePhase } from './InitiativePhase';
 import { TurnBar } from './TurnBar';
 import { afterNextTurn, moveBy, type Combatant, type MasterView } from './model';
-import { useGameAction } from './useGameAction';
+import { primaryName } from './names';
+import { errorText, useGameAction } from './useGameAction';
 import styles from './combat.module.css';
-
-/** Atajos del Master: se documentan en el `title` del encabezado. */
-export const SHORTCUTS_TITLE =
-  'Atajos: N = siguiente turno · Ctrl/Cmd + Z = deshacer · Alt + flechas sobre un retrato = reordenar';
 
 const isTyping = (el: EventTarget | null) => {
   const t = el as HTMLElement | null;
@@ -42,12 +39,13 @@ export function MasterCombat() {
   const { campaignId = '', encounterId = '' } = useParams();
   const info = useQuery(api.encounters.get, { encounterId: encounterId as Id<'encounters'> });
   const back = `/campanas/${campaignId}/encuentros/${encounterId}`;
+  const p = useCombatPhrases();
 
   if (info === undefined) {
     return (
       <main className={styles.page}>
         <p role="status" className={ui.text}>
-          Cargando…
+          {p.loading}
         </p>
       </main>
     );
@@ -57,10 +55,10 @@ export function MasterCombat() {
       <main className={styles.page}>
         <div className={styles.notice}>
           <p role="alert" className={ui.error}>
-            No encontramos este combate, o no eres el Master de esta campaña.
+            {p.notFound}
           </p>
           <Link to={`/campanas/${campaignId}`} className={ui.btn}>
-            Volver a la campaña
+            {p.backToCampaign}
           </Link>
         </div>
       </main>
@@ -71,9 +69,9 @@ export function MasterCombat() {
     return (
       <main className={styles.page}>
         <div className={styles.notice}>
-          <h1 className={styles.h2}>El combate terminó</h1>
+          <h1 className={styles.h2}>{p.combatEnded}</h1>
           <Link to={back} className={`${ui.btn} ${ui.primary}`}>
-            Volver al encuentro
+            {p.backToEncounter}
           </Link>
         </div>
       </main>
@@ -96,11 +94,12 @@ function Loaded({
   backTo: string;
 }) {
   const view = useQuery(api.combat.masterView, { encounterId });
+  const p = useCombatPhrases();
   if (view === undefined) {
     return (
       <main className={styles.page}>
         <p role="status" className={ui.text}>
-          Cargando el combate…
+          {p.loadingCombat}
         </p>
       </main>
     );
@@ -135,6 +134,7 @@ function Screen({
   const endCombat = useMutation(api.combat.endCombat);
   const { run, dialog } = useGameAction();
   const terms = useTerms();
+  const p = useCombatPhrases();
 
   // La selección sigue al turno: al cambiar de turno se inspecciona a quien actúa.
   const [selection, setSelection] = useState<{ turn: string | undefined; id: string }>({
@@ -204,12 +204,12 @@ function Screen({
     () =>
       combatants.map((c) => ({
         id: c._id,
-        name: c.name,
+        name: primaryName(terms, c),
         kind: c.kind,
         hidden: c.hidden,
         defeated: c.defeated || c.dead === true || c.retired === true,
       })),
-    [combatants],
+    [combatants, terms],
   );
 
   async function onEnd() {
@@ -218,7 +218,7 @@ function Screen({
       await endCombat({ encounterId });
       navigate(backTo, { replace: true });
     } catch (e) {
-      setEndError(errorMessage(e));
+      setEndError(errorText(e, p));
     }
   }
 
@@ -235,15 +235,15 @@ function Screen({
             </Link>
             <h1 className={styles.h1}>{view.encounter.name}</h1>
           </div>
-          <span className={styles.shortcuts} tabIndex={0} title={SHORTCUTS_TITLE}>
-            Atajos de teclado
+          <span className={styles.shortcuts} tabIndex={0} title={p.shortcutsList}>
+            {p.shortcuts}
           </span>
           <button
             type="button"
             className={`${ui.btn} ${ui.danger}`}
             onClick={() => setEnding(true)}
           >
-            Terminar combate
+            {p.endCombat}
           </button>
         </header>
 
@@ -290,10 +290,11 @@ function Screen({
       ) : null}
       {ending ? (
         <ConfirmDialog
-          title="Terminar el combate"
-          text={`Se quitan los estados con duración en rondas o turnos y los personajes conservan sus ${terms.hp}. Los monstruos derrotados quedan en el registro.`}
-          confirmLabel="Terminar combate"
-          busyLabel="Terminando…"
+          title={p.endTitle}
+          text={p.endText}
+          confirmLabel={p.endCombat}
+          cancelLabel={p.cancel}
+          busyLabel={p.ending}
           error={endError}
           onConfirm={onEnd}
           onCancel={() => {

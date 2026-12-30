@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
-import { levelLabel } from '../../content/catalog';
+import { useCharacterPhrases } from '../../content/phrases/characters';
 import { byPrimary, useTerms } from '../../content/terms';
 import {
   ABILITY_KEYS,
@@ -27,6 +27,7 @@ import { Icon } from '../../ui/icons';
 import ui from '../../ui/ui.module.css';
 import styles from './personajes.module.css';
 import { errorMessage } from './shared';
+import { toFeet } from '../../content/distance';
 
 /** /personajes/:id: hoja de solo lectura (§5, DISENO §8). */
 export function Ficha() {
@@ -37,12 +38,13 @@ export function Ficha() {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const t = useTerms();
+  const p = useCharacterPhrases();
 
   if (c === undefined) {
     return (
       <main className={ui.shell}>
         <p role="status" className={ui.text}>
-          Cargando…
+          {p.loading}
         </p>
       </main>
     );
@@ -52,10 +54,10 @@ export function Ficha() {
       <main className={ui.shell}>
         <div className={ui.column}>
           <p role="alert" className={ui.error}>
-            No encontramos este personaje.
+            {p.notFound}
           </p>
           <Link to="/" className={ui.btn}>
-            Volver al inicio
+            {p.backToStart}
           </Link>
         </div>
       </main>
@@ -80,7 +82,7 @@ export function Ficha() {
       await remove({ characterId: c!._id as Id<'characters'> });
       navigate('/', { replace: true });
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorMessage(e, p));
     }
   }
 
@@ -89,26 +91,26 @@ export function Ficha() {
       <div className={`${ui.column} ${styles.wide}`}>
         {c.isOwner ? (
           <Link to="/" className={styles.back}>
-            ← Inicio
+            ← {p.home}
           </Link>
         ) : (
           <button type="button" className={`${ui.btn} ${styles.back}`} onClick={() => navigate(-1)}>
-            ← Volver
+            {p.back}
           </button>
         )}
 
-        <section className={ui.frame} aria-label="Resumen">
+        <section className={ui.frame} aria-label={p.summary}>
           <div className={styles.hero}>
             <div className={styles.heroLeft}>
-              <Token token={c.token} size={92} label={`Token de ${c.name}`} />
+              <Token token={c.token} size={92} label={p.tokenOf(c.name)} />
               <h1 className={styles.name}>{c.name}</h1>
               <p className={ui.meta}>
                 {[c.species === null ? null : t.species(c.species), classLine]
                   .filter(Boolean)
                   .join(' · ')}
-                {c.classes.length > 0 ? ` · Nivel ${c.level}` : ''}
+                {c.classes.length > 0 ? ` · ${t.level} ${c.level}` : ''}
               </p>
-              {c.status === 'draft' ? <span className={styles.badge}>Borrador</span> : null}
+              {c.status === 'draft' ? <span className={styles.badge}>{p.draft}</span> : null}
             </div>
             <HpOrb hp={c.hp} hpMax={c.hpMax} hpTemp={c.hpTemp} />
           </div>
@@ -123,40 +125,39 @@ export function Ficha() {
               <span>
                 <Icon name="hourglass" /> <b>{formatBonus(c.initMod)}</b>
               </span>
-              <small>Iniciativa</small>
+              <small>{t.initiative}</small>
             </div>
             {ability ? (
               <div className={styles.statBox}>
                 <span style={{ color: 'var(--mana)' }}>
                   <Icon name="star4" /> <b>{spellSaveDc(c.abilities, ability, c.level)}</b>
                 </span>
-                <small>{t.dc} de conjuros</small>
+                <small>{t.spellSaveDc}</small>
               </div>
             ) : null}
             <div className={styles.statBox}>
               <span>
-                <b>{String(c.speed).replace('.', ',')} m</b>
+                <b>{toFeet(`${c.speed} m`, t.lang)}</b>
               </span>
-              <small>Velocidad</small>
+              <small>{t.speed}</small>
             </div>
           </div>
           {c.isOwner ? (
             <div className={`${ui.row} ${styles.actions}`} style={{ marginTop: 'var(--space-4)' }}>
               <Link to={`/personajes/${c._id}/editar`} className={`${ui.btn} ${ui.primary}`}>
-                <Icon name="pencil" size={18} />{' '}
-                {c.status === 'draft' ? 'Seguir editando' : 'Editar'}
+                <Icon name="pencil" size={18} /> {c.status === 'draft' ? p.keepEditing : p.edit}
               </Link>
               <button
                 type="button"
                 className={`${ui.btn} ${ui.danger}`}
                 onClick={() => setConfirming(true)}
               >
-                Borrar
+                {p.delete}
               </button>
             </div>
           ) : (
             <p className={ui.meta} style={{ marginTop: 'var(--space-4)' }}>
-              Solo lectura: esta hoja es de otro jugador de tu campaña.
+              {p.readOnly}
             </p>
           )}
         </section>
@@ -164,7 +165,7 @@ export function Ficha() {
         <div className={styles.sheetGrid}>
           <section className={ui.frame} aria-labelledby="f-car">
             <h2 id="f-car" className={ui.sectionTitle}>
-              Características
+              {t.abilitiesTitle}
             </h2>
             <div className={styles.tiles}>
               {ABILITY_KEYS.map((k) => (
@@ -183,7 +184,7 @@ export function Ficha() {
 
           <section className={ui.frame} aria-labelledby="f-sal">
             <h2 id="f-sal" className={ui.sectionTitle}>
-              Salvaciones
+              {t.savesTitle}
             </h2>
             {ABILITY_KEYS.map((k) => (
               <div key={k} className={styles.line}>
@@ -200,7 +201,7 @@ export function Ficha() {
 
           <section className={ui.frame} aria-labelledby="f-hab">
             <h2 id="f-hab" className={ui.sectionTitle}>
-              Habilidades
+              {t.skillsTitle}
             </h2>
             {SKILLS.map((s) => {
               const rank = skillRank(c.skillProfs, s.key);
@@ -225,14 +226,14 @@ export function Ficha() {
 
           <section className={ui.frame} aria-labelledby="f-ata">
             <h2 id="f-ata" className={ui.sectionTitle}>
-              Ataques
+              {t.attacksTitle}
             </h2>
-            {c.attacks.length === 0 ? <p className={ui.text}>Sin ataques.</p> : null}
+            {c.attacks.length === 0 ? <p className={ui.text}>{p.noAttacks}</p> : null}
             {c.attacks.map((a, i) => (
               <div key={i} className={styles.line} style={{ flexWrap: 'wrap' }}>
                 <span>
                   {a.name}
-                  {a.note ? <span className={ui.meta}> · {a.note}</span> : null}
+                  {a.note ? <span className={ui.meta}> · {toFeet(a.note, t.lang)}</span> : null}
                 </span>
                 <span>
                   <b className={styles.bonus}>{formatBonus(a.bonus)}</b>{' '}
@@ -247,35 +248,35 @@ export function Ficha() {
           {ability || c.spells.length > 0 ? (
             <section className={ui.frame} aria-labelledby="f-con">
               <h2 id="f-con" className={ui.sectionTitle}>
-                Conjuros
+                {t.spellsTitle}
               </h2>
               {ability ? (
                 <p className={ui.text}>
-                  {t.ability(ability)} · Ataque{' '}
-                  {formatBonus(spellAttackBonus(c.abilities, ability, c.level))} · {t.dc}{' '}
-                  {spellSaveDc(c.abilities, ability, c.level)}
+                  {p.spellLine(
+                    t.ability(ability)!,
+                    formatBonus(spellAttackBonus(c.abilities, ability, c.level)),
+                    spellSaveDc(c.abilities, ability, c.level),
+                  )}
                 </p>
               ) : null}
               {slotLevels.length > 0 ? (
                 <p className={ui.meta}>
-                  Espacios:{' '}
-                  {slotLevels
-                    .map(([l, s]) => `Nv ${l}: ${s.total - s.used}/${s.total}`)
-                    .join(' · ')}
+                  {p.slotsLine(
+                    slotLevels
+                      .map(([l, s]) => `${p.slotShort(l)}: ${s.total - s.used}/${s.total}`)
+                      .join(' · '),
+                  )}
                 </p>
               ) : null}
               {spellLevels.map((level) => (
                 <div key={level}>
-                  <h3 className={styles.levelTitle}>{levelLabel(level)}</h3>
+                  <h3 className={styles.levelTitle}>{p.spellLevel(level)}</h3>
                   {spells
                     .filter((s) => s.level === level)
                     .map((s) => (
                       <div key={`${s.source}:${s.id}`} className={styles.line}>
                         <span>
-                          <span
-                            className={styles.mark}
-                            title={s.prepared ? 'Preparado' : undefined}
-                          >
+                          <span className={styles.mark} title={s.prepared ? p.prepared : undefined}>
                             {s.prepared ? '●' : ''}
                           </span>
                           <DualName names={s.names} />
@@ -290,12 +291,12 @@ export function Ficha() {
 
           <section className={ui.frame} aria-labelledby="f-ras">
             <h2 id="f-ras" className={ui.sectionTitle}>
-              Rasgos
+              {t.traitsTitle}
             </h2>
-            <p className={styles.prose}>{c.features || 'Sin rasgos.'}</p>
+            <p className={styles.prose}>{toFeet(c.features, t.lang) || p.noTraits}</p>
             {hitDice.length > 0 ? (
               <p className={ui.meta} style={{ marginTop: 'var(--space-3)' }}>
-                Dados de golpe: {hitDice.join(' · ')}
+                {p.hitDiceLine(hitDice.join(' · '))}
               </p>
             ) : null}
           </section>
@@ -304,9 +305,11 @@ export function Ficha() {
 
       {confirming ? (
         <ConfirmDialog
-          title={`Borrar a ${c.name}`}
-          text="Se borrarán el personaje, sus ataques, sus conjuros y su token. No se puede deshacer."
-          confirmLabel="Borrar personaje"
+          title={p.deleteTitle(c.name)}
+          text={p.deleteText}
+          confirmLabel={p.deleteConfirm}
+          busyLabel={p.deleting}
+          cancelLabel={p.cancel}
           error={error}
           onConfirm={doDelete}
           onCancel={() => setConfirming(false)}

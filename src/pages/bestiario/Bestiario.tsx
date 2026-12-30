@@ -3,24 +3,30 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
-import { SRD_LABEL } from '../../content/catalog';
+import {
+  monsterSizeLabel,
+  monsterTypeLabel,
+  useCatalogPhrases,
+} from '../../content/phrases/catalog';
+import { useCharacterPhrases } from '../../content/phrases/characters';
 import { byPrimary, useTerms } from '../../content/terms';
 import { Token } from '../../tokens/Token';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
+import { DualName } from '../../ui/DualName';
 import { Icon } from '../../ui/icons';
 import ui from '../../ui/ui.module.css';
 import { errorMessage } from '../personajes/shared';
 import styles from './bestiario.module.css';
 
 /** Rangos de VD del filtro: valor del selector -> `crMin`/`crMax` de la consulta. */
-export const CR_RANGES = [
-  { value: '', label: 'Todos los VD' },
-  { value: '0-1', label: 'VD 0 a 1', crMin: '0', crMax: '1' },
-  { value: '2-4', label: 'VD 2 a 4', crMin: '2', crMax: '4' },
-  { value: '5-10', label: 'VD 5 a 10', crMin: '5', crMax: '10' },
-  { value: '11-16', label: 'VD 11 a 16', crMin: '11', crMax: '16' },
-  { value: '17+', label: 'VD 17 o más', crMin: '17' },
-] as const;
+export const CR_RANGES: readonly { value: string; crMin?: string; crMax?: string }[] = [
+  { value: '' },
+  { value: '0-1', crMin: '0', crMax: '1' },
+  { value: '2-4', crMin: '2', crMax: '4' },
+  { value: '5-10', crMin: '5', crMax: '10' },
+  { value: '11-16', crMin: '11', crMax: '16' },
+  { value: '17+', crMin: '17' },
+];
 
 /** /bestiario: mi bestiario (propio y copias del SRD), compartido por todas mis campañas. */
 export function Bestiario() {
@@ -30,11 +36,13 @@ export function Bestiario() {
   const [srdOpen, setSrdOpen] = useState(false);
   const range = CR_RANGES.find((r) => r.value === cr);
   const t = useTerms();
+  const p = useCatalogPhrases();
+  const cp = useCharacterPhrases();
   const res = useQuery(api.bestiary.list, {
     search: search.trim() || undefined,
     type: type || undefined,
-    crMin: range && 'crMin' in range ? range.crMin : undefined,
-    crMax: range && 'crMax' in range ? range.crMax : undefined,
+    crMin: range?.crMin,
+    crMax: range?.crMax,
   });
   const duplicate = useMutation(api.monsters.duplicate);
   const remove = useMutation(api.monsters.remove);
@@ -48,9 +56,9 @@ export function Bestiario() {
     setNavNote(null);
     try {
       await duplicate({ monsterId: id as Id<'monsters'> });
-      setNavNote('Copia creada.');
+      setNavNote(p.copyCreated);
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorMessage(e, cp));
     }
   }
 
@@ -61,7 +69,7 @@ export function Bestiario() {
       await remove({ monsterId: target.id as Id<'monsters'> });
       setTarget(null);
     } catch (e) {
-      setDeleteError(errorMessage(e));
+      setDeleteError(errorMessage(e, cp));
     }
   }
 
@@ -73,14 +81,11 @@ export function Bestiario() {
     <main className={ui.shell}>
       <div className={styles.wide}>
         <Link to="/" className={styles.back}>
-          ← Inicio
+          ← {p.home}
         </Link>
         <header className={ui.stack} style={{ gap: 'var(--space-2)' }}>
-          <h1 className={ui.title}>Bestiario</h1>
-          <p className={ui.text}>
-            Tus monstruos, propios o copiados del SRD. Sirven en todas tus campañas.
-            {res ? ` Tienes ${res.total} de ${res.max}.` : ''}
-          </p>
+          <h1 className={ui.title}>{p.bestiary}</h1>
+          <p className={ui.text}>{p.bestiaryIntro(res ?? null)}</p>
         </header>
 
         <div className={ui.row}>
@@ -90,7 +95,7 @@ export function Bestiario() {
             aria-disabled={full}
             onClick={(e) => full && e.preventDefault()}
           >
-            <Icon name="plus" size={18} /> Nuevo monstruo
+            <Icon name="plus" size={18} /> {p.newMonster}
           </Link>
           <button
             type="button"
@@ -98,34 +103,32 @@ export function Bestiario() {
             aria-expanded={srdOpen}
             onClick={() => setSrdOpen((o) => !o)}
           >
-            {srdOpen ? 'Cerrar el SRD' : 'Añadir del SRD'}
+            {srdOpen ? p.closeSrd : p.addFromSrd}
           </button>
         </div>
-        {full ? (
-          <p className={ui.hint}>Tu bestiario está lleno: borra alguno para añadir más.</p>
-        ) : null}
+        {full ? <p className={ui.hint}>{p.bestiaryFull}</p> : null}
 
         {srdOpen ? <SrdPanel full={full} /> : null}
 
-        <section className={`${ui.frame} ${ui.stack}`} aria-label="Mis monstruos">
+        <section className={`${ui.frame} ${ui.stack}`} aria-label={p.myMonsters}>
           <div className={styles.filters}>
             <label className={ui.field}>
-              Buscar
+              {p.search}
               <input
                 className={ui.input}
                 type="search"
                 value={search}
-                placeholder="Nombre del monstruo"
+                placeholder={p.monsterNamePlaceholder}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
             <label className={ui.field}>
-              Tipo
+              {p.typeLabel}
               <select className={ui.input} value={type} onChange={(e) => setType(e.target.value)}>
-                <option value="">Todos los tipos</option>
-                {(res?.types ?? []).map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                <option value="">{p.allTypes}</option>
+                {(res?.types ?? []).map((v) => (
+                  <option key={v} value={v}>
+                    {monsterTypeLabel(v, t.lang)}
                   </option>
                 ))}
               </select>
@@ -135,7 +138,7 @@ export function Bestiario() {
               <select className={ui.input} value={cr} onChange={(e) => setCr(e.target.value)}>
                 {CR_RANGES.map((r) => (
                   <option key={r.value} value={r.value}>
-                    {r.label.replace('VD', t.cr)}
+                    {r.crMin === undefined ? p.allCr : p.crRange({ min: r.crMin, max: r.crMax })}
                   </option>
                 ))}
               </select>
@@ -155,13 +158,11 @@ export function Bestiario() {
 
           {res === undefined ? (
             <p role="status" className={ui.meta}>
-              Cargando…
+              {p.loading}
             </p>
           ) : res.items.length === 0 ? (
             <p className={ui.text}>
-              {res.total === 0
-                ? 'Aún no tienes monstruos. Crea uno o añade uno del SRD.'
-                : 'Ningún monstruo coincide con la búsqueda.'}
+              {res.total === 0 ? p.noMonstersYet : p.noMonsterMatchesSearch}
             </p>
           ) : (
             <ul className={styles.cards}>
@@ -170,9 +171,14 @@ export function Bestiario() {
                   <div className={styles.cardHead}>
                     <Token token={m.token} size={56} />
                     <span className={styles.cardText}>
-                      <span className={styles.cardName}>{m.names.primary}</span>
+                      <DualName names={m.names} className={styles.cardName} />
                       <span className={ui.meta}>
-                        {[m.type, m.size].filter(Boolean).join(' · ')}
+                        {[
+                          monsterTypeLabel(m.type, t.lang),
+                          m.size ? monsterSizeLabel(m.size, t.lang) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </span>
                       <span className={styles.stats}>
                         <span>
@@ -189,39 +195,39 @@ export function Bestiario() {
                   </div>
                   {m.basedOnSrd ? (
                     <span className={styles.tags}>
-                      <span className={styles.tag}>Basado en {SRD_LABEL}</span>
+                      <span className={styles.tag}>{p.basedOnSrd}</span>
                     </span>
                   ) : null}
                   <div className={styles.cardActions}>
                     <Link
                       to={`/bestiario/${m.id}`}
                       className={ui.btn}
-                      aria-label={`Ver ${m.names.primary}`}
+                      aria-label={p.viewAria(m.names.primary)}
                     >
-                      Ver
+                      {p.view}
                     </Link>
                     <Link
                       to={`/bestiario/${m.id}/editar`}
                       className={ui.btn}
-                      aria-label={`Editar ${m.names.primary}`}
+                      aria-label={p.editAria(m.names.primary)}
                     >
-                      Editar
+                      {p.edit}
                     </Link>
                     <button
                       type="button"
                       className={ui.btn}
-                      aria-label={`Duplicar ${m.names.primary}`}
+                      aria-label={p.duplicateAria(m.names.primary)}
                       onClick={() => void onDuplicate(m.id)}
                     >
-                      Duplicar
+                      {p.duplicate}
                     </button>
                     <button
                       type="button"
                       className={`${ui.btn} ${ui.danger}`}
-                      aria-label={`Borrar ${m.names.primary}`}
+                      aria-label={p.deleteAria(m.names.primary)}
                       onClick={() => setTarget({ id: m.id, name: m.names.primary })}
                     >
-                      Borrar
+                      {p.delete}
                     </button>
                   </div>
                 </li>
@@ -230,15 +236,15 @@ export function Bestiario() {
           )}
         </section>
 
-        <p className={ui.meta}>
-          Los monstruos del SRD 5.2.1 son contenido CC-BY-4.0; tu copia es tuya y puedes cambiarla.
-        </p>
+        <p className={ui.meta}>{p.srdLicense}</p>
 
         {target ? (
           <ConfirmDialog
-            title={`Borrar «${target.name}»`}
-            text="Se quita de tu bestiario. Los encuentros que ya lo usan conservan sus monstruos tal como están. No se puede deshacer."
-            confirmLabel="Borrar monstruo"
+            title={p.deleteTitle(target.name)}
+            text={p.deleteMonsterText}
+            confirmLabel={p.deleteMonster}
+            cancelLabel={p.cancel}
+            busyLabel={p.deleting}
             error={deleteError}
             onConfirm={doDelete}
             onCancel={() => {
@@ -257,6 +263,8 @@ function SrdPanel({ full }: { full: boolean }) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const t = useTerms();
+  const p = useCatalogPhrases();
+  const cp = useCharacterPhrases();
   const res = useQuery(api.bestiary.srdList, {
     ...(t.lang === 'en' ? { lang: t.lang } : {}),
     search: search.trim() || undefined,
@@ -272,35 +280,35 @@ function SrdPanel({ full }: { full: boolean }) {
     setAdded(null);
     try {
       await importSrd({ monsterId: id as Id<'monsters'> });
-      setAdded(`«${name}» se añadió a tu bestiario.`);
+      setAdded(p.addedToBestiary(name));
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorMessage(e, cp));
     }
   }
 
   return (
-    <section className={`${ui.frame} ${ui.stack}`} aria-label="Añadir del SRD">
+    <section className={`${ui.frame} ${ui.stack}`} aria-label={p.addFromSrd}>
       <h2 className={ui.sectionTitle} style={{ margin: 0 }}>
-        Añadir del SRD
+        {p.addFromSrd}
       </h2>
       <div className={styles.filters}>
         <label className={ui.field}>
-          Buscar en el SRD
+          {p.searchSrd}
           <input
             className={ui.input}
             type="search"
             value={search}
-            placeholder="Por ejemplo: goblin"
+            placeholder={p.srdPlaceholder}
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
         <label className={ui.field}>
-          Tipo
+          {p.typeLabel}
           <select className={ui.input} value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="">Todos los tipos</option>
-            {(res?.types ?? []).map((t) => (
-              <option key={t} value={t}>
-                {t}
+            <option value="">{p.allTypes}</option>
+            {(res?.types ?? []).map((v) => (
+              <option key={v} value={v}>
+                {monsterTypeLabel(v, t.lang)}
               </option>
             ))}
           </select>
@@ -318,29 +326,30 @@ function SrdPanel({ full }: { full: boolean }) {
       ) : null}
       {res === undefined ? (
         <p role="status" className={ui.meta}>
-          Cargando…
+          {p.loading}
         </p>
       ) : (
         <>
-          <p className={ui.meta}>
-            {res.total} monstruos
-            {res.total > res.items.length ? ` (mostrando ${res.items.length})` : ''}
-          </p>
+          <p className={ui.meta}>{p.monsterCount(res.total, res.items.length)}</p>
           <ul className={`${styles.rows} ${styles.scroll}`}>
             {res.items
-              .map((srd) => ({ ...srd, name: t.monster(srd.name, srd.nameEn).primary }))
+              .map((srd) => {
+                const names = t.monster(srd.name, srd.nameEn);
+                return { ...srd, names, name: names.primary };
+              })
               .map((m) => (
                 <li key={m.id} className={styles.srdRow}>
                   <Token token={m.token} size={44} />
                   <span className={styles.cardText}>
-                    <span className={styles.cardName}>{m.name}</span>
+                    <DualName names={m.names} className={styles.cardName} />
                     <span className={ui.meta}>
-                      {m.type} · {t.cr} {m.cr} · {t.ac} {m.ac} · {t.hp} {m.hp}
+                      {monsterTypeLabel(m.type, t.lang)} · {t.cr} {m.cr} · {t.ac} {m.ac} · {t.hp}{' '}
+                      {m.hp}
                     </span>
                     {m.copies > 0 ? (
                       <span className={styles.tags}>
                         <span className={`${styles.tag} ${styles.tagOwn}`}>
-                          Ya está en tu bestiario
+                          {p.alreadyInBestiary}
                           {m.copies > 1 ? ` (${m.copies})` : ''}
                         </span>
                       </span>
@@ -350,12 +359,10 @@ function SrdPanel({ full }: { full: boolean }) {
                     type="button"
                     className={`${ui.btn} ${m.copies === 0 ? ui.primary : ''}`}
                     disabled={full}
-                    aria-label={
-                      m.copies > 0 ? `Añadir otra copia de ${m.name}` : `Añadir ${m.name}`
-                    }
+                    aria-label={m.copies > 0 ? p.addCopyAria(m.name) : p.addAria(m.name)}
                     onClick={() => void add(m.id, m.name)}
                   >
-                    {m.copies > 0 ? 'Añadir otra copia' : 'Añadir'}
+                    {m.copies > 0 ? p.addCopy : p.add}
                   </button>
                 </li>
               ))}

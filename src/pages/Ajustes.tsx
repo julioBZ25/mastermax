@@ -5,8 +5,10 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
 import { CC_URL, SRD_ATTRIBUTION_PARTS, SRD_URL } from '../content/attribution';
+import { SRD_ATTRIBUTION_EN } from '../content/catalog';
 import { useSettingsStore } from '../store/settings';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
+import { Credit } from '../ui/Credit';
 import styles from '../ui/ui.module.css';
 
 function errorText(e: unknown, fallback: string): string {
@@ -113,8 +115,8 @@ function DeviceSection() {
             <option value="en">Inglés</option>
           </select>
           <p id="ajustes-terminos-ayuda" className={styles.meta}>
-            Para quien tiene el manual en inglés. Cambia siglas y nombres del juego; los menús y las
-            descripciones siguen en español.
+            Para quien tiene el manual en inglés. Cambia al inglés la hoja, el combate, el catálogo,
+            el bestiario y los encuentros; el resto de la app sigue en español.
           </p>
         </div>
         <label className={styles.switchRow}>
@@ -142,6 +144,10 @@ function DeviceSection() {
   );
 }
 
+/** Parte la atribución en inglés por sus dos enlaces, conservándolos. */
+const LINKS =
+  /(https:\/\/www\.dndbeyond\.com\/srd|https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/legalcode)/;
+
 function AboutSection() {
   const [, srdUrl, , ccUrl] = SRD_ATTRIBUTION_PARTS;
   return (
@@ -163,6 +169,31 @@ function AboutSection() {
             {ccUrl}
           </a>
           {SRD_ATTRIBUTION_PARTS[4]}
+        </p>
+        <p className={styles.text}>
+          Las distancias del texto en español se han convertido de metros a pies.
+        </p>
+        <p className={styles.text} lang="en" data-testid="srd-attribution-en">
+          {SRD_ATTRIBUTION_EN.split(LINKS).map((part) =>
+            part === SRD_URL || part === CC_URL ? (
+              <a
+                key={part}
+                className={styles.link}
+                href={part}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {part}
+              </a>
+            ) : (
+              part
+            ),
+          )}
+        </p>
+        <Credit />
+        <p className={styles.text}>
+          Los derechos son sobre la app. El contenido del SRD 5.2.1 conserva su propia licencia,
+          indicada aquí.
         </p>
       </div>
     </section>

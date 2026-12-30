@@ -156,6 +156,13 @@ export default defineSchema({
     searchText: v.string(),
   }).index('by_srdKey', ['srdKey']),
 
+  // §9.3: textos en inglés del SRD (tipos en rules/srdTextsEn.ts), aparte para no cargarlos en las listas.
+  srdTextsEn: defineTable({
+    kind: v.union(v.literal('spell'), v.literal('monster'), v.literal('condition')),
+    srdKey: v.string(),
+    text: v.any(),
+  }).index('by_kind_srdKey', ['kind', 'srdKey']),
+
   spellsCustom: defineTable({
     ownerId: v.id('users'),
     ...spellFields,
@@ -280,6 +287,8 @@ export default defineSchema({
     characterId: v.optional(v.id('characters')),
     monsterId: v.optional(v.id('monsters')),
     name: v.string(),
+    // §9.3: nombre en inglés con la misma letra. Se borra si el Master cambia el nombre.
+    nameEn: v.optional(v.string()),
     // T08: sin valor hasta que se tira (§6.10).
     initiative: v.optional(v.number()),
     initMod: v.number(),
@@ -333,6 +342,9 @@ export default defineSchema({
     payload: v.any(),
     publicText: v.optional(v.string()),
     privateText: v.string(),
+    // §9.3: el mismo suceso en inglés. Faltan en los eventos anteriores.
+    publicTextEn: v.optional(v.string()),
+    privateTextEn: v.optional(v.string()),
     inverse: v.any(),
     undoneBy: v.optional(v.id('events')),
     version: v.number(),

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCharacterPhrases } from '../../../content/phrases/characters';
 import { LIMITS } from '../../../rules/sheet';
 import ui from '../../../ui/ui.module.css';
 import styles from '../personajes.module.css';
@@ -13,15 +14,16 @@ type Props = {
 /** Paso 7: rasgos, en texto libre. */
 export function Rasgos({ character, onSave, onBack }: Props) {
   const [text, setText] = useState(character.features);
+  const p = useCharacterPhrases();
   return (
     <StepShell
-      title="Rasgos"
-      intro="Rasgos de clase y de especie, dotes, equipo, notas: lo que quieras tener a mano."
+      title={p.stepTitles[6]!}
+      intro={p.traitsIntro}
       onSubmit={() => onSave(text)}
       onBack={onBack}
     >
       <label className={ui.field}>
-        Rasgos y notas
+        {p.traitsAndNotes}
         <textarea
           className={`${ui.input} ${styles.textarea}`}
           value={text}

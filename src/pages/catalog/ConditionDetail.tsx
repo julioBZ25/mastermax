@@ -1,6 +1,7 @@
 import { useQuery } from 'convex/react';
 import { useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
+import { useCatalogPhrases } from '../../content/phrases/catalog';
 import { useTerms } from '../../content/terms';
 import ui from '../../ui/ui.module.css';
 import styles from './catalog.module.css';
@@ -10,15 +11,21 @@ export function ConditionDetail() {
   const { id } = useParams();
   const t = useTerms();
   const condition = useQuery(api.catalog.getCondition, id ? { id } : 'skip');
+  const p = useCatalogPhrases();
+  const wantsEn = t.lang === 'en' && !!condition;
+  const textEn = useQuery(
+    api.catalog.conditionTextEn,
+    wantsEn ? { srdKey: condition.srdKey } : 'skip',
+  );
   return (
     <main className={ui.shell}>
       <div className={styles.wide}>
         <BackLink fallback="/catalogo?pestana=estados" />
-        {condition === undefined ? (
+        {condition === undefined || (wantsEn && textEn === undefined) ? (
           <Loading />
         ) : condition === null ? (
           <p role="alert" className={ui.error}>
-            No encontramos este estado.
+            {p.conditionNotFound}
           </p>
         ) : (
           <article className={`${ui.frame} ${ui.stack}`}>
@@ -29,11 +36,11 @@ export function ConditionDetail() {
                 <li>
                   <Origin source="srd" />
                 </li>
-                {condition.hasLevels ? <li className={styles.chip}>Con niveles</li> : null}
+                {condition.hasLevels ? <li className={styles.chip}>{p.hasLevels}</li> : null}
               </ul>
             </header>
-            <Paragraphs text={condition.description} />
-            <p className={ui.meta}>Texto del SRD 5.2.1 (CC-BY-4.0).</p>
+            <Paragraphs text={textEn?.description ?? condition.description} />
+            <p className={ui.meta}>{p.srdText}</p>
           </article>
         )}
       </div>

@@ -2,6 +2,7 @@ import type { Doc, Id } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import { fieldsBefore, type Change, type Inverse } from '../../rules/inverse';
 import { logEvent } from '../events';
+import type { Bi } from './text';
 
 /** Tablas que una acción de combate puede cambiar (y que Deshacer sabe revertir). */
 export type TrackedTable = 'combatants' | 'combatantConditions' | 'encounters' | 'characters';
@@ -50,8 +51,8 @@ export class CombatTx {
     type: string;
     subjectCombatantId?: Id<'combatants'>;
     payload?: unknown;
-    publicText?: string;
-    privateText: string;
+    publicText?: Bi;
+    privateText: Bi;
   }): Promise<Id<'events'>> {
     const inverse: Inverse = { v: 1, changes: this.changes };
     return await logEvent(this.ctx, this.encounter, this.userId, { ...event, inverse });

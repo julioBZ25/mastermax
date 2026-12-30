@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { useCombatPhrases } from '../content/phrases/combat';
+import { useTerms } from '../content/terms';
 import { Token } from '../tokens/Token';
 import { Icon } from '../ui/icons';
 import ui from '../ui/ui.module.css';
 import { HpBar } from './HpBar';
 import {
-  shortName,
   isOut,
   moveBy,
   moveTo,
@@ -14,6 +15,7 @@ import {
   type Combatant,
   type MasterView,
 } from './model';
+import { inLang, primaryName, shortNames } from './names';
 import styles from './combat.module.css';
 
 const LONG_PRESS_MS = 350;
@@ -53,6 +55,9 @@ export function TurnBar({ view, selectedId, onSelect, onNext, onUndo, onReorder 
   const byId = useMemo(() => new Map(combatants.map((c) => [c._id, c])), [combatants]);
   const shown = (preview ?? serverOrder).map((id) => byId.get(id)).filter((c) => c !== undefined);
   const currentId = encounter.currentCombatantId;
+  const t = useTerms();
+  const p = useCombatPhrases();
+  const short = useMemo(() => shortNames(combatants, t), [combatants, t]);
 
   // Mantiene visible a quien tiene el turno.
   useEffect(() => {
@@ -151,19 +156,19 @@ export function TurnBar({ view, selectedId, onSelect, onNext, onUndo, onReorder 
     void onReorder(moveBy(serverOrder, id, e.key === 'ArrowLeft' ? -1 : 1));
   }
 
-  const undoText = lastUndoable?.text ?? null;
+  const undoText = lastUndoable === null ? null : inLang(t, lastUndoable.text, lastUndoable.textEn);
   const portrait = (on: boolean) => (on ? 72 : 56);
 
   return (
-    <section className={`${styles.panel} ${styles.tbar}`} aria-label="Turno">
+    <section className={`${styles.panel} ${styles.tbar}`} aria-label={p.turnSection}>
       <div className={styles.med}>
-        <small>Ronda</small>
+        <small>{t.round}</small>
         <b>{encounter.round}</b>
       </div>
       <ol
         ref={stripRef}
         className={styles.strip}
-        aria-label="Orden de iniciativa"
+        aria-label={p.initiativeOrder}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={() => end(true)}
@@ -173,6 +178,7 @@ export function TurnBar({ view, selectedId, onSelect, onNext, onUndo, onReorder 
           const on = c._id === currentId;
           const status = statusOf(c);
           const out = isOut(c);
+          const { head, tag } = short.get(c._id)!;
           return (
             <li key={c._id} data-cid={c._id} data-current={on} className={styles.siItem}>
               <button
@@ -187,16 +193,8 @@ export function TurnBar({ view, selectedId, onSelect, onNext, onUndo, onReorder 
                   .join(' ')}
                 aria-pressed={c._id === selectedId}
                 aria-current={on ? 'true' : undefined}
-                aria-label={`${c.name}${on ? ', en turno' : ''}${c.hidden ? ', oculto' : ''}${
-                  status === 'defeated'
-                    ? ', derrotado'
-                    : status === 'dead'
-                      ? ', muerto'
-                      : status === 'retired'
-                        ? ', retirado'
-                        : ''
-                }`}
-                title="Clic para inspeccionar. Arrastra para reordenar (o Alt + flechas)."
+                aria-label={p.chip(primaryName(t, c), on, c.hidden, status)}
+                title={p.chipTitle}
                 onClick={() => {
                   if (!suppressClick.current) onSelect(c._id);
                 }}
@@ -224,13 +222,13 @@ export function TurnBar({ view, selectedId, onSelect, onNext, onUndo, onReorder 
                   ) : null}
                 </span>
                 <span className={styles.nm}>
-                  <span className={styles.nmHead}>{shortName(c.name).head}</span>
-                  {shortName(c.name).tag ? (
-                    <span className={styles.nmTag}>{shortName(c.name).tag}</span>
-                  ) : null}
+                  <span className={styles.nmHead}>{head}</span>
+                  {tag ? <span className={styles.nmTag}>{tag}</span> : null}
                 </span>
                 <HpBar hp={c.hp} hpMax={c.hpMax} />
-                {status === 'retired' ? <span className={styles.siNote}>Retirado</span> : null}
+                {status === 'retired' ? (
+                  <span className={styles.siNote}>{p.status.retired}</span>
+                ) : null}
               </button>
             </li>
           );
@@ -240,9 +238,9 @@ export function TurnBar({ view, selectedId, onSelect, onNext, onUndo, onReorder 
         <button
           type="button"
           className={`${ui.btn} ${styles.sq}`}
-          aria-label="Deshacer"
+          aria-label={p.undo}
           aria-keyshortcuts="Control+Z Meta+Z"
-          title={undoText ?? 'Nada que deshacer'}
+          title={undoText ?? p.nothingToUndo}
           disabled={lastUndoable === null}
           onClick={onUndo}
         >
@@ -252,11 +250,11 @@ export function TurnBar({ view, selectedId, onSelect, onNext, onUndo, onReorder 
           type="button"
           className={`${ui.btn} ${ui.primary} ${styles.big}`}
           aria-keyshortcuts="N"
-          title="Siguiente turno (atajo: N)"
+          title={p.nextTurnTitle}
           disabled={currentId === undefined}
           onClick={onNext}
         >
-          Siguiente turno
+          {p.nextTurn}
         </button>
       </div>
     </section>

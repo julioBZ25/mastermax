@@ -11,6 +11,7 @@ import { NO_TRAITS, type DamageTraits } from '../../rules/hp';
 import { orderCombatants, type InitEntry } from '../../rules/initiative';
 import type { TurnEntry } from '../../rules/turns';
 import { activeConditions, allActiveConditions } from './access';
+import type { Bi } from './text';
 import type { CombatTx } from './tx';
 
 export type Combatant = Doc<'combatants'>;
@@ -57,11 +58,8 @@ export async function traitsOf(ctx: QueryCtx, c: Combatant): Promise<DamageTrait
 }
 
 /** Texto para el registro público: ausente si el sujeto está oculto (§6.10, §7). */
-export const pub = (subject: Combatant, text: string): string | undefined =>
+export const pub = (subject: Combatant, text: Bi): Bi | undefined =>
   subject.hidden ? undefined : text;
-
-/** Nombre para el texto público; los ocultos nunca se nombran. */
-export const publicName = (c: Combatant): string | undefined => (c.hidden ? undefined : c.name);
 
 /* ------------------------------ pendientes ------------------------------ */
 
@@ -148,10 +146,5 @@ export async function clearUnconscious(tx: CombatTx, c: Combatant) {
 
 export { breaksConcentration };
 
-/** "5 de daño", "1 fallo"… */
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /** Los booleanos opcionales se guardan solo cuando son verdaderos (el estado "limpio" no lleva el campo). */
 export const flag = (b: boolean): true | undefined => (b ? true : undefined);
-
-export const SOURCE_TEXT = { app: 'dado de la app', physical: 'dado físico' } as const;

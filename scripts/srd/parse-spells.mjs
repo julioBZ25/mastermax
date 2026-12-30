@@ -43,7 +43,7 @@ export const LANGS = {
     labels: {
       time: /^Casting Time:$/,
       range: /^Range:$/,
-      components: /^Components:$/,
+      components: /^Components?:$/, // "Component:" es una errata del PDF (Barkskin)
       duration: /^Duration:$/,
     },
     ritual: /\s+or\s+Ritual$/i,
@@ -125,8 +125,11 @@ function parseComponents(text) {
   };
 }
 
-/** Parsea todos los conjuros del tramo de descripciones. */
-export function parseSpells(sectionLines, lang) {
+/**
+ * Parsea todos los conjuros del tramo de descripciones.
+ * `blocks` cambia cómo se agrupan las líneas del cuerpo (lo usa el texto en inglés).
+ */
+export function parseSpells(sectionLines, lang, { blocks = paragraphs } = {}) {
   const cfg = LANGS[lang];
   const spells = [];
   let i = 0;
@@ -195,7 +198,7 @@ export function parseSpells(sectionLines, lang) {
     }
     const get = (k) => joinLines(fields[k] ?? []);
     const body = L.slice(p, endIdx);
-    const paras = paragraphs(body);
+    const paras = blocks(body);
     const description = paras.map((q) => q.text).join('\n');
     const scalingIdx = paras.findIndex((q) => q.boldLead && cfg.scalingLead.test(q.boldLead));
     const scaling =

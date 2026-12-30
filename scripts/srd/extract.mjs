@@ -1,6 +1,7 @@
 // Uso: node scripts/srd/extract.mjs <SRD_ES.pdf> <SRD_EN.pdf> [--out data/srd]
 // Lee los dos PDF oficiales del SRD 5.2.1, analiza estados, conjuros y monstruos,
-// empareja ES<->EN por firma y escribe los JSON en data/srd/.
+// empareja ES<->EN por firma y escribe los JSON en data/srd/ (los textos en inglés
+// van aparte, en *.en.json).
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +12,7 @@ import { monsterSection, parseMonsters } from './parse-monsters.mjs';
 import { matchItems } from './lib/match.mjs';
 import { conditionScore, monsterScore, spellScore } from './match.mjs';
 import { normalize, slug } from './lib/text.mjs';
+import { buildEnglish } from './en.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -129,6 +131,10 @@ export async function run(esPdf, enPdf, outDir) {
   w('conditions.json', conditions.sort(byKey));
   w('spells.json', spells.sort(byKey));
   w('monsters.json', monsters.sort(byKey));
+  const english = buildEnglish(enLines, { conditions, spells, monsters });
+  w('conditions.en.json', english.conditions);
+  w('spells.en.json', english.spells);
+  w('monsters.en.json', english.monsters);
   const { tocText, ...expectedOut } = expected;
   w('expected.json', {
     ...expectedOut,

@@ -779,3 +779,10 @@
   background: var(--stone-3);
   color: var(--text);
 }
+
+/* Los dos nombres en la lista de la mesa (§9.3): cada línea se recorta por separado. */
+.row .nm span > span,
+.row .nm small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

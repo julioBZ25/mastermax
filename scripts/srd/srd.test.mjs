@@ -9,6 +9,7 @@ import { parseSpells, inferMechanics, fixCaps, parseClassLists } from './parse-s
 import { parseMonsters } from './parse-monsters.mjs';
 import { matchItems } from './lib/match.mjs';
 import { checkData, loadData, counts } from './check.mjs';
+import { checkDistances } from './check-distances.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => parseDump(readFileSync(resolve(here, 'fixtures', name), 'utf8'));
@@ -352,5 +353,79 @@ describe('datos completos de data/srd (valores tomados del PDF)', () => {
     const c = data.conditions.find((x) => x.srdKey === 'exhaustion');
     expect(c).toMatchObject({ nameEs: 'Cansancio', hasLevels: true });
     expect(data.conditions.filter((x) => x.hasLevels)).toHaveLength(1);
+  });
+});
+
+describe('textos en inglés (data/srd/*.en.json)', () => {
+  const en = (what, k) => data.english[what].find((x) => x.srdKey === k).text;
+
+  it('hay texto para todos los elementos', () => {
+    expect(data.english.spells).toHaveLength(339);
+    expect(data.english.monsters).toHaveLength(330);
+    expect(data.english.conditions).toHaveLength(15);
+  });
+  it('conjuro: literal, en pies, con la mejora aparte', () => {
+    expect(en('spells', 'fireball')).toMatchObject({ time: 'Action', range: '150 feet' });
+    expect(en('spells', 'fireball').scaling).toMatch(/^Using a Higher-Level Spell Slot\./);
+    expect(en('spells', 'barkskin').components).toBe('V, S, M (a handful of bark)');
+  });
+  it('tablas: una fila por línea y sin cabecera repetida', () => {
+    const lines = en('spells', 'prismatic-spray').description.split('\n');
+    expect(lines.filter((l) => l === '1d8 Ray')).toHaveLength(1);
+    expect(lines.filter((l) => /^[1-8] \p{Lu}/u.test(l))).toHaveLength(8);
+    expect(en('spells', 'teleport').description).toContain('\nViewed once or described 01–43');
+  });
+  it('rasgos y acciones en el orden del español', () => {
+    const names = (k, s) => en('monsters', k)[s].map((f) => f.name);
+    expect(names('aboleth', 'legendaryActions')).toEqual(['Psychic Drain', 'Lash']);
+    expect(names('flesh-golem', 'traits').slice(0, 2)).toEqual([
+      'Lightning Absorption',
+      'Aversion to Fire',
+    ]);
+    expect(names('wereboar', 'actions')).toEqual([
+      'Multiattack',
+      'Tusk (Boar or Hybrid Form Only)',
+      'Gore (Boar or Hybrid Form Only)',
+      'Javelin (Humanoid or Hybrid Form Only)',
+    ]);
+  });
+  it('las listas de daño siguen el orden español', () => {
+    const m = data.monsters.find((x) => x.immune.length > 1);
+    expect(en('monsters', m.srdKey).immune).toHaveLength(m.immune.length);
+    expect(en('monsters', 'swarm-of-rats')).toMatchObject({
+      type: 'Swarm',
+      tags: 'of Tiny Beasts',
+    });
+  });
+  it('la comprobación detecta español colado y cifras cambiadas', () => {
+    const broken = structuredClone(data.english);
+    broken.spells[0].text.description += ' Daño de fuego 9d9.';
+    const errors = checkData({ ...data, english: broken });
+    expect(errors.join('\n')).toMatch(/parece español/);
+    expect(errors.join('\n')).toMatch(/dados/);
+  });
+});
+
+describe('fallos corregidos en los datos españoles', () => {
+  it('el tipo de daño es la palabra tras "de daño de", y la mejora partida en dos líneas', () => {
+    const rend = data.monsters.find((m) => m.srdKey === 'adult-gold-dragon').actions[1];
+    expect(rend.extraDamage).toEqual([{ damage: '1d8', damageType: 'fuego' }]);
+    expect(data.spells.find((s) => s.srdKey === 'hunters-mark').scaling).toMatch(
+      /^Con un espacio de conjuro de nivel superior\./,
+    );
+  });
+  it('la comprobación rechaza un tipo de daño fuera de la lista', () => {
+    const broken = structuredClone(data);
+    broken.monsters.find((m) => m.srdKey === 'adult-gold-dragon').actions[1].damageType = 'de';
+    expect(checkData(broken).join('\n')).toMatch(/tipo de daño "de"/);
+  });
+});
+
+describe('distancias en pies (§9.4)', () => {
+  it('coinciden con las del SRD en inglés en los 339 conjuros, 330 monstruos y 15 estados', () => {
+    expect([data.spells.length, data.monsters.length, data.conditions.length]).toEqual([
+      339, 330, 15,
+    ]);
+    expect(checkDistances(data, data.english)).toEqual([]);
   });
 });

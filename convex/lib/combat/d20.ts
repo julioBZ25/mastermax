@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 import { keepD20, rollD20, validatePhysicalD20, type RollMode } from '../../rules/dice';
 import { fail } from '../access';
 import { rng } from './rng';
+import { bi, type Bi } from './text';
 
 export const rollSourceValidator = v.union(v.literal('app'), v.literal('physical'));
 export const rollModeValidator = v.union(
@@ -46,9 +47,14 @@ export function resolveD20(input: D20Input, forceNormal = false): D20Result {
 }
 
 /** "17" o "17 (ventaja: 17, 4)". */
-export function describeD20(r: D20Result): string {
-  if (r.mode === 'normal') return String(r.kept);
-  return `${r.kept} (${r.mode === 'advantage' ? 'ventaja' : 'desventaja'}: ${r.rolls.join(', ')})`;
+export function describeD20(r: D20Result): Bi {
+  if (r.mode === 'normal') return bi(String(r.kept), String(r.kept));
+  const adv = r.mode === 'advantage';
+  const rolls = r.rolls.join(', ');
+  return bi(
+    `${r.kept} (${adv ? 'ventaja' : 'desventaja'}: ${rolls})`,
+    `${r.kept} (${adv ? 'Advantage' : 'Disadvantage'}: ${rolls})`,
+  );
 }
 
 export const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);

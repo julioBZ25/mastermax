@@ -21,11 +21,20 @@ import {
   orphanDependents,
   pendingWith,
   pendingWithout,
-  plural,
   pub,
   traitsOf,
   type Combatant,
 } from './state';
+import {
+  NOTHING,
+  bi,
+  damageTypeEn,
+  failuresBi,
+  joinBi,
+  nameOf,
+  spellBi,
+  successesBi,
+} from './text';
 import { CombatTx } from './tx';
 
 const AMOUNT_MAX = 9999;
@@ -192,41 +201,69 @@ export async function applyDamageAction(
   if (c.kind === 'pc' && (result.droppedToZero || result.dead)) await addUnconscious(tx, c);
 
   // Registro (§6.10): el texto público nunca nombra a un oculto y no existe si el sujeto está oculto.
+  const who = nameOf(c);
   const typeText = damageText(damageType);
+  const typeEn = damageTypeEn(damageType);
   const traitNote =
     result.effect === 'immune'
-      ? ' (inmune)'
+      ? bi(' (inmune)', ' (immune)')
       : result.effect === 'resist'
-        ? ' (resistencia)'
+        ? bi(' (resistencia)', ' (resistance)')
         : result.effect === 'vuln'
-          ? ' (vulnerabilidad)'
+          ? bi(' (vulnerabilidad)', ' (vulnerability)')
           : result.effect === 'resistVuln'
-            ? ' (resistencia y vulnerabilidad)'
-            : '';
-  let consequence = '';
+            ? bi(' (resistencia y vulnerabilidad)', ' (resistance and vulnerability)')
+            : NOTHING;
+  let consequence = NOTHING;
   if (c.kind === 'monster') {
-    if (result.defeated) consequence = ' Queda derrotado.';
-  } else if (result.instantDeath) consequence = ' Muere al instante.';
-  else if (result.dead) consequence = ' Muere.';
-  else if (result.droppedToZero) consequence = ' Cae a 0 PV.';
-  else if (result.failuresAdded === 1) consequence = ' Falla una salvación contra muerte.';
-  else if (result.failuresAdded === 2) consequence = ' Falla dos salvaciones contra muerte.';
-  const concText =
-    result.concentrationEnds && c.concentration !== undefined
-      ? ` Pierde la concentración en ${c.concentration}.`
-      : result.concentrationDc !== null
-        ? ` Debe superar una salvación de Constitución (CD ${result.concentrationDc}) para mantener la concentración.`
-        : '';
+    if (result.defeated) consequence = bi(' Queda derrotado.', ` ${who.en} is defeated.`);
+  } else if (result.instantDeath)
+    consequence = bi(' Muere al instante.', ` ${who.en} dies instantly.`);
+  else if (result.dead) consequence = bi(' Muere.', ` ${who.en} dies.`);
+  else if (result.droppedToZero) consequence = bi(' Cae a 0 PV.', ` ${who.en} drops to 0 HP.`);
+  else if (result.failuresAdded === 1)
+    consequence = bi(
+      ' Falla una salvación contra muerte.',
+      ` ${who.en} fails one Death Saving Throw.`,
+    );
+  else if (result.failuresAdded === 2)
+    consequence = bi(
+      ' Falla dos salvaciones contra muerte.',
+      ` ${who.en} fails two Death Saving Throws.`,
+    );
+  let concText = NOTHING;
+  if (result.concentrationEnds && c.concentration !== undefined) {
+    const spell = await spellBi(ctx, c, c.concentration);
+    concText = bi(
+      ` Pierde la concentración en ${spell.es}.`,
+      ` ${who.en} loses Concentration on ${spell.en}.`,
+    );
+  } else if (result.concentrationDc !== null) {
+    concText = bi(
+      ` Debe superar una salvación de Constitución (CD ${result.concentrationDc}) para mantener la concentración.`,
+      ` ${who.en} must succeed on a Constitution saving throw (DC ${result.concentrationDc}) to maintain Concentration.`,
+    );
+  }
+  const dealt = (from: Combatant) => {
+    const s = nameOf(from);
+    return bi(
+      `${s.es} hace ${result.adjusted} de daño${typeText} a ${who.es}${traitNote.es}.`,
+      `${s.en} deals ${result.adjusted}${typeEn} damage to ${who.en}${traitNote.en}.`,
+    );
+  };
   const visibleSource = source !== null && !source.hidden ? source : null;
   const head =
     visibleSource !== null
-      ? `${visibleSource.name} hace ${result.adjusted} de daño${typeText} a ${c.name}${traitNote}.`
-      : `${c.name} recibe ${result.adjusted} de daño${typeText}${traitNote}.`;
-  const privateHead =
-    source !== null
-      ? `${source.name} hace ${result.adjusted} de daño${typeText} a ${c.name}${traitNote}.`
-      : head;
-  const pvText = `PV ${c.hp}+${c.hpTemp} → ${result.hp}+${result.hpTemp}.`;
+      ? dealt(visibleSource)
+      : bi(
+          `${who.es} recibe ${result.adjusted} de daño${typeText}${traitNote.es}.`,
+          `${who.en} takes ${result.adjusted}${typeEn} damage${traitNote.en}.`,
+        );
+  const privateHead = source !== null ? dealt(source) : head;
+  const pvText = bi(
+    ` PV ${c.hp}+${c.hpTemp} → ${result.hp}+${result.hpTemp}.`,
+    ` HP ${c.hp}+${c.hpTemp} → ${result.hp}+${result.hpTemp}.`,
+  );
   const eventId = await tx.log({
     type: 'damage',
     subjectCombatantId: c._id,
@@ -240,8 +277,8 @@ export async function applyDamageAction(
       rollEventId: args.rollEventId,
       sourceCombatantId: args.sourceCombatantId,
     },
-    publicText: pub(c, head + consequence + concText),
-    privateText: `${privateHead} ${pvText}${consequence}${concText}`,
+    publicText: pub(c, joinBi([head, consequence, concText])),
+    privateText: joinBi([privateHead, pvText, consequence, concText]),
   });
   return {
     eventId,
@@ -283,6 +320,10 @@ export async function healAction(ctx: MutationCtx, args: ObjectType<typeof healA
   });
   if (result.revived && c.kind === 'pc') await clearUnconscious(tx, c);
   const gained = result.hp - c.hp;
+  const who = nameOf(c);
+  const awake = result.revived
+    ? bi(' Recobra el conocimiento.', ` ${who.en} regains consciousness.`)
+    : NOTHING;
   const eventId = await tx.log({
     type: 'heal',
     subjectCombatantId: c._id,
@@ -290,10 +331,16 @@ export async function healAction(ctx: MutationCtx, args: ObjectType<typeof healA
     publicText: pub(
       c,
       c.kind === 'pc'
-        ? `${c.name} recupera ${gained} PV.${result.revived ? ' Recobra el conocimiento.' : ''}`
-        : `${c.name} recupera vida.`,
+        ? joinBi([bi(`${who.es} recupera ${gained} PV.`, `${who.en} regains ${gained} HP.`), awake])
+        : bi(`${who.es} recupera vida.`, `${who.en} regains some health.`),
     ),
-    privateText: `${c.name} recupera ${gained} PV (PV ${c.hp} → ${result.hp}).${result.revived ? ' Recobra el conocimiento.' : ''}`,
+    privateText: joinBi([
+      bi(
+        `${who.es} recupera ${gained} PV (PV ${c.hp} → ${result.hp}).`,
+        `${who.en} regains ${gained} HP (HP ${c.hp} → ${result.hp}).`,
+      ),
+      awake,
+    ]),
   });
   return { eventId, gained, revived: result.revived, ...visibleHp(actor, c, result.hp, c.hpTemp) };
 }
@@ -322,6 +369,7 @@ export async function setTempHpAction(ctx: MutationCtx, args: ObjectType<typeof 
   const hpTemp = args.replace === true ? amount : applyTempHp(c.hpTemp, amount);
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   await tx.patch('combatants', c._id, { hpTemp });
+  const who = nameOf(c);
   const eventId = await tx.log({
     type: 'temp_hp',
     subjectCombatantId: c._id,
@@ -329,10 +377,13 @@ export async function setTempHpAction(ctx: MutationCtx, args: ObjectType<typeof 
     publicText: pub(
       c,
       c.kind === 'pc'
-        ? `${c.name} tiene ${hpTemp} PV temporales.`
-        : `${c.name} gana PV temporales.`,
+        ? bi(`${who.es} tiene ${hpTemp} PV temporales.`, `${who.en} has ${hpTemp} Temp HP.`)
+        : bi(`${who.es} gana PV temporales.`, `${who.en} gains Temp HP.`),
     ),
-    privateText: `${c.name}: PV temporales ${c.hpTemp} → ${hpTemp}.`,
+    privateText: bi(
+      `${who.es}: PV temporales ${c.hpTemp} → ${hpTemp}.`,
+      `${who.en}: Temp HP ${c.hpTemp} → ${hpTemp}.`,
+    ),
   });
   return { eventId, ...visibleHp(actor, c, c.hp, hpTemp) };
 }
@@ -385,13 +436,20 @@ export async function setHpAction(ctx: MutationCtx, args: ObjectType<typeof setH
   await tx.patch('combatants', c._id, patch);
   if (c.kind === 'pc' && dropped) await addUnconscious(tx, c);
   if (c.kind === 'pc' && raised) await clearUnconscious(tx, c);
+  const who = nameOf(c);
   const eventId = await tx.log({
     type: 'hp_set',
     subjectCombatantId: c._id,
     payload: { combatantId: c._id, hp, hpMax, hpTemp },
     // El Master ajusta números a mano: para los jugadores no hay texto (no revela PV de monstruos).
-    publicText: c.kind === 'pc' ? pub(c, `El Master ajusta los PV de ${c.name}.`) : undefined,
-    privateText: `El Master fija ${c.name}: PV ${c.hp}/${c.hpMax} (+${c.hpTemp}) → ${hp}/${hpMax} (+${hpTemp}).`,
+    publicText:
+      c.kind === 'pc'
+        ? pub(c, bi(`El Master ajusta los PV de ${who.es}.`, `The Master adjusts ${who.en}'s HP.`))
+        : undefined,
+    privateText: bi(
+      `El Master fija ${who.es}: PV ${c.hp}/${c.hpMax} (+${c.hpTemp}) → ${hp}/${hpMax} (+${hpTemp}).`,
+      `The Master sets ${who.en}: HP ${c.hp}/${c.hpMax} (+${c.hpTemp}) → ${hp}/${hpMax} (+${hpTemp}).`,
+    ),
   });
   return { eventId };
 }
@@ -437,16 +495,30 @@ export async function setDeathSavesAction(
   }
   await tx.patch('combatants', c._id, patch);
   if (dead) await addUnconscious(tx, c);
-  const state = dead ? 'muerto' : stable ? 'estable' : 'inconsciente';
+  const state = dead
+    ? bi('muerto', 'dead')
+    : stable
+      ? bi('estable', 'Stable')
+      : bi('inconsciente', 'Unconscious');
+  const who = nameOf(c);
+  const s = successesBi(deathSaves.successes);
+  const f = failuresBi(deathSaves.failures);
+  const tally = bi(`${s.es}, ${f.es} (${state.es}).`, `${s.en}, ${f.en} (${state.en}).`);
   const eventId = await tx.log({
     type: 'death_saves_set',
     subjectCombatantId: c._id,
     payload: { combatantId: c._id, ...deathSaves, stable, dead },
     publicText: pub(
       c,
-      `El Master ajusta las salvaciones contra muerte de ${c.name}: ${plural(deathSaves.successes, 'éxito', 'éxitos')}, ${plural(deathSaves.failures, 'fallo', 'fallos')} (${state}).`,
+      bi(
+        `El Master ajusta las salvaciones contra muerte de ${who.es}: ${tally.es}`,
+        `The Master adjusts ${who.en}'s Death Saving Throws: ${tally.en}`,
+      ),
     ),
-    privateText: `El Master fija las salvaciones contra muerte de ${c.name}: ${plural(deathSaves.successes, 'éxito', 'éxitos')}, ${plural(deathSaves.failures, 'fallo', 'fallos')} (${state}).`,
+    privateText: bi(
+      `El Master fija las salvaciones contra muerte de ${who.es}: ${tally.es}`,
+      `The Master sets ${who.en}'s Death Saving Throws: ${tally.en}`,
+    ),
   });
   return { eventId };
 }

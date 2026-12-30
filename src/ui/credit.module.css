@@ -1,0 +1,15 @@
+.credit {
+  margin: 0;
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* En línea, el relleno amplía el área táctil (44 px) sin separar las líneas. */
+.name {
+  padding: 14px 8px;
+  margin: 0 -8px;
+  color: var(--bronze);
+  font-weight: 600;
+}

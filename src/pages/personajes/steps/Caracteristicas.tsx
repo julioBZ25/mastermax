@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ABILITIES } from '../../../content/catalog';
+import { useCharacterPhrases } from '../../../content/phrases/characters';
 import { useTerms } from '../../../content/terms';
 import { LIMITS, abilityMod, formatBonus, type Abilities } from '../../../rules/sheet';
 import ui from '../../../ui/ui.module.css';
@@ -19,13 +20,14 @@ export function Caracteristicas({ character, onSave, onBack }: Props) {
   );
 
   const t = useTerms();
+  const p = useCharacterPhrases();
 
   async function submit() {
     const out = {} as Abilities;
     for (const a of ABILITIES) {
-      const n = toInt(values[a.key] ?? '', t.ability(a.key)!);
+      const n = toInt(values[a.key] ?? '', t.ability(a.key)!, p);
       if (n < LIMITS.abilityMin || n > LIMITS.abilityMax) {
-        throw new Error(`${t.ability(a.key)}: de ${LIMITS.abilityMin} a ${LIMITS.abilityMax}.`);
+        throw new Error(p.range(t.ability(a.key)!, LIMITS.abilityMin, LIMITS.abilityMax));
       }
       out[a.key] = n;
     }
@@ -33,12 +35,7 @@ export function Caracteristicas({ character, onSave, onBack }: Props) {
   }
 
   return (
-    <StepShell
-      title="Características"
-      intro="Escribe tus valores. El modificador se calcula solo."
-      onSubmit={submit}
-      onBack={onBack}
-    >
+    <StepShell title={p.stepTitles[1]!} intro={p.abilitiesIntro} onSubmit={submit} onBack={onBack}>
       <div className={styles.abilities}>
         {ABILITIES.map((a) => {
           const n = Number(values[a.key]);
@@ -47,7 +44,7 @@ export function Caracteristicas({ character, onSave, onBack }: Props) {
             <label key={a.key} className={styles.ability}>
               <span className={styles.abilityTop}>
                 <span>{t.ability(a.key)}</span>
-                <output className={styles.mod} aria-label={`Modificador de ${t.ability(a.key)}`}>
+                <output className={styles.mod} aria-label={p.modifierOf(t.ability(a.key)!)}>
                   {valid ? formatBonus(abilityMod(n)) : '–'}
                 </output>
               </span>

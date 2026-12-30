@@ -1,15 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { imageErrorText, useTokenPhrases } from '../content/phrases/tokens';
 import ui from '../ui/ui.module.css';
 import { ImageCropper } from './ImageCropper';
 import { Token } from './Token';
-import { checkFile, loadImage, type LoadedImage } from './image';
+import { IMAGE_ERRORS, checkFile, loadImage, type LoadedImage } from './image';
 import {
   HERO_KEYS,
   MONSTER_KEYS,
-  PORTRAIT_LABELS,
   SWATCHES,
   SWATCH_KEYS,
-  SWATCH_LABELS,
   type PoolSelection,
   type PortraitKey,
   type SwatchKey,
@@ -40,6 +39,7 @@ export function TokenPicker({ allowed, value, onChange, defaultColor = 'azul' }:
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
+  const p = useTokenPhrases();
 
   // Libera la URL de vista previa de la imagen cuando se sustituye o se desmonta.
   const lastPreview = useRef<string | null>(null);
@@ -68,7 +68,7 @@ export function TokenPicker({ allowed, value, onChange, defaultColor = 'azul' }:
     try {
       setLoaded(await loadImage(file));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo leer la imagen.');
+      setError(e instanceof Error ? e.message : IMAGE_ERRORS.decode);
     }
   }
 
@@ -82,7 +82,7 @@ export function TokenPicker({ allowed, value, onChange, defaultColor = 'azul' }:
               key={key}
               type="button"
               className={`${styles.pick} ${selectedKey === key ? styles.pickOn : ''}`}
-              aria-label={PORTRAIT_LABELS[key]}
+              aria-label={p.portraits[key]}
               aria-pressed={selectedKey === key}
               onClick={() => pick(key)}
             >
@@ -109,9 +109,9 @@ export function TokenPicker({ allowed, value, onChange, defaultColor = 'azul' }:
   return (
     <div className={styles.picker}>
       <div className={styles.preview}>
-        <Token token={previewToken} size={96} label="Vista previa del token" />
+        <Token token={previewToken} size={96} label={p.preview} />
       </div>
-      <div className={styles.tabs} role="tablist" aria-label="Origen del token">
+      <div className={styles.tabs} role="tablist" aria-label={p.source}>
         <button
           type="button"
           role="tab"
@@ -119,7 +119,7 @@ export function TokenPicker({ allowed, value, onChange, defaultColor = 'azul' }:
           className={`${styles.tab} ${tab === 'gallery' ? styles.tabOn : ''}`}
           onClick={() => setTab('gallery')}
         >
-          Galería
+          {p.gallery}
         </button>
         <button
           type="button"
@@ -128,7 +128,7 @@ export function TokenPicker({ allowed, value, onChange, defaultColor = 'azul' }:
           className={`${styles.tab} ${tab === 'upload' ? styles.tabOn : ''}`}
           onClick={() => setTab('upload')}
         >
-          Subir imagen
+          {p.upload}
         </button>
       </div>
 
@@ -136,19 +136,19 @@ export function TokenPicker({ allowed, value, onChange, defaultColor = 'azul' }:
         <>
           {allowed === 'all' ? (
             <>
-              {renderGrid(MONSTER_KEYS, 'Monstruos')}
-              {renderGrid(HERO_KEYS, 'Héroes')}
+              {renderGrid(MONSTER_KEYS, p.monsters)}
+              {renderGrid(HERO_KEYS, p.heroes)}
             </>
           ) : (
             renderGrid(HERO_KEYS)
           )}
-          <div className={styles.swatches} role="group" aria-label="Color de fondo">
+          <div className={styles.swatches} role="group" aria-label={p.background}>
             {SWATCH_KEYS.map((k) => (
               <button
                 key={k}
                 type="button"
                 className={`${styles.swatchBtn} ${color === k ? styles.swatchOn : ''}`}
-                aria-label={SWATCH_LABELS[k]}
+                aria-label={p.swatches[k]}
                 aria-pressed={color === k}
                 onClick={() => pickColor(k)}
               >
@@ -179,19 +179,19 @@ export function TokenPicker({ allowed, value, onChange, defaultColor = 'azul' }:
             className={styles.fileInput}
             type="file"
             accept="image/png,image/jpeg,image/webp"
-            aria-label="Elegir imagen"
+            aria-label={p.chooseImage}
             onChange={(e) => {
               void onFile(e.target.files?.[0]);
               e.target.value = '';
             }}
           />
           <button type="button" className={ui.btn} onClick={() => fileRef.current?.click()}>
-            Elegir imagen
+            {p.chooseImage}
           </button>
-          <p className={ui.meta}>PNG, JPG o WEBP · máx. 5 MB · mínimo 128×128</p>
+          <p className={ui.meta}>{p.formats}</p>
           {error ? (
             <p role="alert" className={ui.error}>
-              {error}
+              {imageErrorText(error, p)}
             </p>
           ) : null}
         </div>

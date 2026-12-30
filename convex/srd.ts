@@ -3,6 +3,7 @@ import type { Doc } from './_generated/dataModel';
 import { internalMutation } from './_generated/server';
 import type { MutationCtx } from './_generated/server';
 import { buildSearchText } from './lib/text';
+import type { SrdTextKind } from './rules/srdTextsEn';
 
 /**
  * Importación del SRD 5.2.1 (T04). Las llama `scripts/srd/import.mjs` con
@@ -243,7 +244,79 @@ export const upsertMonsters = internalMutation({
   },
 });
 
-async function put<T extends 'conditionsSrd' | 'spellsSrd' | 'monsters'>(
+// Textos en inglés (§9.3): un documento por elemento en `srdTextsEn`, con la forma
+// de `rules/srdTextsEn.ts`. Se buscan por `kind` + `srdKey`.
+
+const featureEn = v.union(v.object({ name: v.string(), text: v.string() }), v.null());
+const textOrNull = v.union(v.string(), v.null());
+const listOrNull = v.union(v.array(v.string()), v.null());
+
+const spellTextEn = v.object({
+  time: v.string(),
+  range: v.string(),
+  components: v.string(),
+  duration: v.string(),
+  description: v.string(),
+  scaling: textOrNull,
+});
+
+const monsterTextEn = v.object({
+  type: textOrNull,
+  size: textOrNull,
+  alignment: textOrNull,
+  tags: textOrNull,
+  acNote: textOrNull,
+  speed: textOrNull,
+  skills: textOrNull,
+  gear: textOrNull,
+  senses: textOrNull,
+  languages: textOrNull,
+  resist: listOrNull,
+  vuln: listOrNull,
+  immune: listOrNull,
+  condImmune: listOrNull,
+  legendaryIntro: textOrNull,
+  traits: v.array(featureEn),
+  actions: v.array(featureEn),
+  bonusActions: v.array(featureEn),
+  reactions: v.array(featureEn),
+  legendaryActions: v.array(featureEn),
+});
+
+const conditionTextEn = v.object({ description: v.string() });
+
+async function putTexts(
+  ctx: MutationCtx,
+  kind: SrdTextKind,
+  items: { srdKey: string; text: unknown }[],
+): Promise<Counts> {
+  const counts: Counts = { inserted: 0, updated: 0, unchanged: 0 };
+  for (const { srdKey, text } of items) {
+    const existing = await ctx.db
+      .query('srdTextsEn')
+      .withIndex('by_kind_srdKey', (q) => q.eq('kind', kind).eq('srdKey', srdKey))
+      .unique();
+    await put(ctx, 'srdTextsEn', existing, { kind, srdKey, text }, counts);
+  }
+  return counts;
+}
+
+export const upsertSpellTexts = internalMutation({
+  args: { items: v.array(v.object({ srdKey: v.string(), text: spellTextEn })) },
+  handler: (ctx, { items }) => putTexts(ctx, 'spell', items),
+});
+
+export const upsertMonsterTexts = internalMutation({
+  args: { items: v.array(v.object({ srdKey: v.string(), text: monsterTextEn })) },
+  handler: (ctx, { items }) => putTexts(ctx, 'monster', items),
+});
+
+export const upsertConditionTexts = internalMutation({
+  args: { items: v.array(v.object({ srdKey: v.string(), text: conditionTextEn })) },
+  handler: (ctx, { items }) => putTexts(ctx, 'condition', items),
+});
+
+async function put<T extends 'conditionsSrd' | 'spellsSrd' | 'monsters' | 'srdTextsEn'>(
   ctx: MutationCtx,
   table: T,
   existing: Doc<T> | null,
@@ -260,11 +333,104 @@ async function put<T extends 'conditionsSrd' | 'spellsSrd' | 'monsters'>(
   } else counts.unchanged += 1;
 }
 
+// Reparación de copias (`basedOnSrdKey`) hechas con un SRD importado con dos fallos de
+// análisis: el tipo de daño era "de"/"del" (de "de daño de ácido"), algunos textos
+// empezaban por ". " y uno acababa con el título del apéndice. La versión defectuosa se reconstruye desde el original ya corregido,
+// repitiendo aquel análisis; así no hace falta haber guardado la anterior.
+
+type SrdFeature = Doc<'monsters'>['actions'][number];
+
+const SECTIONS = ['traits', 'actions', 'bonusActions', 'reactions', 'legendaryActions'] as const;
+/** La expresión con la que se sacaban los daños antes de corregirla. */
+const OLD_DAMAGE = /\d+\s*\((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)\s+de\s+daño\s+(\p{L}+)/giu;
+
+/** Las formas defectuosas que pudo tener un rasgo o acción del SRD. */
+function legacyVersions(srdKey: string, f: SrdFeature): SrdFeature[] {
+  const old: SrdFeature = { ...f };
+  const parts =
+    f.attackType === undefined
+      ? []
+      : [...f.description.matchAll(OLD_DAMAGE)].map((m) => ({
+          damage: m[1]!.replace(/\s+/g, '').replace(/[−–]/g, '-'),
+          damageType: m[2]!.toLowerCase(),
+        }));
+  if (parts.length > 0) {
+    old.damage = parts[0]!.damage;
+    old.damageType = parts[0]!.damageType;
+    if (parts.length > 1) old.extraDamage = parts.slice(1);
+  }
+  const versions = [old, { ...old, description: `. ${old.description}` }];
+  // El último monstruo antes del apéndice se quedó con su título pegado.
+  if (srdKey === 'ogre-zombie')
+    versions.push({ ...old, description: `${old.description} Animales` });
+  return versions;
+}
+
+/**
+ * Repara una página de monstruos propios. Solo cambia los rasgos y acciones idénticos a
+ * la versión defectuosa; lo que el Master haya editado no se toca. Repetible.
+ */
+export const repairCopies = internalMutation({
+  args: { cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db
+      .query('monsters')
+      .withIndex('by_source', (q) => q.eq('source', 'custom'))
+      .paginate({ cursor, numItems: 50 });
+    const originals = new Map<string, Doc<'monsters'> | null>();
+    let monsters = 0;
+    let features = 0;
+    for (const copy of page.page) {
+      const key = copy.basedOnSrdKey;
+      if (key === undefined) continue;
+      if (!originals.has(key))
+        originals.set(
+          key,
+          await ctx.db
+            .query('monsters')
+            .withIndex('by_srdKey', (q) => q.eq('srdKey', key))
+            .first(),
+        );
+      const original = originals.get(key);
+      if (!original) continue;
+      const patch: Partial<Record<(typeof SECTIONS)[number], SrdFeature[]>> = {};
+      for (const section of SECTIONS) {
+        let changed = false;
+        const next = (copy[section] ?? []).map((f) => {
+          const fixed = (original[section] ?? []).find(
+            (o) =>
+              o.name === f.name &&
+              !sameValue(f, o) &&
+              legacyVersions(key, o).some((old) => sameValue(f, old)),
+          );
+          if (fixed === undefined) return f;
+          changed = true;
+          features += 1;
+          return fixed;
+        });
+        if (changed) patch[section] = next;
+      }
+      if (Object.keys(patch).length > 0) {
+        await ctx.db.patch('monsters', copy._id, patch);
+        monsters += 1;
+      }
+    }
+    return { monsters, features, cursor: page.continueCursor, isDone: page.isDone };
+  },
+});
+
 /** Recuento de documentos del SRD en la base (para verificar la importación). */
 export const counts = internalMutation({
   args: {},
   handler: async (ctx) => {
     const n = async (t: 'conditionsSrd' | 'spellsSrd') => (await ctx.db.query(t).collect()).length;
+    const texts = async (kind: SrdTextKind) =>
+      (
+        await ctx.db
+          .query('srdTextsEn')
+          .withIndex('by_kind_srdKey', (q) => q.eq('kind', kind))
+          .collect()
+      ).length;
     const srdMonsters = await ctx.db
       .query('monsters')
       .withIndex('by_source', (q) => q.eq('source', 'srd'))
@@ -274,6 +440,9 @@ export const counts = internalMutation({
       spellsSrd: await n('spellsSrd'),
       monstersSrd: srdMonsters.length,
       monstersSrdWithOwner: srdMonsters.filter((m) => m.ownerId !== undefined).length,
+      spellTextsEn: await texts('spell'),
+      monsterTextsEn: await texts('monster'),
+      conditionTextsEn: await texts('condition'),
     };
   },
 });

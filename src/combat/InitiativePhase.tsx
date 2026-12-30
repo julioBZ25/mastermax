@@ -2,8 +2,12 @@ import { useMutation } from 'convex/react';
 import { useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { Token } from '../tokens/Token';
+import { useCombatPhrases } from '../content/phrases/combat';
+import { useTerms } from '../content/terms';
+import { DualName } from '../ui/DualName';
 import ui from '../ui/ui.module.css';
 import type { Combatant, MasterView } from './model';
+import { combatantNames, primaryName } from './names';
 import { useGameAction } from './useGameAction';
 import styles from './combat.module.css';
 
@@ -14,11 +18,14 @@ function InitRow({ c }: { c: Combatant }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const retired = c.retired === true;
+  const t = useTerms();
+  const p = useCombatPhrases();
+  const names = combatantNames(t, c);
 
   async function save() {
     const n = Number(value);
     if (value.trim() === '' || !Number.isInteger(n)) {
-      setError('Escribe un número entero.');
+      setError(p.notInteger);
       return;
     }
     setError(null);
@@ -31,10 +38,12 @@ function InitRow({ c }: { c: Combatant }) {
     <li className={`${styles.initRow} ${retired ? styles.retiredRow : ''}`}>
       <Token token={c.tokenView} size={48} hidden={c.hidden} />
       <div className={styles.initName}>
-        <b>{c.name}</b>
+        <b>
+          <DualName names={names} />
+        </b>
         <span className={styles.metaText}>
-          {c.kind === 'pc' ? 'Personaje' : c.hidden ? 'Monstruo oculto' : 'Monstruo'}
-          {retired ? ' · fuera del combate' : ''}
+          {c.kind === 'pc' ? p.character : c.hidden ? p.hiddenMonster : p.monster}
+          {retired ? p.outOfCombat : ''}
         </span>
       </div>
       {retired ? (
@@ -43,15 +52,15 @@ function InitRow({ c }: { c: Combatant }) {
           className={ui.btn}
           onClick={() => void run(() => retire({ combatantId: c._id, retired: false }))}
         >
-          Reincorporar
+          {p.rejoin}
         </button>
       ) : (
         <>
           <div className={styles.initValue}>
             {c.initiative === undefined ? (
-              <span className={styles.waiting}>Esperando tirada…</span>
+              <span className={styles.waiting}>{p.waitingRoll}</span>
             ) : (
-              <b aria-label={`Iniciativa de ${c.name}: ${c.initiative}`}>{c.initiative}</b>
+              <b aria-label={p.initiativeOf(names.primary, c.initiative)}>{c.initiative}</b>
             )}
           </div>
           <div className={styles.initEdit}>
@@ -59,23 +68,23 @@ function InitRow({ c }: { c: Combatant }) {
               className={`${ui.input} ${styles.amt}`}
               type="number"
               inputMode="numeric"
-              aria-label={`Iniciativa de ${c.name}`}
-              placeholder={c.initiative === undefined ? 'Total' : 'Cambiar'}
+              aria-label={p.initiativeOf(names.primary)}
+              placeholder={c.initiative === undefined ? p.total : p.change}
               value={value}
               onChange={(e) => setValue(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void save()}
             />
             <button type="button" className={ui.btn} onClick={() => void save()}>
-              Fijar
+              {p.set}
             </button>
             {c.kind === 'pc' ? (
               <button
                 type="button"
                 className={ui.btn}
-                aria-label={`Quitar a ${c.name} del combate`}
+                aria-label={p.removeFromCombat(names.primary)}
                 onClick={() => void run(() => retire({ combatantId: c._id, retired: true }))}
               >
-                Quitar
+                {p.remove}
               </button>
             ) : null}
           </div>
@@ -95,17 +104,17 @@ function InitRow({ c }: { c: Combatant }) {
 export function InitiativePhase({ view }: { view: MasterView }) {
   const beginRounds = useMutation(api.combat.beginRounds);
   const { run, dialog } = useGameAction();
+  const t = useTerms();
+  const p = useCombatPhrases();
   const missing = view.combatants.filter((c) => c.retired !== true && c.initiative === undefined);
   const blocked = missing.length > 0;
 
   return (
     <section className={`${styles.panel} ${styles.corn}`} aria-labelledby="ini-titulo">
       <h2 id="ini-titulo" className={styles.h2}>
-        Iniciativa
+        {t.initiative}
       </h2>
-      <p className={styles.metaText}>
-        Los jugadores tiran desde su celular. También puedes escribir el total de cualquiera.
-      </p>
+      <p className={styles.metaText}>{p.initiativeHelp}</p>
       <ul className={styles.initList}>
         {view.combatants.map((c) => (
           <InitRow key={c._id} c={c} />
@@ -119,12 +128,12 @@ export function InitiativePhase({ view }: { view: MasterView }) {
           aria-describedby="ini-motivo"
           onClick={() => void run(() => beginRounds({ encounterId: view.encounter._id }))}
         >
-          Empezar ronda 1
+          {p.startRound1}
         </button>
         <p id="ini-motivo" className={styles.metaText} role="status">
           {blocked
-            ? `Falta la iniciativa de: ${missing.map((c) => c.name).join(', ')}.`
-            : 'Todos tienen iniciativa. El orden se calcula solo.'}
+            ? p.missingInitiative(missing.map((c) => primaryName(t, c)).join(', '))
+            : p.allHaveInitiative}
         </p>
       </div>
       {dialog}

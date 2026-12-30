@@ -1,35 +1,44 @@
 import { useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
+import { useCombatPhrases } from '../content/phrases/combat';
+import { useTerms } from '../content/terms';
+import { inLang } from './names';
 import styles from './combat.module.css';
 
 /** Registro de combate (texto privado del Master); lo deshecho va tachado. */
 export function CombatLog({ encounterId }: { encounterId: Id<'encounters'> }) {
   const log = useQuery(api.combat.masterLog, { encounterId });
+  const t = useTerms();
+  const p = useCombatPhrases();
   return (
     <section className={`${styles.panel} ${styles.corn}`} aria-labelledby="registro-titulo">
       <h3 id="registro-titulo" className={styles.h3}>
-        Registro de combate
+        {p.combatLog}
       </h3>
       {log === undefined ? (
         <p role="status" className={styles.metaText}>
-          Cargando…
+          {p.loading}
         </p>
       ) : log.length === 0 ? (
-        <p className={styles.metaText}>Aún no ha pasado nada.</p>
+        <p className={styles.metaText}>{p.nothingYet}</p>
       ) : (
-        <ol className={styles.log} aria-label="Registro de combate">
-          {log.map((e) => (
-            <li key={e.eventId} className={e.undone ? styles.undone : undefined}>
-              <span aria-label={e.round === null ? undefined : `Ronda ${e.round}`}>
-                {e.round === null ? '·' : `R${e.round}`}
-              </span>
-              <div>
-                {e.undone ? <s>{e.text}</s> : e.text}
-                {e.undone ? <span className={styles.srOnly}> (deshecho)</span> : null}
-              </div>
-            </li>
-          ))}
+        <ol className={styles.log} aria-label={p.combatLog}>
+          {log.map((e) => {
+            // Los sucesos anteriores a §9.3 solo existen en español.
+            const text = inLang(t, e.text, e.textEn);
+            return (
+              <li key={e.eventId} className={e.undone ? styles.undone : undefined}>
+                <span aria-label={e.round === null ? undefined : p.roundN(e.round)}>
+                  {e.round === null ? '·' : `R${e.round}`}
+                </span>
+                <div>
+                  {e.undone ? <s>{text}</s> : text}
+                  {e.undone ? <span className={styles.srOnly}>{p.undone}</span> : null}
+                </div>
+              </li>
+            );
+          })}
         </ol>
       )}
     </section>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CONNECTION_PHRASES, type ConnectionPhrases } from '../content/phrases/connection';
 import styles from './ConnectionBanner.module.css';
 
 /** Lo mínimo que se lee del cliente de Convex (`ConvexReactClient` lo cumple). */
@@ -92,6 +93,8 @@ type Props = {
   graceMs?: number;
   restoredMs?: number;
   autoRetryMs?: number;
+  /** Textos de la cinta (por defecto, en español). */
+  labels?: ConnectionPhrases;
 };
 
 /**
@@ -105,6 +108,7 @@ export function ConnectionBanner({
   graceMs,
   restoredMs,
   autoRetryMs = AUTO_RETRY_MS,
+  labels = CONNECTION_PHRASES.es,
 }: Props) {
   const { phase, pending } = useConnectionNotice(source, graceMs, restoredMs);
   const retryRef = useRef(onRetry);
@@ -123,20 +127,16 @@ export function ConnectionBanner({
       {phase === 'offline' && (
         <div className={`${styles.bar} ${styles.offline}`}>
           <span className={styles.dot} aria-hidden="true" />
-          <span className={styles.text}>
-            {pending
-              ? 'Sin conexión, tus cambios se enviarán al reconectar'
-              : 'Sin conexión, reintentando…'}
-          </span>
+          <span className={styles.text}>{pending ? labels.pending : labels.offline}</span>
           <button type="button" className={styles.retry} onClick={() => onRetry()}>
-            Reintentar
+            {labels.retry}
           </button>
         </div>
       )}
       {phase === 'restored' && (
         <div className={`${styles.bar} ${styles.restored}`}>
           <span className={styles.dot} aria-hidden="true" />
-          <span className={styles.text}>Conectado</span>
+          <span className={styles.text}>{labels.restored}</span>
         </div>
       )}
     </div>

@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SRD_ATTRIBUTION } from '../content/attribution';
+import { SRD_ATTRIBUTION_EN } from '../content/catalog';
 import { useSettingsStore } from '../store/settings';
 import { mutationMocks, queryResults, resetConvexMock } from '../test/convexMock';
 import { Ajustes } from './Ajustes';
@@ -57,13 +58,56 @@ describe('Ajustes', () => {
     ]);
   });
 
+  it.each(['es', 'en'] as const)(
+    'con los términos en "%s" se ve además la atribución oficial en inglés, literal (§9.1)',
+    (terms) => {
+      useSettingsStore.setState({ terms });
+      const spec = readFileSync(resolve(process.cwd(), 'docs/ESPECIFICACION.md'), 'utf8');
+      const line = spec.split('\n').find((l) => l.includes('**Inglés** (si hay interfaz'))!;
+      const expected = line.split('): *')[1]!.replace(/\*$/, '');
+      expect(SRD_ATTRIBUTION_EN).toBe(expected);
+      setup();
+      const paragraph = screen.getByTestId('srd-attribution-en');
+      expect(paragraph.textContent).toBe(expected);
+      expect(paragraph).toHaveAttribute('lang', 'en');
+      expect(
+        within(paragraph)
+          .getAllByRole('link')
+          .map((a) => a.getAttribute('href')),
+      ).toEqual([
+        'https://www.dndbeyond.com/srd',
+        'https://creativecommons.org/licenses/by/4.0/legalcode',
+      ]);
+      expect(screen.getByLabelText('Términos del juego')).toHaveAccessibleDescription(
+        'Para quien tiene el manual en inglés. Cambia al inglés la hoja, el combate, el catálogo, el bestiario y los encuentros; el resto de la app sigue en español.',
+      );
+    },
+  );
+
+  it('"Acerca de" firma la app y separa sus derechos de la licencia del SRD', () => {
+    setup();
+    const credit = screen.getByTestId('credit');
+    expect(credit).toHaveTextContent('© 2026 Hyus. Todos los derechos reservados.');
+    const link = within(credit).getByRole('link', { name: 'Hyus' });
+    expect(link).toHaveAttribute('href', 'https://hyus.dev');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    const note = screen.getByText(
+      'Los derechos son sobre la app. El contenido del SRD 5.2.1 conserva su propia licencia, indicada aquí.',
+    );
+    expect(credit.nextElementSibling).toBe(note);
+    expect(
+      screen.getByText('Las distancias del texto en español se han convertido de metros a pies.'),
+    ).toBeInTheDocument();
+  });
+
   it('Acerca de dice "Compatible con la quinta edición" y no nombra el juego', () => {
     setup();
     expect(screen.getByText(/Compatible con la quinta edición/)).toBeInTheDocument();
     const text = document.body.textContent ?? '';
     expect(text).not.toMatch(/D&D|Dungeons/i);
-    // "Wizards" solo aparece dentro de la atribución literal.
-    const outside = text.replace(SRD_ATTRIBUTION, '');
+    // "Wizards" solo aparece dentro de las dos atribuciones literales.
+    const outside = text.replace(SRD_ATTRIBUTION, '').replace(SRD_ATTRIBUTION_EN, '');
     expect(outside).not.toMatch(/Wizards/);
   });
 
