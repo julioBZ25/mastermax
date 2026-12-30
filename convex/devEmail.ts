@@ -2,26 +2,25 @@ import { v } from 'convex/values';
 import { internalMutation } from './_generated/server';
 
 /**
- * Sustituto de `@convex-dev/resend` SOLO para desarrollo local: en vez de
- * enviar el correo, escribe el enlace en los logs de Convex. Se usa cuando
- * `AUTH_RESEND_KEY` no está definida (ver `convex/auth.ts`).
+ * "Envío" del enlace mágico, SOLO para desarrollo local: en vez de mandar un
+ * correo, escribe el enlace en los logs de Convex (ver `convex/auth.ts`). No
+ * hay ningún otro envío de correo: en producción se entra con Google.
  *
  * Imposible en producción: exige `MASTERMAX_DEV_EMAIL_LOG=1`, una variable que
- * solo se define en el despliegue local. Sin ella, lanza un error claro.
+ * solo se define en el despliegue local. Sin ella, lanza un error claro y se
+ * deshace toda la transacción (no se crea ningún enlace).
  */
 export const DEV_LOG_PREFIX = '[MasterMax][dev]';
 
-export const MSG_NO_EMAIL_SENDER =
-  'No se puede enviar el correo: falta configurar AUTH_RESEND_KEY en este despliegue. ' +
-  'En desarrollo local, define MASTERMAX_DEV_EMAIL_LOG=1 para ver el enlace en los logs.';
+export const MSG_NO_EMAIL_SENDER = 'El acceso por correo no está disponible. Entra con Google.';
 
 /** Extrae la primera URL del cuerpo del correo (el enlace de acceso). */
 export function extractLink(text: string | undefined): string {
   return text?.match(/https?:\/\/\S+/)?.[0] ?? '(sin enlace)';
 }
 
-// Mismos argumentos que `sendEmail` de @convex-dev/resend: Convex Auth llama a
-// la función por su "handle" con ese formato.
+// Los argumentos son los de `sendEmail` de Resend: Convex Auth llama a la
+// función por su "handle" con ese formato.
 export const logSignInLink = internalMutation({
   args: {
     options: v.object({

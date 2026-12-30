@@ -2,7 +2,9 @@ import { useSendEmailMagicLink } from '@convex-dev/auth/methods/email-magic-link
 import { useSignInWithGoogle, useOauth } from '@convex-dev/auth/methods/google/react';
 import { useQuery } from 'convex/react';
 import { useState, type FormEvent } from 'react';
+import { useLocation } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
+import { returnPath } from '../auth/returnPath';
 import { hasBackend } from '../convex';
 import styles from '../ui/ui.module.css';
 
@@ -28,7 +30,7 @@ const GOOGLE_FLOW_ERRORS: Record<string, string> = {
   OTHER_ERROR: 'No pudimos entrar con Google. Inténtalo de nuevo.',
 };
 
-function EmailForm() {
+function EmailForm({ primary }: { primary: boolean }) {
   const { sendMagicLink, pending } = useSendEmailMagicLink(api.auth);
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -94,7 +96,11 @@ function EmailForm() {
           {error}
         </p>
       )}
-      <button type="submit" className={`${styles.btn} ${styles.primary}`} disabled={pending}>
+      <button
+        type="submit"
+        className={primary ? `${styles.btn} ${styles.primary}` : styles.btn}
+        disabled={pending}
+      >
         {pending ? 'Enviando…' : 'Enviarme un enlace'}
       </button>
       {import.meta.env.DEV && (
@@ -107,13 +113,17 @@ function EmailForm() {
 function GoogleButton() {
   const { signIn } = useSignInWithGoogle(api.auth);
   const { flowError } = useOauth();
+  const location = useLocation();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function onClick() {
     setError(null);
     setBusy(true);
-    const result = await signIn({ redirectTo: '/acceso' });
+    // Google vuelve a la página que se pidió (la invitación, p. ej.). El
+    // servidor exige una URL absoluta y del mismo origen que SITE_URL.
+    const path = returnPath(location.state) ?? '/acceso';
+    const result = await signIn({ redirectTo: `${window.location.origin}${path}` });
     // Si todo va bien el navegador se va a Google y no llegamos aquí.
     if (result.status === 'error') setError(GOOGLE_FLOW_ERRORS.OTHER_ERROR ?? null);
     setBusy(false);
@@ -122,7 +132,12 @@ function GoogleButton() {
   const message = error ?? (flowError ? (GOOGLE_FLOW_ERRORS[flowError.error] ?? null) : null);
   return (
     <div className={styles.stack}>
-      <button type="button" className={styles.btn} onClick={onClick} disabled={busy}>
+      <button
+        type="button"
+        className={`${styles.btn} ${styles.primary}`}
+        onClick={onClick}
+        disabled={busy}
+      >
         Continuar con Google
       </button>
       {message !== null && (
@@ -136,17 +151,30 @@ function GoogleButton() {
 
 function Methods() {
   const providers = useQuery(api.auth.providers);
+  if (providers === undefined) {
+    return (
+      <p role="status" className={styles.text}>
+        Cargando…
+      </p>
+    );
+  }
+  const { google, magicLink } = providers;
+  if (!google && !magicLink) {
+    return (
+      <p role="alert" className={styles.error}>
+        El acceso no está configurado en este servidor.
+      </p>
+    );
+  }
   return (
     <>
-      <EmailForm />
-      {providers?.google === true && (
-        <>
-          <p className={styles.meta} aria-hidden="true">
-            o
-          </p>
-          <GoogleButton />
-        </>
+      {google && <GoogleButton />}
+      {google && magicLink && (
+        <p className={styles.meta} aria-hidden="true">
+          o
+        </p>
       )}
+      {magicLink && <EmailForm primary={!google} />}
     </>
   );
 }

@@ -1,11 +1,13 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryResults, resetConvexMock } from '../test/convexMock';
+import styles from '../ui/ui.module.css';
 import { Acceso, errorMessage } from './Acceso';
 
 const sendMagicLink = vi.fn();
+const googleSignIn = vi.fn();
 vi.mock('convex/react', async () => {
   const m = await import('../test/convexMock');
   return { useQuery: m.useQueryMock, useMutation: m.useMutationMock };
@@ -15,13 +17,13 @@ vi.mock('@convex-dev/auth/methods/email-magic-link/react', () => ({
   useSendEmailMagicLink: () => ({ sendMagicLink, pending: false }),
 }));
 vi.mock('@convex-dev/auth/methods/google/react', () => ({
-  useSignInWithGoogle: () => ({ signIn: vi.fn() }),
+  useSignInWithGoogle: () => ({ signIn: googleSignIn }),
   useOauth: () => ({ flowError: null }),
 }));
 
-function setup() {
+function setup(state?: unknown) {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/acceso', state }]}>
       <Acceso />
     </MemoryRouter>,
   );
@@ -30,6 +32,8 @@ function setup() {
 beforeEach(() => {
   resetConvexMock();
   sendMagicLink.mockReset();
+  googleSignIn.mockReset();
+  googleSignIn.mockResolvedValue({ status: 'redirect' });
   queryResults.set('auth:providers', { magicLink: true, google: false });
 });
 
@@ -67,17 +71,61 @@ describe('Acceso', () => {
     ).toBeInTheDocument();
   });
 
-  it('el botón de Google solo aparece si está configurado', async () => {
+  const google = () => screen.queryByRole('button', { name: 'Continuar con Google' });
+  const email = () => screen.queryByLabelText('Correo electrónico');
+
+  it('mientras cargan los métodos, "Cargando…" y ningún formulario', () => {
+    queryResults.delete('auth:providers');
     setup();
-    expect(screen.queryByRole('button', { name: 'Continuar con Google' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando…');
+    expect(email()).not.toBeInTheDocument();
+    expect(google()).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('con Google configurado, aparece el botón', async () => {
+  it('solo Google: un botón principal y sin formulario de correo', () => {
+    queryResults.set('auth:providers', { magicLink: false, google: true });
+    setup();
+    expect(google()).toHaveClass(styles.primary!);
+    expect(email()).not.toBeInTheDocument();
+    expect(screen.queryByText('o')).not.toBeInTheDocument();
+    expect(screen.queryByText(/logs de Convex/)).not.toBeInTheDocument();
+  });
+
+  it('con los dos: Google primero, separador "o" y el formulario debajo', () => {
     queryResults.set('auth:providers', { magicLink: true, google: true });
     setup();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument(),
+    const button = google()!;
+    const separator = screen.getByText('o');
+    expect(button.compareDocumentPosition(separator)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(separator.compareDocumentPosition(email()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(button).toHaveClass(styles.primary!);
+    expect(screen.getByRole('button', { name: 'Enviarme un enlace' })).not.toHaveClass(
+      styles.primary!,
     );
+  });
+
+  it('sin ningún método, avisa de que el acceso no está configurado', () => {
+    queryResults.set('auth:providers', { magicLink: false, google: false });
+    setup();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'El acceso no está configurado en este servidor.',
+    );
+    expect(email()).not.toBeInTheDocument();
+    expect(google()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [undefined, '/acceso'],
+    [{ from: '/unirse/campana/ABCD2345' }, '/unirse/campana/ABCD2345'],
+    [{ from: '//otro.example' }, '//otro.example'],
+  ])('pide a Google volver a una URL absoluta de este origen (%j)', async (state, path) => {
+    queryResults.set('auth:providers', { magicLink: false, google: true });
+    setup(state);
+    await userEvent.click(google()!);
+    const { redirectTo } = googleSignIn.mock.calls[0]![0] as { redirectTo: string };
+    expect(redirectTo).toBe(window.location.origin + path);
+    expect(new URL(redirectTo).origin).toBe(window.location.origin);
   });
 
   it('traduce el límite de envíos', () => {

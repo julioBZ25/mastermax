@@ -1,10 +1,28 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/**
+ * En Vercel, compilar sin la URL del backend publicaría una app sin servidor:
+ * mejor que falle la compilación.
+ */
+const requireBackendUrlOnVercel: Plugin = {
+  name: 'mastermax:require-convex-url',
+  apply: 'build',
+  configResolved(config) {
+    if (process.env.VERCEL && !config.env.VITE_CONVEX_URL) {
+      throw new Error(
+        'Falta VITE_CONVEX_URL en Vercel. Defínela en Settings > Environment Variables con la ' +
+          'URL del despliegue de Convex (termina en .convex.cloud) y vuelve a compilar.',
+      );
+    }
+  },
+};
+
 export default defineConfig({
   plugins: [
+    requireBackendUrlOnVercel,
     react(),
     VitePWA({
       registerType: 'autoUpdate',

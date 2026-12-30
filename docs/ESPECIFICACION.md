@@ -71,7 +71,7 @@ Las reglas se aplican **en el servidor** (§10), no solo en la interfaz.
 ## 4. Flujos principales
 
 ### 4.1 Cuenta
-1. Se registra con correo y enlace mágico, o con Google o Apple. No hay contraseñas propias.
+1. Se registra con Google (Apple se añade en la fase 3). No hay contraseñas propias.
 2. Elige un nombre visible.
 
 ### 4.2 Crear personaje (jugador)
@@ -352,8 +352,8 @@ Se aplica tal como está en `DISENO.md` §15:
 - **Convex** es la base de datos y el servidor: tablas tipadas (`convex/schema.ts`) y funciones en TypeScript que se ejecutan en el servidor.
   - **Queries:** solo leen. Son reactivas: el cliente se suscribe con `useQuery` y recibe los cambios en vivo, sin canales ni reconexión manual.
   - **Mutations:** escriben. Cada una es **una transacción** serializable; si falla, no cambia nada.
-  - **Actions:** solo para lo que sale de Convex (enviar el correo del enlace mágico, importar el SRD desde un archivo).
-- **Auth:** Convex Auth con enlace mágico (correo) y Google. Apple se añade en la fase 3, con la app nativa.
+  - **Actions:** solo para lo que sale de Convex (por ejemplo, importar el SRD desde un archivo).
+- **Auth:** Convex Auth con Google en producción. El enlace mágico existe solo en el despliegue local (desarrollo y pruebas): no envía correos, escribe el enlace en los logs. Apple se añade en la fase 3, con la app nativa.
 - **Archivos:** el almacenamiento de archivos de Convex para los tokens subidos (§12).
 - **Entornos:** desarrollo con `npx convex dev` (despliegue local o de desarrollo) y un despliegue de producción aparte.
 
@@ -427,7 +427,7 @@ events               (encounterId, sessionId, actorUserId, type, payload{},
 - Los metadatos EXIF se eliminan al procesar la imagen.
 - No se piden datos personales más allá del correo y el nombre visible.
 - El usuario puede borrar su cuenta y todo su contenido desde Ajustes. Los eventos que ese usuario dejó en campañas de otros Masters se conservan como historial de la campaña.
-- El correo del enlace de acceso lo envía Resend. Mientras la librería no permita cambiar su texto, llega en inglés; el remitente y un dominio verificado se deciden antes de publicar la app.
+- La app no envía correos: en producción el acceso es con Google, y el enlace mágico solo funciona en local.
 - Los permisos están probados con tests automáticos (`convex-test`): un jugador **no puede** leer monstruos ocultos, PV exactos ni la CA oculta, ni modificar lo que no le corresponde, aunque llame directamente a las funciones de Convex.
 
 ---

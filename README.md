@@ -24,7 +24,7 @@ La especificación completa está en [`docs/ESPECIFICACION.md`](docs/ESPECIFICAC
 
 ## Qué hace hoy (fase 1)
 
-- **Cuentas y personajes:** acceso con enlace mágico por correo o Google (sin contraseñas); editor de personaje por pasos que se guarda a medias; hoja completa; token de la galería o imagen subida.
+- **Cuentas y personajes:** acceso con Google (sin contraseñas); editor de personaje por pasos que se guarda a medias; hoja completa; token de la galería o imagen subida.
 - **Campañas e invitación:** el Master crea la campaña e invita con enlace o código; cada jugador vincula sus personajes.
 - **Sesiones y lobby:** código de 6 caracteres y QR; se ve quién está conectado y con qué personaje.
 - **Bestiario y catálogo:** monstruos propios o importados del SRD; consulta de conjuros, monstruos y estados; conjuros propios.
@@ -116,14 +116,15 @@ npm run dev
 
 ### Acceso (Convex Auth)
 
-Enlace mágico por correo y Google (ESPECIFICACION §10.2). Las variables se fijan en el despliegue con `npx convex env set`, nunca en el repo:
+En la app publicada se entra **solo con Google** (ESPECIFICACION §10.2); no se envían correos. El enlace mágico existe únicamente en el despliegue local, para desarrollo, scripts y tests. Las variables se fijan en el despliegue con `npx convex env set`, nunca en el repo:
 
-| Variable                               | Para qué                                                                                                                                                                                                                                                                 |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SITE_URL`                             | Origen del front (los enlaces del correo apuntan a `SITE_URL/acceso/enlace`). Local: `http://localhost:5173`. Obligatoria.                                                                                                                                               |
-| `AUTH_RESEND_KEY`, `AUTH_RESEND_FROM`  | Envío real con Resend (producción). `AUTH_RESEND_FROM` por defecto `MasterMax <onboarding@resend.dev>`; en producción usa una dirección de un dominio verificado.                                                                                                        |
-| `MASTERMAX_DEV_EMAIL_LOG=1`            | SOLO en el despliegue local: sin `AUTH_RESEND_KEY`, el enlace se escribe en los logs de Convex (`[MasterMax][dev] Enlace de acceso para <correo>: <url>`). Sin esta variable, enviar el correo falla con un error claro: no puede activarse en producción por accidente. |
-| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Google. **Siempre deben existir** (el componente de Google las exige al desplegar): sin Google, ponlas vacías (`npx convex env set AUTH_GOOGLE_ID ""`) y el botón no aparece.                                                                                            |
+| Variable                               | Para qué                                                                                                                                                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_URL`                             | Origen exacto del front (Google devuelve a él; en local, los enlaces apuntan a `SITE_URL/acceso/enlace`). Local: `http://localhost:5173`. Obligatoria.                                                                              |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Google. **Obligatorias en producción**: sin ellas no hay forma de entrar. **Siempre deben existir** (el componente de Google las exige al desplegar): en local sin Google, ponlas vacías y el botón no aparece.                     |
+| `MASTERMAX_DEV_EMAIL_LOG=1`            | SOLO en el despliegue local: activa el enlace mágico, que se escribe en los logs de Convex (`[MasterMax][dev] Enlace de acceso para <correo>: <url>`). Sin esta variable no se ofrece y pedirlo falla. No la definas en producción. |
+
+En el front, `VITE_CONVEX_URL` es la URL del despliegue de Convex (en local la escribe `npx convex dev`; en Vercel se define en el proyecto y, si falta, la compilación falla).
 
 Convex Auth 2.x no necesita claves JWT: firma con la clave del propio despliegue.
 
@@ -143,6 +144,16 @@ npm run dev                                      # terminal 2
 3. Debes llegar a Inicio con "Hola, <parte local del correo>". En Ajustes puedes renombrarte, cerrar sesión o borrar la cuenta (escribe BORRAR).
 
 Prueba automática del camino real contra el despliegue local (con `npx convex dev` en marcha): `node scripts/smoke-auth.mjs`. Pide el enlace por el cliente HTTP, lo lee de los logs, entra, comprueba que `requireUser` resuelve al usuario por la sesión verdadera, cierra sesión y borra la cuenta. Los tests `convex/auth.session.test.ts` hacen lo mismo con `convex-test` y los ayudantes públicos de `@convex-dev/auth/test`.
+
+### Publicar
+
+El front se compila en Vercel (`vercel.json`) y el backend se publica aparte con la CLI de Convex. Antes del primer despliegue hacen falta, en producción, `SITE_URL`, `AUTH_GOOGLE_ID` y `AUTH_GOOGLE_SECRET` (`npx convex env set --prod <nombre> <valor>`), y en Google Cloud la URI de redirección `https://<despliegue>.convex.site/oauth/google/callback`. El orden es:
+
+1. **Backend:** `npx convex deploy`.
+2. **SRD:** `npm run srd:import -- --prod` (la primera vez y cuando cambie `data/srd/`).
+3. **Front:** despliegue en Vercel con `VITE_CONVEX_URL=https://<despliegue>.convex.cloud`.
+
+`SITE_URL` debe coincidir con el origen desde el que se abre la app: desde otro dominio (por ejemplo, una vista previa de Vercel), Google no deja entrar.
 
 ### Contenido SRD 5.2.1 (conjuros, monstruos, estados)
 

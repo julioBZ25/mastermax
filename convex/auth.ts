@@ -6,15 +6,15 @@ import { components } from './_generated/api';
 import { query } from './_generated/server';
 
 /**
- * Acceso (ESPECIFICACION §10.2): enlace mágico por correo y Google. Apple llega
- * en la fase 3.
+ * Acceso (ESPECIFICACION §10.2): en la app publicada, solo Google. Apple llega
+ * en la fase 3. El enlace mágico es una herramienta del despliegue local
+ * (scripts y tests) y no envía correos: escribe el enlace en los logs.
  *
  * Variables del despliegue (se fijan con `npx convex env set`, nunca en el repo):
- * - SITE_URL: origen del front (los enlaces del correo apuntan a él).
- * - AUTH_RESEND_KEY, AUTH_RESEND_FROM: envío real del enlace con Resend.
- * - MASTERMAX_DEV_EMAIL_LOG=1: SOLO en local; sin AUTH_RESEND_KEY escribe el
- *   enlace en los logs (ver `convex/devEmail.ts`).
- * - AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET: Google (opcional).
+ * - SITE_URL: origen del front (Google devuelve a él; los enlaces apuntan a él).
+ * - AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET: Google (obligatorio en producción).
+ * - MASTERMAX_DEV_EMAIL_LOG=1: SOLO en local; activa el enlace mágico
+ *   (ver `convex/devEmail.ts`).
  */
 // `anyApi` en lugar de `internal`: este módulo forma parte de `api`, y referirse
 // a `internal.*` aquí crearía un ciclo de tipos (TS7022). Las rutas son las de
@@ -24,10 +24,9 @@ const internalRefs = anyApi as unknown as {
     'createUserEmailMagicLink' | 'onSignInEmailMagicLink' | 'createUserGoogle' | 'onSignInGoogle',
     never
   >;
-  devEmail: { logSignInLink: typeof components.resend.lib.sendEmail };
+  devEmail: { logSignInLink: never };
 };
 
-const resendKey = process.env.AUTH_RESEND_KEY;
 const devLogEnabled = process.env.MASTERMAX_DEV_EMAIL_LOG === '1';
 const siteUrl = process.env.SITE_URL ?? (devLogEnabled ? 'http://localhost:5173' : undefined);
 if (siteUrl === undefined) {
@@ -44,15 +43,13 @@ export const { signOut, refreshSession, isAuthenticated } = auth;
 export const { sendEmailMagicLink, signInWithEmailMagicLink } = setupEmailMagicLink(auth, {
   component: components.authEmail,
   emailSender: {
+    // La librería solo admite la forma de Resend, pero aquí no se envía nada:
+    // `devEmail.logSignInLink` escribe el enlace en los logs y falla sin
+    // MASTERMAX_DEV_EMAIL_LOG=1. `apiKey` y `from` son obligatorios e inertes.
     kind: 'resend',
-    // Con clave: Resend. Sin clave: `devEmail.logSignInLink`, que solo
-    // funciona con MASTERMAX_DEV_EMAIL_LOG=1 y si no, lanza un error claro.
-    sendEmail:
-      resendKey !== undefined && resendKey !== ''
-        ? components.resend.lib.sendEmail
-        : internalRefs.devEmail.logSignInLink,
-    apiKey: resendKey ?? 'sin-clave',
-    from: process.env.AUTH_RESEND_FROM ?? 'MasterMax <onboarding@resend.dev>',
+    sendEmail: internalRefs.devEmail.logSignInLink,
+    apiKey: 'sin-clave',
+    from: 'MasterMax <no-reply@localhost>',
   },
   url: `${origin}/acceso/enlace`,
 }).attachUserCallbacks({
@@ -72,7 +69,7 @@ export const { startSignInWithGoogle, completeSignInWithGoogle } = setupGoogle(a
 export const providers = query({
   args: {},
   handler: async () => ({
-    magicLink: true,
+    magicLink: process.env.MASTERMAX_DEV_EMAIL_LOG === '1',
     google:
       (process.env.AUTH_GOOGLE_ID ?? '') !== '' && (process.env.AUTH_GOOGLE_SECRET ?? '') !== '',
   }),

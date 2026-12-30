@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -21,7 +24,6 @@
   },
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
-    "@convex-dev/resend": "^0.2.10",
     "convex": "^1.51.2",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",

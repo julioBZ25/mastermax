@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthStatusContext, type AuthStatus } from './auth/status';
@@ -15,8 +16,9 @@ vi.mock('@convex-dev/auth/methods/email-magic-link/react', () => ({
   useSendEmailMagicLink: () => ({ sendMagicLink: vi.fn(), pending: false }),
   useSignInWithEmailMagicLink: () => ({ status: 'loading' }),
 }));
+const googleSignIn = vi.fn();
 vi.mock('@convex-dev/auth/methods/google/react', () => ({
-  useSignInWithGoogle: () => ({ signIn: vi.fn() }),
+  useSignInWithGoogle: () => ({ signIn: googleSignIn }),
   useOauth: () => ({ flowError: null }),
 }));
 
@@ -95,6 +97,25 @@ describe('guardas de ruta', () => {
       'href',
       '/acceso',
     );
+  });
+});
+
+describe('invitación sin sesión', () => {
+  it.each([
+    ['/unirse/campana/ABCD2345', '/unirse/campana/ABCD2345'],
+    ['/unirse?codigo=ABC234', '/unirse?codigo=ABC234'],
+    // Vuelta de Google cancelada: se conserva el destino, sin los parámetros del flujo.
+    ['/unirse?codigo=ABC234&convexAuthError=access_denied', '/unirse?codigo=ABC234'],
+  ])('%s: Google devuelve a la invitación', async (path, expected) => {
+    queryResults.set('auth:providers', { magicLink: false, google: true });
+    googleSignIn.mockReset();
+    googleSignIn.mockResolvedValue({ status: 'redirect' });
+    const router = renderAt(path, SIGNED_OUT);
+    expect(pathOf(router)).toBe('/acceso');
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar con Google' }));
+    expect(googleSignIn).toHaveBeenCalledWith({
+      redirectTo: window.location.origin + expected,
+    });
   });
 });
 

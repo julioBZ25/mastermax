@@ -4,9 +4,9 @@
  * usa el mock de `getAuthUserId` de `test.mock.ts`.
  */
 import { sessionIdentity } from '@convex-dev/auth/test';
-import { sentEmails } from '@convex-dev/auth/components/email/test';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { api } from './_generated/api';
+import { captureDevLinks } from './test.devEmail';
 import { setupTest } from './test.setup';
 
 vi.unmock('@convex-dev/auth/server');
@@ -15,24 +15,21 @@ beforeAll(() => {
   // `convex/auth.ts` lee estas variables al cargarse (al primer uso).
   process.env.CONVEX_CLOUD_URL = 'https://test.convex.cloud';
   process.env.SITE_URL = 'https://mastermax.test';
-  process.env.AUTH_RESEND_KEY = 're_test_key';
-  delete process.env.MASTERMAX_DEV_EMAIL_LOG;
+  process.env.MASTERMAX_DEV_EMAIL_LOG = '1';
 });
 
 const IP = { ip: '203.0.113.7' };
 
 async function signIn(t: ReturnType<typeof setupTest>['t'], email: string) {
   const client = t.withRequestMetadata(IP);
-  const before = (await sentEmails(t)).length;
-  const sent = await client.mutation(api.auth.sendEmailMagicLink, { email });
+  const { result: sent, links } = await captureDevLinks(() =>
+    client.mutation(api.auth.sendEmailMagicLink, { email }),
+  );
   if (!sent.success) throw new Error(`no se pudo enviar: ${sent.userError.error}`);
-  const emails = await sentEmails(t);
-  expect(emails).toHaveLength(before + 1);
-  const mail = emails[emails.length - 1]!;
-  expect(mail.to).toEqual([email]);
-  const link = mail.text?.match(/https?:\/\/\S+/)?.[0];
-  expect(link).toBeDefined();
-  const url = new URL(link!);
+  expect(links).toHaveLength(1);
+  expect(links[0]!.to).toBe(email);
+  const link = links[0]!.link;
+  const url = new URL(link);
   expect(url.origin + url.pathname).toBe('https://mastermax.test/acceso/enlace');
   const emailCode = url.searchParams.get('code')!;
   const result = await client.mutation(api.auth.signInWithEmailMagicLink, {
@@ -87,10 +84,11 @@ describe('sesión real con enlace mágico', () => {
   test('un enlace solo sirve una vez', async () => {
     const { t } = setupTest();
     const client = t.withRequestMetadata(IP);
-    const sent = await client.mutation(api.auth.sendEmailMagicLink, { email: 'una@example.com' });
+    const { result: sent, links } = await captureDevLinks(() =>
+      client.mutation(api.auth.sendEmailMagicLink, { email: 'una@example.com' }),
+    );
     if (!sent.success) throw new Error('envío');
-    const mail = (await sentEmails(t)).at(-1)!;
-    const emailCode = new URL(mail.text!.match(/https?:\/\/\S+/)![0]).searchParams.get('code')!;
+    const emailCode = new URL(links[0]!.link).searchParams.get('code')!;
     const args = { emailCode, browserSecret: sent.browserSecret };
     expect((await client.mutation(api.auth.signInWithEmailMagicLink, args)).status).toBe(
       'complete',
@@ -100,11 +98,11 @@ describe('sesión real con enlace mágico', () => {
 
   test('un correo mal formado se rechaza sin enviar nada', async () => {
     const { t } = setupTest();
-    const sent = await t
-      .withRequestMetadata(IP)
-      .mutation(api.auth.sendEmailMagicLink, { email: 'no-es-un-correo' });
+    const { result: sent, links } = await captureDevLinks(() =>
+      t.withRequestMetadata(IP).mutation(api.auth.sendEmailMagicLink, { email: 'no-es-un-correo' }),
+    );
     expect(sent).toEqual({ success: false, userError: { error: 'INVALID_EMAIL' } });
-    expect(await sentEmails(t)).toHaveLength(0);
+    expect(links).toHaveLength(0);
   });
 
   test('con sesión real, borrar la cuenta cierra la sesión y borra al usuario', async () => {
@@ -122,7 +120,7 @@ describe('sesión real con enlace mágico', () => {
     expect(again.tokens.userId).not.toBe(session.tokens.userId);
   });
 
-  test('providers: el enlace mágico siempre; Google solo con sus dos variables', async () => {
+  test('providers: el enlace mágico solo con la variable de desarrollo; Google solo con las dos suyas', async () => {
     const { t } = setupTest();
     delete process.env.AUTH_GOOGLE_ID;
     delete process.env.AUTH_GOOGLE_SECRET;
@@ -138,5 +136,13 @@ describe('sesión real con enlace mágico', () => {
     expect(JSON.stringify(result)).not.toContain('prueba');
     delete process.env.AUTH_GOOGLE_ID;
     delete process.env.AUTH_GOOGLE_SECRET;
+
+    for (const value of ['0', 'true', '']) {
+      process.env.MASTERMAX_DEV_EMAIL_LOG = value;
+      expect((await t.query(api.auth.providers, {})).magicLink).toBe(false);
+    }
+    delete process.env.MASTERMAX_DEV_EMAIL_LOG;
+    expect((await t.query(api.auth.providers, {})).magicLink).toBe(false);
+    process.env.MASTERMAX_DEV_EMAIL_LOG = '1';
   });
 });

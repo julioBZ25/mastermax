@@ -1,4 +1,5 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { returnState } from './returnPath';
 import { useAuthStatus } from './status';
 import styles from '../ui/ui.module.css';
 
@@ -12,11 +13,14 @@ function Loading() {
   );
 }
 
-/** Rutas privadas: sin sesión se va a /acceso. */
+/** Rutas privadas: sin sesión se va a /acceso, recordando a dónde se iba. */
 export function RequireAuth() {
   const { isLoading, isAuthenticated } = useAuthStatus();
+  const location = useLocation();
   if (isLoading) return <Loading />;
-  if (!isAuthenticated) return <Navigate to="/acceso" replace />;
+  if (!isAuthenticated) {
+    return <Navigate to="/acceso" replace state={returnState(location)} />;
+  }
   return <Outlet />;
 }
 
