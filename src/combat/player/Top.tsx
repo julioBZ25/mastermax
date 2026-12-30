@@ -6,6 +6,7 @@ import { conditionSummary, useCombatPhrases } from '../../content/phrases/combat
 import { useTerms } from '../../content/terms';
 import { formatBonus, isAbilityKey, spellSaveDc } from '../../rules/sheet';
 import { Token } from '../../tokens/Token';
+import { WithHelp } from '../../ui/Glossary';
 import { HpOrb } from '../../ui/HpOrb';
 import { Icon } from '../../ui/icons';
 import ui from '../../ui/ui.module.css';
@@ -158,27 +159,35 @@ export function Hero({ me, sheet, mine }: { me: Me; sheet: Sheet | undefined; mi
             {sheet === undefined ? '' : classLine(sheet, t) || p.character}
           </p>
         </div>
-        <HpOrb hp={me.hp} hpMax={me.hpMax} hpTemp={me.hpTemp} size={132} />
+        <WithHelp term="hp" layout="corner">
+          <HpOrb hp={me.hp} hpMax={me.hpMax} hpTemp={me.hpTemp} size={132} />
+        </WithHelp>
       </div>
       <div className={styles.stats}>
-        <span className={styles.stat} role="group" aria-label={`${t.armorClass} ${me.ac}`}>
-          <Icon name="shield" /> <b>{me.ac}</b> <small>{t.ac}</small>
-        </span>
-        <span
-          className={styles.stat}
-          role="group"
-          aria-label={`${t.initiative} ${formatBonus(me.initMod)}`}
-        >
-          <Icon name="hourglass" /> <b>{formatBonus(me.initMod)}</b> <small>{t.initiative}</small>
-        </span>
-        {dc !== null ? (
-          <span
-            className={`${styles.stat} ${styles.statMana}`}
-            role="group"
-            aria-label={`${t.spellSaveDc} ${dc}`}
-          >
-            <Icon name="star4" /> <b>{dc}</b> <small>{t.dc}</small>
+        <WithHelp term="ac" layout="inline">
+          <span className={styles.stat} role="group" aria-label={`${t.armorClass} ${me.ac}`}>
+            <Icon name="shield" /> <b>{me.ac}</b> <small>{t.ac}</small>
           </span>
+        </WithHelp>
+        <WithHelp term="initiative" layout="inline">
+          <span
+            className={styles.stat}
+            role="group"
+            aria-label={`${t.initiative} ${formatBonus(me.initMod)}`}
+          >
+            <Icon name="hourglass" /> <b>{formatBonus(me.initMod)}</b> <small>{t.initiative}</small>
+          </span>
+        </WithHelp>
+        {dc !== null ? (
+          <WithHelp term="dc" layout="inline">
+            <span
+              className={`${styles.stat} ${styles.statMana}`}
+              role="group"
+              aria-label={`${t.spellSaveDc} ${dc}`}
+            >
+              <Icon name="star4" /> <b>{dc}</b> <small>{t.dc}</small>
+            </span>
+          </WithHelp>
         ) : null}
       </div>
     </>

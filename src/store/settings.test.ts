@@ -4,7 +4,13 @@ import { useSettingsStore } from './settings';
 
 const KEY = 'mastermax.settings';
 const load = async (state: object) => {
-  useSettingsStore.setState({ vibration: true, sound: true, terms: 'es' });
+  useSettingsStore.setState({
+    vibration: true,
+    sound: true,
+    terms: 'es',
+    guide: true,
+    guideCollapsed: false,
+  });
   localStorage.setItem(KEY, JSON.stringify({ state, version: 0 }));
   await useSettingsStore.persist.rehydrate();
   return useSettingsStore.getState();
@@ -28,5 +34,35 @@ describe('ajuste "Términos del juego"', () => {
     expect((await load({ terms: 'fr' })).terms).toBe('es');
     useSettingsStore.getState().setTerms('xx' as 'es');
     expect(useSettingsStore.getState().terms).toBe('es');
+  });
+});
+
+describe('ajuste "Modo guía"', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('unos ajustes anteriores lo dejan encendido y desplegado', async () => {
+    expect(await load({ vibration: false })).toMatchObject({
+      guide: true,
+      guideCollapsed: false,
+      vibration: false,
+    });
+  });
+
+  it('un valor inválido queda encendido', async () => {
+    expect((await load({ guide: 'no', guideCollapsed: 1 })).guide).toBe(true);
+    expect(useSettingsStore.getState().guideCollapsed).toBe(false);
+  });
+
+  it('se guarda y se recupera', async () => {
+    useSettingsStore.getState().setGuide(false);
+    useSettingsStore.getState().setGuideCollapsed(true);
+    expect(JSON.parse(localStorage.getItem(KEY)!).state).toMatchObject({
+      guide: false,
+      guideCollapsed: true,
+    });
+    expect(await load({ guide: false, guideCollapsed: true })).toMatchObject({
+      guide: false,
+      guideCollapsed: true,
+    });
   });
 });

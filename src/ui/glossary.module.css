@@ -1,0 +1,164 @@
+/* Modo guía (DISENO §8): botón "?" y hoja inferior del glosario. */
+
+/* Zona de toque de 44px; lo que se ve es un círculo de 20px. */
+.help {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.help span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  color: var(--text-2);
+  font: 600 13px/1 var(--font-ui);
+}
+
+.help:hover span {
+  border-color: var(--bronze);
+}
+
+.help:focus-visible {
+  outline: none;
+}
+
+.help:focus-visible span {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.row,
+.fill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.row > :first-child,
+.fill > :first-child {
+  min-width: 0;
+  margin: 0;
+}
+
+.fill {
+  margin: 10px 0;
+}
+
+.fill > :first-child {
+  flex: 1;
+}
+
+/* Sin crecer la línea: la zona de toque sobresale con márgenes negativos. */
+.inline {
+  display: inline-flex;
+  align-items: center;
+}
+
+.inline > button {
+  margin: -10px -8px;
+  margin-left: -6px;
+}
+
+.corner {
+  position: relative;
+}
+
+/* Fuera de la esfera y con fondo propio, para que se lea. */
+.corner > button {
+  position: absolute;
+  top: -6px;
+  right: -12px;
+}
+
+.corner > button span {
+  background: var(--stone-2);
+  color: var(--text);
+}
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(520px, 100%);
+  max-height: 86vh;
+  max-height: 86dvh;
+  margin: 0 auto;
+  padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-top: 1px solid var(--bronze-lo);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--stone-1);
+  box-shadow: 0 -20px 40px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  text-align: left;
+}
+
+.sheet > * {
+  flex: none;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  min-width: 0;
+  margin: 0;
+  font: 400 24px/1.15 var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+.entry {
+  overflow-wrap: anywhere;
+}
+
+.entry p {
+  margin: 0 0 4px;
+}
+
+.term {
+  margin: 0 0 4px;
+  font: 600 15px var(--font-ui);
+  color: var(--bronze-hi);
+}
+
+.example {
+  margin: 0;
+  color: var(--text-2);
+}

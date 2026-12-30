@@ -136,8 +136,36 @@ describe('Ajustes', () => {
     expect(JSON.parse(localStorage.getItem('mastermax.settings')!).state).toEqual({
       vibration: false,
       sound: false,
+      guide: true,
+      guideCollapsed: false,
       terms: 'es',
     });
+  });
+
+  it('"Modo guía" viene encendido, con ayuda, y se puede apagar', async () => {
+    useSettingsStore.setState({ guide: true });
+    setup();
+    const guide = screen.getByRole('switch', { name: 'Modo guía' });
+    expect(guide).toBeChecked();
+    expect(guide).toHaveAccessibleDescription(/qué puedes hacer/);
+    await userEvent.click(guide);
+    expect(useSettingsStore.getState().guide).toBe(false);
+    useSettingsStore.setState({ guide: true });
+  });
+
+  it.each([
+    ['es', 'Glosario', 'Cerrar', 'Buscar en el glosario'],
+    ['en', 'Glossary', 'Close', 'Search the glossary'],
+  ] as const)('el glosario sale entero en "%s"', async (terms, title, close, search) => {
+    useSettingsStore.setState({ terms });
+    setup();
+    const opener = screen.getByRole('button', { name: 'Ver glosario' });
+    await userEvent.click(opener);
+    const dialog = screen.getByRole('dialog', { name: title });
+    expect(dialog).toHaveAttribute('lang', terms);
+    expect(within(dialog).getByRole('searchbox', { name: search })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: close }));
+    expect(opener).toHaveFocus();
   });
 
   it('cambia el nombre visible recortado y valida el largo', async () => {

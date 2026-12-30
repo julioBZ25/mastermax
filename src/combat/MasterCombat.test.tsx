@@ -980,6 +980,28 @@ describe('diálogo de dados', () => {
   });
 });
 
+describe('modo guía (§9.5)', () => {
+  it('la vista del Master no lleva tarjeta ni "?", tampoco en el diálogo de dados', async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ guide: true, guideCollapsed: false });
+    setView();
+    renderAt();
+    const guideless = () => {
+      expect(screen.queryByRole('region', { name: 'Guía' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Qué es / })).not.toBeInTheDocument();
+    };
+    await screen.findByRole('list', { name: 'Orden de iniciativa' });
+    guideless();
+    await pick(user, /goblin A/);
+    await user.click(screen.getByRole('button', { name: 'Tirar Cimitarra' }));
+    guideless();
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Sin objetivo' }),
+    );
+    guideless();
+  });
+});
+
 describe('terminar el combate', () => {
   it('pide confirmación, llama a endCombat y vuelve a la página del encuentro', async () => {
     const user = userEvent.setup();

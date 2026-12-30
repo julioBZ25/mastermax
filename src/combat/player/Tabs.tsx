@@ -25,6 +25,7 @@ import { useToast } from '../../ui/Toast';
 import type { DiceRequest } from '../DiceModal';
 import { HpBar } from '../HpBar';
 import { attackIcon } from '../model';
+import { HelpLabels, WithHelp } from '../../ui/Glossary';
 import { DualName } from '../../ui/DualName';
 import { combatantNames, inLang } from '../names';
 import { useGameAction } from '../useGameAction';
@@ -208,6 +209,7 @@ export function SpellsTab({ me, sheet, blocked, openDice, inRounds, isMine }: Ta
         <p className={styles.meta}>{p.spellStats(formatBonus(atk), dc)}</p>
       ) : null}
       <div>
+        {slots.length > 0 ? <HelpLabels items={[['spellSlot', t.spellSlots]]} /> : null}
         {slots.map(([level, s]) => (
           <div key={level} className={styles.slotRow}>
             <span>{p.slotShort(level)}</span>
@@ -377,6 +379,7 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
     <div className={styles.stack}>
       <Blocked blocked={blocked} />
       <section aria-label={p.abilities}>
+        <HelpLabels items={[['modifier', p.abilities]]} />
         <div className={styles.abilities}>
           {ABILITIES.map((a) => (
             <div key={a.key} className={styles.ab}>
@@ -386,14 +389,18 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
             </div>
           ))}
         </div>
-        <p className={styles.meta} style={{ marginTop: 8 }}>
-          {t.proficiency} {formatBonus(pb)}
-        </p>
+        <WithHelp term="proficiency">
+          <p className={styles.meta} style={{ marginTop: 8 }}>
+            {t.proficiency} {formatBonus(pb)}
+          </p>
+        </WithHelp>
       </section>
       <section aria-labelledby="h-sal">
-        <h3 id="h-sal" className={styles.h4}>
-          {p.saves}
-        </h3>
+        <WithHelp term="savingThrow">
+          <h3 id="h-sal" className={styles.h4}>
+            {p.saves}
+          </h3>
+        </WithHelp>
         <ul className={styles.lines}>
           {ABILITIES.map((a) => {
             const bonus = saveBonus(sheet.abilities, a.key, sheet.saveProfs, sheet.level);
@@ -430,9 +437,11 @@ export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
         </ul>
       </section>
       <section aria-labelledby="h-hab">
-        <h3 id="h-hab" className={styles.h4}>
-          {p.skills}
-        </h3>
+        <WithHelp term="skillCheck">
+          <h3 id="h-hab" className={styles.h4}>
+            {p.skills}
+          </h3>
+        </WithHelp>
         <ul className={styles.lines}>
           {SKILLS.map((s) => {
             const rank = skillRank(sheet.skillProfs, s.key);

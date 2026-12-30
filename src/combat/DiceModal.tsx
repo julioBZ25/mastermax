@@ -1,6 +1,6 @@
 import { useMutation } from 'convex/react';
 import { toFeet } from '../content/distance';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
 import {
@@ -17,6 +17,7 @@ import { useTerms } from '../content/terms';
 import type { TokenView } from '../tokens/keys';
 import { Token } from '../tokens/Token';
 import { signed } from './model';
+import { WithHelp } from '../ui/Glossary';
 import { D20 } from './D20';
 import { useReactionChoice, type ReactionState } from './reaction';
 import { ReactionRow } from './ReactionRow';
@@ -137,6 +138,17 @@ type Props = {
   reaction?: ReactionState;
   onClose: () => void;
 };
+
+/** El "?" de la ventaja; el Master no lleva guía (§9.5). */
+function ModesHelp({ master, children }: { master: boolean; children: ReactNode }) {
+  return master ? (
+    children
+  ) : (
+    <WithHelp term="advantage" layout="fill">
+      {children}
+    </WithHelp>
+  );
+}
 
 /** Diálogo único de tiradas (DISENO §10): objetivo, ventaja, dado de la app o físico, daño y aplicar. */
 export function DiceModal({
@@ -508,7 +520,13 @@ export function DiceModal({
 
           {phase === 'target' ? (
             <>
-              <h4 className={styles.h4}>{damageOnly ? p.whoAffected : p.whoAttack}</h4>
+              {master || damageOnly ? (
+                <h4 className={styles.h4}>{damageOnly ? p.whoAffected : p.whoAttack}</h4>
+              ) : (
+                <WithHelp term="ac">
+                  <h4 className={styles.h4}>{p.whoAttack}</h4>
+                </WithHelp>
+              )}
               {reactionRow}
               {targetRows()}
               <button
@@ -571,19 +589,21 @@ export function DiceModal({
             <>
               {reactionRow}
               {noAdvantage ? null : (
-                <div className={styles.modes} role="group" aria-label={p.modesGroup}>
-                  {MODES.map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`${styles.mode} ${mode === value ? styles.modeOn : ''}`}
-                      aria-pressed={mode === value}
-                      onClick={() => setMode(value)}
-                    >
-                      {p.modes[value]}
-                    </button>
-                  ))}
-                </div>
+                <ModesHelp master={master}>
+                  <div className={styles.modes} role="group" aria-label={p.modesGroup}>
+                    {MODES.map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`${styles.mode} ${mode === value ? styles.modeOn : ''}`}
+                        aria-pressed={mode === value}
+                        onClick={() => setMode(value)}
+                      >
+                        {p.modes[value]}
+                      </button>
+                    ))}
+                  </div>
+                </ModesHelp>
               )}
               <p className={styles.res}>
                 {request.type === 'pending'

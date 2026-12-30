@@ -808,3 +808,75 @@ button.reaction {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Tarjeta de guía (§9.5): discreta, no compite con "Terminar turno". */
+.guide {
+  margin-top: var(--space-3);
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--stone-1);
+  font-size: 15px;
+}
+
+.guideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 600 15px var(--font-ui);
+  cursor: pointer;
+}
+
+.guideBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+
+.guideText {
+  margin: 0;
+  line-height: 22px;
+}
+
+.guideList,
+.guideActions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guideList li {
+  line-height: 22px;
+}
+
+.guideList span,
+.guideActions span {
+  color: var(--text-2);
+}
+
+.guideActions li {
+  padding: 4px 0;
+}
+
+.guideButtons {
+  display: flex;
+  gap: 8px;
+}
+
+.guideButtons > * {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Con los "?" de la cabecera, las filas dejan sitio a sus 44px de toque. */
+.stats:has(button) {
+  row-gap: 20px;
+}

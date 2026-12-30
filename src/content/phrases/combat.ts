@@ -3,6 +3,7 @@
  * entera va en inglés, botones incluidos. `en: typeof es`: si falta una frase, no compila.
  */
 import { CONDITION_SUMMARIES } from '../../../convex/rules/conditions';
+import type { GlossaryKey } from '../guide';
 import { useTerms, type Terms, type TermsLang } from '../terms';
 import { monsterTypeLabel } from './catalog';
 import { toFeetMaybe } from '../distance';
@@ -14,6 +15,42 @@ type Roll = 'advantage' | 'disadvantage' | 'normal';
 const esPlural = (n: number) => `${n} ${n === 1 ? 'ronda' : 'rondas'}`;
 
 const es = {
+  /* Modo guía (§9.5) */
+  guide: {
+    title: 'Guía',
+    yourTurn: 'Es tu turno. Puedes:',
+    move: 'Moverte',
+    moveNone: 'ahora no: tu velocidad es 0.',
+    moveText: (feet: number | undefined) =>
+      feet === undefined ? 'hasta donde dé tu velocidad.' : `hasta ${feet} pies.`,
+    action: 'Una acción',
+    actionText: 'lo principal, como atacar.',
+    bonus: 'Una acción adicional',
+    bonusText: 'si algo te la da.',
+    seeActions: 'Ver acciones',
+    glossary: 'Glosario',
+    reactionReady: 'No es tu turno. Si ocurre algo, puedes usar tu reacción.',
+    reactionSpent: 'Ya usaste tu reacción. Vuelve cuando empiece tu turno.',
+    dying:
+      'Tienes 0 PV. En tu turno tiras una salvación contra muerte: con tres éxitos te estabilizas y con tres fallos mueres.',
+    stable: 'Tienes 0 PV, pero estás estable: ya no tiras salvaciones contra muerte.',
+    dead: 'Tu personaje ha muerto.',
+    incapacitated: 'Ahora no puedes hacer acciones ni reacciones.',
+    incapacitatedEnd: 'Toca «Terminar turno» para seguir.',
+    initiative:
+      'La iniciativa decide el orden de los turnos: cada quien tira un d20 y suma la suya.',
+    whatIs: (term: string) => `Qué es ${term}`,
+    /** Nombre corto cuando el del glosario no cabe en "Qué es…". */
+    short: { modifier: 'el modificador', spellSlot: 'un espacio de conjuro' } as Partial<
+      Record<GlossaryKey, string>
+    >,
+    glossaryTitle: 'Glosario',
+    close: 'Cerrar',
+    fullGlossary: 'Ver glosario completo',
+    search: 'Buscar en el glosario',
+    noResults: 'No encontramos ningún término.',
+  },
+
   /* Pantalla, navegación y botones */
   loading: 'Cargando…',
   loadingCombat: 'Cargando el combate…',
@@ -380,6 +417,37 @@ const es = {
 };
 
 const en: typeof es = {
+  guide: {
+    title: 'Guide',
+    yourTurn: 'It’s your turn. You can:',
+    move: 'Move',
+    moveNone: 'not now: your Speed is 0.',
+    moveText: (feet: number | undefined) =>
+      feet === undefined ? 'as far as your Speed allows.' : `up to ${feet} feet.`,
+    action: 'One action',
+    actionText: 'your main move, like attacking.',
+    bonus: 'Bonus Action',
+    bonusText: 'if something gives you one.',
+    seeActions: 'See actions',
+    glossary: 'Glossary',
+    reactionReady: 'It’s not your turn. If something happens, you can use your Reaction.',
+    reactionSpent: 'You used your Reaction. It comes back when your turn starts.',
+    dying:
+      'You have 0 HP. Each turn you roll a Death Saving Throw: three successes and you are Stable, three failures and you die.',
+    stable: 'You have 0 HP, but you are Stable: no more Death Saving Throws.',
+    dead: 'Your character has died.',
+    incapacitated: 'Right now you can’t take actions or Reactions.',
+    incapacitatedEnd: 'Tap “End turn” to continue.',
+    initiative: 'Initiative sets the order of turns: everyone rolls a d20 and adds their own.',
+    whatIs: (term: string) => `What is ${term}`,
+    short: { modifier: 'a modifier', spellSlot: 'a spell slot' },
+    glossaryTitle: 'Glossary',
+    close: 'Close',
+    fullGlossary: 'See the full glossary',
+    search: 'Search the glossary',
+    noResults: 'No terms found.',
+  },
+
   loading: 'Loading…',
   loadingCombat: 'Loading combat…',
   loadingSheet: 'Loading your sheet…',

@@ -380,6 +380,23 @@ La mesa juega con casillas de 5 pies. **Toda distancia del juego se muestra en p
 - La velocidad del personaje se escribe en pies, en múltiplos de 5, y se sigue guardando en metros, así los personajes ya creados no cambian.
 - "Acerca de" indica que las distancias del texto en español se han convertido a pies (la licencia CC BY exige señalar los cambios). La atribución oficial queda literal.
 
+### 9.5 Modo guía
+Para quien juega por primera vez: la app explica qué se puede hacer y qué significa cada término, sin estorbar a quien ya sabe.
+
+- **Ajuste por dispositivo** "Modo guía", en Ajustes, **activado por defecto**. No se guarda en el servidor. Con él apagado, las pantallas quedan exactamente como sin guía. No se ve en las pantallas del Master.
+- **Textos:** en `src/content/guide.ts`, de redacción propia, en los dos idiomas (§9.3). La guía solo explica: **no bloquea, no cuenta acciones gastadas y no cambia ninguna regla**.
+- **Tarjeta de guía** en la vista del jugador en combate, encima de las pestañas:
+  - **En tu turno:** el título pasa a ser "Es tu turno. Puedes:" y debajo van tres líneas: Moverte (con la velocidad del personaje, en pies), Una acción y Una acción adicional ("si algo te la da"). Después, "Ver acciones" y "Glosario" en la misma fila. "Ver acciones" abre la lista de acciones posibles.
+  - Con un estado que deja la velocidad a 0 (Agarrado o Apresado), en lugar de la distancia dice "ahora no: tu velocidad es 0.".
+  - **Compacta:** plegada la lista de acciones, no ocupa más de 200 px de alto a 360 px de ancho en ningún estado. Por eso sus líneas no llevan "?": los términos están en el glosario.
+  - **Fuera de tu turno:** una línea: con la reacción disponible, que puede usarla si ocurre algo; con la reacción gastada, que vuelve al empezar su turno.
+  - **Con 0 PV:** explica las salvaciones contra muerte. Si está estable o muerto, una línea que lo diga.
+  - **Con un estado que incluye Incapacitado:** que no puede hacer acciones ni reacciones; no se muestra la lista de acciones.
+  - **Fase de iniciativa:** qué es la iniciativa.
+  - Se pliega con un toque a una sola línea ("Guía") y recuerda si estaba plegada en ese dispositivo.
+- **Términos con ayuda:** junto a CA, Iniciativa, CD y PV en la cabecera; Competencia, características, Salvaciones y Habilidades en la Hoja; espacios de conjuro en Hechizos; ventaja y objetivo (CA) en el diálogo de dados; y Competencia, Pericia, bono de ataque y dados de daño en el editor de personaje. Un botón "?" abre la explicación. **Nunca se cambia lo que hace un control existente** (el chip de Reacción sigue gastándola).
+- **Glosario** completo, con buscador, desde la tarjeta de guía y desde Ajustes.
+
 ---
 
 ## 10. Arquitectura técnica
@@ -487,7 +504,7 @@ events               (encounterId, sessionId, actorUserId, type, payload{},
 7. **Combate, vista jugador:** como el prototipo, más la pestaña Hoja y el panel de salvaciones contra muerte.
 8. **Pantalla compartida** (fase 2): una vista de solo lectura para TV o laptop en la mesa, con la iniciativa grande, la ronda y los sucesos públicos.
 9. **Inventario y botín** (fase 2).
-10. **Ajustes:** perfil, términos del juego (§9.3), vibración y sonido, "Acerca de" con la atribución del SRD, y borrar la cuenta.
+10. **Ajustes:** perfil, términos del juego (§9.3), modo guía y glosario (§9.5), vibración y sonido, "Acerca de" con la atribución del SRD, y borrar la cuenta.
 
 ---
 

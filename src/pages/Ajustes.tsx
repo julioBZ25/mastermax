@@ -7,6 +7,7 @@ import { api } from '../../convex/_generated/api';
 import { CC_URL, SRD_ATTRIBUTION_PARTS, SRD_URL } from '../content/attribution';
 import { SRD_ATTRIBUTION_EN } from '../content/catalog';
 import { useSettingsStore } from '../store/settings';
+import { GlossarySheet } from '../ui/Glossary';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { Credit } from '../ui/Credit';
 import styles from '../ui/ui.module.css';
@@ -93,6 +94,9 @@ function DeviceSection() {
   const vibration = useSettingsStore((s) => s.vibration);
   const sound = useSettingsStore((s) => s.sound);
   const terms = useSettingsStore((s) => s.terms);
+  const guide = useSettingsStore((s) => s.guide);
+  const setGuide = useSettingsStore((s) => s.setGuide);
+  const [glossary, setGlossary] = useState<HTMLElement | null>(null);
   const setTerms = useSettingsStore((s) => s.setTerms);
   const setVibration = useSettingsStore((s) => s.setVibration);
   const setSound = useSettingsStore((s) => s.setSound);
@@ -119,6 +123,26 @@ function DeviceSection() {
             el bestiario y los encuentros; el resto de la app sigue en español.
           </p>
         </div>
+        <div className={styles.field}>
+          <label className={styles.switchRow}>
+            Modo guía
+            <input
+              type="checkbox"
+              role="switch"
+              className={styles.switch}
+              aria-describedby="ajustes-guia-ayuda"
+              checked={guide}
+              onChange={(e) => setGuide(e.target.checked)}
+            />
+          </label>
+          <p id="ajustes-guia-ayuda" className={styles.meta}>
+            Explica en el combate qué puedes hacer y qué significa cada término.
+          </p>
+        </div>
+        <button type="button" className={styles.btn} onClick={(e) => setGlossary(e.currentTarget)}>
+          Ver glosario
+        </button>
+        {glossary ? <GlossarySheet opener={glossary} onClose={() => setGlossary(null)} /> : null}
         <label className={styles.switchRow}>
           Vibración
           <input

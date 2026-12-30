@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { DAMAGE_TYPES, LIMITS, normalizeDamage } from '../../../rules/sheet';
 import { useCharacterPhrases } from '../../../content/phrases/characters';
 import { useTerms } from '../../../content/terms';
+import { HelpLabels } from '../../../ui/Glossary';
 import { Icon } from '../../../ui/icons';
 import { SelectOrOther } from '../../../ui/SelectOrOther';
 import ui from '../../../ui/ui.module.css';
@@ -82,6 +83,14 @@ export function Ataques({ character, onSave, onBack }: Props) {
   return (
     <StepShell title={p.stepTitles[4]!} intro={p.attacksIntro} onSubmit={submit} onBack={onBack}>
       {rows.length === 0 ? <p className={ui.text}>{p.noAttacksYet}</p> : null}
+      {rows.length > 0 ? (
+        <HelpLabels
+          items={[
+            ['attackBonus', p.attackBonusField],
+            ['damageDice', p.damageField],
+          ]}
+        />
+      ) : null}
       <ul className={styles.rows}>
         {rows.map((r, i) => {
           const titleId = `${id}-${r.key}-titulo`;

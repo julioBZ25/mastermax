@@ -201,6 +201,27 @@ describe('editor: pasos', () => {
     expect(mutationMocks.get('characters:complete')).toHaveBeenCalledWith({ characterId: 'c1' });
   });
 
+  it.each([
+    [4, ['Competencia', 'Pericia']],
+    [5, ['Bono de ataque', 'Dados de daño']],
+  ])('paso %i: los "?" de la guía no envían ni marcan nada', async (step, terms) => {
+    const user = userEvent.setup();
+    queryResults.set('characters:get', character({ editorStep: step }));
+    renderAt('/personajes/c1/editar');
+    await screen.findByText(new RegExp(`Paso ${step} de 8`));
+    const checked = () =>
+      [...document.querySelectorAll('input')].map((i) => `${i.checked}:${i.value}`);
+    const before = checked();
+    for (const term of terms) {
+      const mark = screen.getByRole('button', { name: `Qué es ${term}` });
+      expect(mark.parentElement!.closest('button, label')).toBeNull();
+      await user.click(mark);
+      await user.keyboard('{Escape}');
+    }
+    expect(checked()).toEqual(before);
+    expect(mutationMocks.get('characters:saveStep')).not.toHaveBeenCalled();
+  });
+
   it('un error de validación local se muestra y no guarda', async () => {
     const user = userEvent.setup();
     queryResults.set('characters:get', character({ editorStep: 5 }));

@@ -1222,3 +1222,221 @@ describe('reacciones (§6.11)', () => {
     useSettingsStore.setState({ terms: 'es' });
   });
 });
+
+describe('modo guía (§9.5)', () => {
+  beforeEach(() => useSettingsStore.setState({ guide: true, guideCollapsed: false, terms: 'es' }));
+  afterEach(() => useSettingsStore.setState({ guide: true, guideCollapsed: false, terms: 'es' }));
+
+  const card = () => screen.getByRole('region', { name: 'Guía' });
+  const marks = () => screen.queryAllByRole('button', { name: /^Qué (es|son) / });
+  const help = (term: string, root: HTMLElement = document.body) =>
+    within(root).getByRole('button', { name: `Qué es ${term}` });
+
+  it('en mi turno: qué puedo hacer, con la velocidad en pies y la lista de acciones', async () => {
+    const user = userEvent.setup();
+    view();
+    const head = within(card()).getByRole('button', { name: 'Es tu turno. Puedes:' });
+    expect(head).toHaveAttribute('aria-expanded', 'true');
+    expect(card()).toHaveTextContent('Moverte: hasta 30 pies.');
+    expect(card()).toHaveTextContent('Una acción adicional: si algo te la da.');
+    expect(card()).not.toHaveTextContent('Terminar turno');
+    expect(within(card()).queryByRole('button', { name: /^Qué/ })).not.toBeInTheDocument();
+    const actions = within(card()).getByRole('button', { name: 'Ver acciones' });
+    const glossary = within(card()).getByRole('button', { name: 'Glosario' });
+    expect(glossary.parentElement).toBe(actions.parentElement);
+    expect(actions).toHaveAttribute('aria-expanded', 'false');
+    await user.click(actions);
+    expect(actions).toHaveAttribute('aria-expanded', 'true');
+    expect(card()).toHaveTextContent('Destrabarse');
+    await user.click(head);
+    expect(head).toHaveAccessibleName('Guía');
+  });
+
+  it.each(['grappled', 'restrained'])('con %s no puede moverse', (conditionKey) => {
+    setView({
+      combatants: [lyra({ conditions: [{ conditionKey, duration: { kind: 'manual' } }] })],
+    });
+    view();
+    expect(card()).toHaveTextContent('Moverte: ahora no: tu velocidad es 0.');
+    expect(card()).not.toHaveTextContent('pies');
+  });
+
+  it('sin la hoja todavía no inventa la velocidad', () => {
+    queryResults.delete('characters:get');
+    view();
+    expect(card()).toHaveTextContent('Moverte: hasta donde dé tu velocidad.');
+  });
+
+  it.each([
+    ['ready', {}, 'No es tu turno. Si ocurre algo, puedes usar tu reacción.'],
+    ['spent', { reactionUsed: true }, 'Ya usaste tu reacción. Vuelve cuando empiece tu turno.'],
+    ['dying', { hp: 0 }, 'salvación contra muerte'],
+    ['stable', { hp: 0, stable: true }, 'estás estable'],
+    ['dead', { hp: 0, dead: true }, 'Tu personaje ha muerto.'],
+    [
+      'incapacitated',
+      { conditions: [{ conditionKey: 'stunned', duration: { kind: 'manual' } }] },
+      'Ahora no puedes hacer acciones ni reacciones.',
+    ],
+    // 0 PV manda sobre Incapacitado.
+    [
+      'dying',
+      { hp: 0, conditions: [{ conditionKey: 'unconscious', duration: { kind: 'manual' } }] },
+      'salvación contra muerte',
+    ],
+  ])('estado %s', (kind, over, text) => {
+    setView({ current: 'thorin', combatants: [lyra(over), pc('thorin', 'Thorin')] });
+    view();
+    expect(card()).toHaveAttribute('data-guide', kind);
+    expect(card()).toHaveTextContent(text);
+    expect(within(card()).queryByRole('button', { name: 'Ver acciones' })).not.toBeInTheDocument();
+    expect(within(card()).getByRole('button', { name: 'Guía' })).toBeInTheDocument();
+    expect(within(card()).queryByRole('button', { name: /^Qué/ })).not.toBeInTheDocument();
+  });
+
+  it('el turno de un enemigo oculto es solo "no es tu turno"', () => {
+    setView({ current: null, enemyTurn: true, combatants: [lyra()] });
+    view();
+    expect(card()).toHaveAttribute('data-guide', 'ready');
+    expect(card().textContent).not.toMatch(/enemigo|oculto/i);
+  });
+
+  it('en la fase de iniciativa explica la iniciativa', () => {
+    setView({ round: 0, current: null, combatants: [lyra({ initiative: undefined })] });
+    view();
+    expect(card()).toHaveAttribute('data-guide', 'initiative');
+    expect(card()).toHaveTextContent('La iniciativa decide el orden de los turnos');
+  });
+
+  it('plegada se queda en una línea y lo recuerda', async () => {
+    const user = userEvent.setup();
+    const first = view();
+    const head = within(card()).getByRole('button', { name: 'Es tu turno. Puedes:' });
+    await user.click(head);
+    expect(head).toHaveAttribute('aria-expanded', 'false');
+    expect(head).toHaveAccessibleName('Guía');
+    expect(card().textContent).not.toContain('Es tu turno');
+    expect(useSettingsStore.getState().guideCollapsed).toBe(true);
+    first.unmount();
+    view();
+    expect(card().textContent).not.toContain('Es tu turno');
+  });
+
+  it('glosario desde la tarjeta: orden alfabético, búsqueda sin acentos y foco devuelto', async () => {
+    const user = userEvent.setup();
+    view();
+    const opener = within(card()).getByRole('button', { name: 'Glosario' });
+    await user.click(opener);
+    const dialog = screen.getByRole('dialog', { name: 'Glosario' });
+    const terms = () =>
+      within(dialog)
+        .queryAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent!);
+    expect(terms()).toEqual([...terms()].sort((a, b) => a.localeCompare(b, 'es')));
+    const search = within(dialog).getByRole('searchbox', { name: 'Buscar en el glosario' });
+    await user.type(search, 'CONCENTRACION');
+    expect(terms()).toContain('Concentración');
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect(within(dialog).getByRole('status')).toHaveTextContent('No encontramos ningún término.');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('un término lleva al glosario completo y el foco vuelve a su "?"', async () => {
+    const user = userEvent.setup();
+    view();
+    const mark = help('CA');
+    await user.click(mark);
+    const dialog = screen.getByRole('dialog', { name: 'CA (clase de armadura)' });
+    expect(within(dialog).getByRole('button', { name: 'Cerrar' })).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Ver glosario completo' }));
+    expect(screen.getByRole('dialog', { name: 'Glosario' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(mark).toHaveFocus();
+  });
+
+  it('los "?" de cabecera, hoja y conjuros nunca van dentro de otro control', async () => {
+    const user = userEvent.setup();
+    view();
+    for (const term of ['CA', 'Iniciativa', 'CD', 'PV']) expect(help(term)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Hoja' }));
+    for (const term of ['Competencia', 'el modificador', 'Salvación', 'Prueba de habilidad']) {
+      expect(help(term)).toBeInTheDocument();
+    }
+    for (const mark of marks()) {
+      expect(mark.parentElement!.closest('button, label, a')).toBeNull();
+      expect(mark).toHaveAttribute('type', 'button');
+    }
+    await user.click(screen.getByRole('tab', { name: 'Hechizos' }));
+    expect(screen.getAllByRole('button', { name: 'Qué es un espacio de conjuro' })).toHaveLength(1);
+  });
+
+  it('el chip de reacción la sigue gastando', async () => {
+    const user = userEvent.setup();
+    setView({ current: 'thorin' });
+    view();
+    await user.click(screen.getByRole('button', { name: 'Reacción disponible' }));
+    expect(mutation('setReaction')).toHaveBeenCalledWith({ combatantId: 'lyra', used: true });
+  });
+
+  it('en el diálogo de dados el "?" no tira ni lo cierra, y Escape cierra solo la hoja', async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click(screen.getByRole('button', { name: /Daga/ }));
+    const dice = screen.getByRole('dialog', { name: 'Daga' });
+    await user.click(help('CA', dice));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'CA (clase de armadura)' })).toBeNull();
+    expect(dice).toBeInTheDocument();
+
+    await user.click(within(dice).getByRole('button', { name: 'Sin objetivo' }));
+    const mark = help('Ventaja y desventaja', dice);
+    await user.click(mark);
+    expect(screen.getByRole('dialog', { name: 'Ventaja y desventaja' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(dice).toBeInTheDocument();
+    expect(mark).toHaveFocus();
+    expect(mutation('roll')).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('apagado no hay tarjeta, ni "?", ni envoltorios', async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ guide: false });
+    view();
+    expect(screen.queryByRole('region', { name: 'Guía' })).not.toBeInTheDocument();
+    expect(marks()).toEqual([]);
+    const ac = screen.getByRole('group', { name: 'Clase de armadura 16' });
+    expect(ac.parentElement!.firstElementChild).toBe(ac);
+    await user.click(screen.getByRole('tab', { name: 'Hoja' }));
+    expect(marks()).toEqual([]);
+    await user.click(screen.getByRole('tab', { name: 'Hechizos' }));
+    expect(marks()).toEqual([]);
+    await user.click(screen.getByRole('tab', { name: 'Acciones' }));
+    await user.click(screen.getByRole('button', { name: /Daga/ }));
+    expect(marks()).toEqual([]);
+  });
+
+  it('en inglés la tarjeta y el glosario van enteros en inglés', async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ terms: 'en' });
+    setSheet({
+      attacks: [{ name: 'Dagger', bonus: 5, damage: '1d4+3', damageType: 'perforante' }],
+      spells: [],
+      features: '',
+    });
+    setView({ combatants: [lyra()] });
+    queryResults.set('combat:playerLog', []);
+    view();
+    const guide = screen.getByRole('region', { name: 'Guide' });
+    expect(guide).toHaveTextContent('Move: up to 30 feet.');
+    await user.click(within(guide).getByRole('button', { name: 'See actions' }));
+    expect(screen.getByRole('button', { name: 'What is AC' })).toBeInTheDocument();
+    await user.click(within(guide).getByRole('button', { name: 'Glossary' }));
+    expect(screen.getByRole('dialog', { name: 'Glossary' })).toHaveAttribute('lang', 'en');
+    expect(spanishLeftovers()).toEqual([]);
+  });
+});

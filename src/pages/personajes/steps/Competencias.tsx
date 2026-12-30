@@ -9,6 +9,7 @@ import {
   proficiencyBonus,
   type SkillRank,
 } from '../../../rules/sheet';
+import { HelpLabels } from '../../../ui/Glossary';
 import ui from '../../../ui/ui.module.css';
 import styles from '../personajes.module.css';
 import { StepShell, type CharacterDoc } from '../shared';
@@ -38,6 +39,12 @@ export function Competencias({ character, onSave, onBack }: Props) {
       onSubmit={submit}
       onBack={onBack}
     >
+      <HelpLabels
+        items={[
+          ['proficiency', t.proficiency],
+          ['expertise', t.expertise],
+        ]}
+      />
       <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <legend className={ui.text} style={{ padding: 0, marginBottom: 'var(--space-2)' }}>
           {p.savingThrows}

@@ -134,6 +134,8 @@ Top to bottom:
   - icon buttons: 40–44px square.
 - **Inputs/selects**: stone-2, 1px `--edge`, radius 8, 16px text, focus ring 2px `--bronze-hi`.
 - **Reaction chip**: same shape as the condition pill, 44px tap height. Available: 1px `--bronze` border, `--text`, "Reacción disponible". Used: 1px `--edge` border, `--text-3`, "Reacción usada". Player: in the header next to the conditions. Master: in the inspect panel (toggles). On the Master's turn strip, only a USED reaction shows, as a small badge on the portrait with an accessible name.
+- **Guide card** (§9.5 of the spec): stone-1, 1px `--edge`, radius 10, padding 12px, 15px text. Title row 44px with a chevron (`aria-expanded`). Options are a plain list: bold name + text-2 explanation. No glow, no bronze fill: it must never compete with "Terminar turno".
+- **Help mark "?"**: 20px circle, 1px `--edge`, text-2, inside a 44×44px hit area that does not move the layout (negative margins). Accessible name "Qué es CA". It opens a bottom sheet (same pattern as the spell sheet) with the term, the text and the example in text-2.
 - **Condition pill**: stone-2, 1px `rgba(224,80,63,.55)`, text `#ffb4a8`, 13px Barlow 600; the remaining rounds in a small circle badge (Barlow Condensed, `--hp` background, white). The concentration pill uses mana colors.
 - **Toast**: top-center (not bottom), stone-1, 1px bronze border, Barlow 600 15px, slides down 200ms; auto-hide 3.5s.
 - Focus visible everywhere: 2px `--bronze-hi` outline, offset 2px.

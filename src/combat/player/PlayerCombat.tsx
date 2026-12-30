@@ -9,6 +9,7 @@ import { DiceModal, type DiceRequest } from '../DiceModal';
 import { primaryName } from '../names';
 import { reactionStateOf } from '../reaction';
 import { useGameAction } from '../useGameAction';
+import { GuideCard } from './GuideCard';
 import { afterEndTurn, diceTargets, findMe, pendingOf, turnState, type PlayerView } from './model';
 import { ActionsTab, SheetTab, SpellsTab, TableTab } from './Tabs';
 import { Conditions, HpControl, Hero, InitiativeCard, MiniStrip, Pending, TurnRibbon } from './Top';
@@ -184,6 +185,8 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
           <Conditions me={me} inRounds={view.encounter.round >= 1} />
           <Pending me={me} openDice={openDice} />
         </div>
+
+        <GuideCard me={me} sheet={sheet} state={state} />
 
         <div className={styles.seg} role="tablist" aria-label={p.sections}>
           {TABS.map((key) => (
