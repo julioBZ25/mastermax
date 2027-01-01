@@ -85,7 +85,7 @@ Es un editor por pasos que se puede guardar a medias:
    - Característica de lanzamiento. El bono de ataque y la CD se calculan.
    - Espacios por nivel.
    - Conjuros del catálogo SRD o personalizados (§9.2).
-7. **Rasgos:** texto libre.
+7. **Rasgos:** texto libre y contadores de uso (§6.14).
 8. **Dados de golpe:** tipo y cantidad.
 
 En v1 el editor no aplica las reglas de creación de personaje; el jugador escribe sus números. El asistente guiado por clase y especie del SRD queda para la fase 2.
@@ -357,7 +357,77 @@ Fuente: SRD 5.2.1. Se hacen en la sesión, **fuera de combate**. Los anuncia el 
 
 **Cansancio:** se guarda en el personaje (`exhaustion`, 0 a 6) al terminar el combate, entra con él como estado en el siguiente y se ve en su hoja.
 
-**Lo que no hace la app:** contar las 16 horas entre descansos largos, la vigilancia o la duración, y recargar rasgos escritos como texto: lo decide la mesa.
+**Lo que no hace la app:** contar las 16 horas entre descansos largos, la vigilancia o la duración, y recargar rasgos escritos solo como texto (los que tienen contador sí, §6.14): lo decide la mesa.
+
+### 6.14 Contadores de rasgos
+Fuente: SRD 5.2.1. Un contador es un rasgo con usos limitados: nombre, usos totales, usos gastados y cuándo se recarga. Se guardan en el personaje (`counters`, opcional: los personajes anteriores no tienen). La app lleva la cuenta; **no aplica el efecto del rasgo**.
+
+**Recarga**
+
+| Modo | Descanso corto | Descanso largo |
+|---|---|---|
+| `shortOne` "1 en el corto, todos en el largo" | 1 uso | todos |
+| `short` "Todos en el corto o el largo" | todos | todos |
+| `long` "Todos en el largo" | nada | todos |
+| `manual` "A mano" | nada | nada |
+
+**Crear y editar** (paso 7 del editor, debajo del texto)
+- **Sugeridos:** los rasgos de la tabla de abajo que tocan por clase, nivel y especie, con sus usos ya calculados, y que el personaje aún no tiene. Se añaden de uno en uno o todos. Nada se añade solo.
+- **Propios:** nombre (1 a 40 caracteres), usos (1 a 200) y modo de recarga. Así entran los rasgos de subclase, que la app no conoce, y los objetos.
+- Cualquiera se puede editar o quitar. Como máximo 20 por personaje. Si se bajan los usos totales, los gastados no pasan del total nuevo.
+- Un contador sugerido guarda su clave (`key`) y su nombre sale en el idioma elegido (§9.3). Si el jugador le cambia el nombre, pasa a ser propio y se muestra tal cual.
+- **Al subir de nivel:** si los usos o la recarga de un contador sugerido ya no coinciden con la tabla, el editor y la ficha lo dicen ("Furia: por tu nivel serían 4 usos") con "Actualizar". Nunca cambia solo. Actualizar conserva los gastados.
+
+**Gastar y devolver**
+- "Usar" gasta 1. Con más de 10 usos totales (Puntos de hechicería, Imponer las manos) se escribe cuántos. No se puede gastar más de lo que queda. "Devolver" recupera 1 (o los que se escriban), sin pasar del total.
+- **En combate:** el dueño, desde la pestaña "Hoja", en cualquier turno; también el Master, al inspeccionar al personaje. Queda en el registro y se puede deshacer. Ese registro solo lo ven el Master y el dueño.
+- **Fuera de combate:** solo el dueño, desde su ficha. Si el personaje está en un combate activo, la ficha no deja: se gasta desde el combate.
+- **Visibilidad:** los contadores son de la hoja: los ven su dueño y el Master, nunca los demás jugadores (§7).
+
+**Descansos:** al terminar, se recargan según su modo y el resultado lo dice ("Recuperaste 1 uso de Furia."). El descanso largo los anuncia en su lista previa, y el corto en una lista "También recuperas". Entran en el antes y el después del descanso, así que "Deshacer" los devuelve. Un descanso guardado antes de existir los contadores se sigue pudiendo deshacer.
+
+**Tabla de sugeridos** (nombres oficiales; "N@L" = N usos desde el nivel L de la clase; BC = bonificador por competencia)
+
+| Origen | Rasgo | Inglés | Usos | Recarga |
+|---|---|---|---|---|
+| Bárbaro | Furia | Rage | 2@1, 3@3, 4@6, 5@12, 6@17 | shortOne |
+| Bárbaro | Furia persistente | Persistent Rage | 1@15 | long |
+| Bardo | Inspiración bárdica | Bardic Inspiration | mod. CAR (mín. 1) @1 | long; desde nivel 5, short |
+| Brujo | Astucia mágica | Magical Cunning | 1@2 | long |
+| Brujo | Contactar patrón | Contact Patron | 1@9 | long |
+| Brujo | Arcanum místico (nivel 6) | Mystic Arcanum (level 6) | 1@11 | long |
+| Brujo | Arcanum místico (nivel 7) | Mystic Arcanum (level 7) | 1@13 | long |
+| Brujo | Arcanum místico (nivel 8) | Mystic Arcanum (level 8) | 1@15 | long |
+| Brujo | Arcanum místico (nivel 9) | Mystic Arcanum (level 9) | 1@17 | long |
+| Clérigo | Canalizar divinidad | Channel Divinity | 2@2, 3@6, 4@18 | shortOne |
+| Clérigo | Intercesión divina | Divine Intervention | 1@10 | long |
+| Druida | Forma salvaje | Wild Shape | 2@2, 3@6, 4@17 | shortOne |
+| Explorador | Enemigo predilecto | Favored Enemy | 2@1, 3@5, 4@9, 5@13, 6@17 | long |
+| Explorador | Infatigable | Tireless | mod. SAB (mín. 1) @10 | long |
+| Explorador | Velo de la naturaleza | Nature’s Veil | mod. SAB (mín. 1) @14 | long |
+| Guerrero | Tomar aliento | Second Wind | 2@1, 3@4, 4@10 | shortOne |
+| Guerrero | Acción súbita | Action Surge | 1@2, 2@17 | short |
+| Guerrero | Indómito | Indomitable | 1@9, 2@13, 3@17 | long |
+| Hechicero | Hechicería innata | Innate Sorcery | 2@1 | long |
+| Hechicero | Puntos de hechicería | Sorcery Points | nivel de hechicero @2 | long |
+| Hechicero | Recuperación mágica | Sorcerous Restoration | 1@5 | long |
+| Mago | Recuperación arcana | Arcane Recovery | 1@1 | long |
+| Monje | Puntos de concentración | Focus Points | nivel de monje @2 | short |
+| Monje | Metabolismo asombroso | Uncanny Metabolism | 1@2 | long |
+| Paladín | Imponer las manos | Lay On Hands | 5 × nivel de paladín @1 | long |
+| Paladín | Castigo de paladín | Paladin’s Smite | 1@2 | long |
+| Paladín | Canalizar divinidad | Channel Divinity | 2@3, 3@11 | shortOne |
+| Paladín | Corcel fiel | Faithful Steed | 1@5 | long |
+| Pícaro | Golpe de suerte | Stroke of Luck | 1@20 | short |
+| Dracónido | Ataque de aliento | Breath Weapon | BC | long |
+| Dracónido | Vuelo dracónico | Draconic Flight | 1, desde nivel 5 de personaje | long |
+| Enano | Afinidad con la piedra | Stonecunning | BC | long |
+| Goliat | Linaje gigante | Giant Ancestry | BC | long |
+| Goliat | Forma grande | Large Form | 1, desde nivel 5 de personaje | long |
+| Orco | Descarga de adrenalina | Adrenaline Rush | BC | short |
+| Orco | Aguante incansable | Relentless Endurance | 1 | long |
+
+Con clérigo y paladín a la vez, los dos "Canalizar divinidad" se distinguen por su clase: "Canalizar divinidad (paladín)". No se sugieren rasgos de subclase, dotes, ni conjuros de linaje de elfo, gnomo y tiefling.
 
 ---
 
@@ -589,7 +659,7 @@ Incluye:
 
 ### Fase 2: "toda la sesión"
 - Inventario y botín: el Master crea objetos y los reparte; el jugador ve su inventario.
-- Descansos corto y largo, con Cansancio (§6.13, hecho). Contadores de rasgos por descanso: pendiente.
+- Descansos corto y largo, con Cansancio (§6.13, hecho). Contadores de rasgos por descanso (§6.14).
 - Asistente de creación de personaje con especies y clases del SRD.
 - Pantalla compartida.
 - Contenido propio compartido con la campaña.

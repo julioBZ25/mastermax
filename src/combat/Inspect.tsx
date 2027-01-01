@@ -1,10 +1,12 @@
 import { useMutation, useQuery } from 'convex/react';
-import { useId, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { adjustDamage } from '../../convex/rules/hp';
 import { DAMAGE_TYPES } from '../../convex/rules/sheet';
 import { useAreaMasterPhrases } from '../content/phrases/areaMaster';
 import { useCombatPhrases } from '../content/phrases/combat';
+import { useCounterPhrases } from '../content/phrases/counters';
+import { CounterList } from '../counters/CounterList';
 import { useTerms, type TermsLang } from '../content/terms';
 import { Token } from '../tokens/Token';
 import { DualName } from '../ui/DualName';
@@ -26,7 +28,7 @@ import {
   type MasterView,
 } from './model';
 import { combatantNames, inLang, subLine } from './names';
-import { useGameAction } from './useGameAction';
+import { errorText, useGameAction } from './useGameAction';
 import styles from './combat.module.css';
 import { toFeet } from '../content/distance';
 
@@ -53,6 +55,10 @@ export function Inspect({ view, combatant: c, onDice, onMove, onArea, onViewArea
   const t = useTerms();
   const p = useCombatPhrases();
   const areaP = useAreaMasterPhrases();
+  const counterP = useCounterPhrases();
+  const changeCounter = useMutation(api.combat.changeCounter);
+  const onCounterError = useCallback((e: unknown) => toast(errorText(e, p)), [toast, p]);
+  const counters = c.counters ?? [];
   // Se intentó usar otra acción con un efecto abierto.
   const [areaBlocked, setAreaBlocked] = useState(false);
   const areaId = useId();
@@ -419,6 +425,19 @@ export function Inspect({ view, combatant: c, onDice, onMove, onArea, onViewArea
       ) : null}
 
       {c.kind === 'pc' && showDeathSaves(c) ? <DeathSavesPanel combatant={c} /> : null}
+
+      {counters.length > 0 ? (
+        <section aria-label={counterP.title}>
+          <h4 className={styles.h4}>{counterP.title}</h4>
+          <CounterList
+            key={c._id}
+            counters={counters}
+            classes={c.classes}
+            onError={onCounterError}
+            onChange={(counterId, delta) => changeCounter({ combatantId: c._id, counterId, delta })}
+          />
+        </section>
+      ) : null}
 
       <section aria-label={p.attacks}>
         <h4 className={styles.h4}>{p.attacks}</h4>

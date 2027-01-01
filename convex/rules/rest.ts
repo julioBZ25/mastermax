@@ -2,6 +2,7 @@
  * Descansos (ESPECIFICACION §6.13, SRD 5.2.1). Reglas puras: las usan el servidor
  * (para escribir las hojas) y sus tests.
  */
+import { needsClassLabel, rechargeCounters, type Counter } from './counters';
 import { abilityMod, type HitDieType } from './sheet';
 
 export type RestKind = 'short' | 'long';
@@ -15,6 +16,8 @@ export type RestState = {
   hitDice: Pool;
   slots: Pool;
   exhaustion?: number;
+  /** §6.14. Ausente si el personaje no tiene: así se siguen comparando los descansos antiguos. */
+  counters?: Counter[];
 };
 
 export const dieFaces = (die: HitDieType | string) => Number(die.slice(1));
@@ -52,7 +55,8 @@ export const canRest = (c: { hp: number; deathSaves: { failures: number } }) =>
 export const canStabilize = (c: { hp: number; deathSaves: { failures: number } }) =>
   c.hp === 0 && !isDead(c.deathSaves);
 
-const normalizeClass = (name: string) =>
+/** Sin acentos ni mayúsculas, para reconocer clases y especies escritas a mano. */
+export const normalizeName = (name: string) =>
   name
     .trim()
     .toLowerCase()
@@ -61,7 +65,7 @@ const normalizeClass = (name: string) =>
 
 /** "Brujo" (o "Warlock" escrito a mano): solo, o junto a otra clase. */
 export function warlockKind(classes: readonly { name: string }[]): 'none' | 'pure' | 'multi' {
-  const is = (c: { name: string }) => ['brujo', 'warlock'].includes(normalizeClass(c.name));
+  const is = (c: { name: string }) => ['brujo', 'warlock'].includes(normalizeName(c.name));
   if (!classes.some(is)) return 'none';
   return classes.every(is) ? 'pure' : 'multi';
 }
@@ -102,6 +106,9 @@ export function shortRestResult(
     slots: mapPool(state.slots, (level, p) =>
       warlock === 'pure' ? 0 : p.used - (pact[level] ?? 0),
     ),
+    ...(state.counters === undefined
+      ? {}
+      : { counters: rechargeCounters(state.counters, 'short') }),
   };
 }
 
@@ -112,6 +119,7 @@ export function longRestResult(state: RestState, hpMax: number): RestState {
     hpTemp: 0,
     hitDice: mapPool(state.hitDice, () => 0),
     slots: mapPool(state.slots, () => 0),
+    ...(state.counters === undefined ? {} : { counters: rechargeCounters(state.counters, 'long') }),
     ...(state.exhaustion === undefined ? {} : { exhaustion: Math.max(0, state.exhaustion - 1) }),
   };
 }
@@ -123,11 +131,17 @@ export type RestChange =
   | { kind: 'diceSpent'; die: string; n: number }
   | { kind: 'diceRecovered'; die: string; n: number }
   | { kind: 'slots'; level: number; n: number }
-  | { kind: 'exhaustion'; from: number; to: number };
+  | { kind: 'exhaustion'; from: number; to: number }
+  // `withClass`: hay que decir de qué clase es (dos "Canalizar divinidad").
+  | { kind: 'counter'; name: string; key?: string; withClass: boolean; n: number };
 
 const dieOrder = (a: string, b: string) => dieFaces(a) - dieFaces(b);
 
-export function restChanges(before: RestState, after: RestState): RestChange[] {
+export function restChanges(
+  before: RestState,
+  after: RestState,
+  classes: readonly { name: string; level: number }[] = [],
+): RestChange[] {
   const out: RestChange[] = [];
   if (before.hp !== after.hp) out.push({ kind: 'hp', from: before.hp, to: after.hp });
   for (const die of Object.keys(after.hitDice).sort(dieOrder)) {
@@ -139,6 +153,18 @@ export function restChanges(before: RestState, after: RestState): RestChange[] {
     const n = (before.slots[level]?.used ?? 0) - after.slots[level]!.used;
     if (n > 0) out.push({ kind: 'slots', level: Number(level), n });
   }
+  for (const c of after.counters ?? []) {
+    const n = (before.counters?.find((b) => b.id === c.id)?.used ?? 0) - c.used;
+    if (n <= 0) continue;
+    const key = c.key === undefined ? {} : { key: c.key };
+    out.push({
+      kind: 'counter',
+      name: c.name,
+      ...key,
+      withClass: needsClassLabel(c.key, classes),
+      n,
+    });
+  }
   const from = before.exhaustion ?? 0;
   const to = after.exhaustion ?? 0;
   if (from !== to) out.push({ kind: 'exhaustion', from, to });
@@ -146,4 +172,32 @@ export function restChanges(before: RestState, after: RestState): RestChange[] {
     out.push({ kind: 'hpTemp', lost: before.hpTemp - after.hpTemp });
   }
   return out;
+}
+
+/** Contadores que el descanso cambió. */
+const changedCounters = (before: RestState, after: RestState) =>
+  (after.counters ?? []).flatMap((a) => {
+    const b = before.counters?.find((x) => x.id === a.id);
+    return b === undefined || b.used === a.used ? [] : [{ id: a.id, from: b.used, to: a.used }];
+  });
+
+/** ¿Siguen como los dejó el descanso? Los que no cambió, o los nuevos, no cuentan. */
+export const countersUntouched = (
+  current: readonly Counter[],
+  before: RestState,
+  after: RestState,
+) =>
+  changedCounters(before, after).every((ch) => current.find((c) => c.id === ch.id)?.used === ch.to);
+
+/** Devuelve solo los gastados que el descanso cambió: nombres y totales editados se quedan. */
+export function restoreCounters(
+  current: readonly Counter[],
+  before: RestState,
+  after: RestState,
+): Counter[] {
+  const changed = changedCounters(before, after);
+  return current.map((c) => {
+    const ch = changed.find((x) => x.id === c.id);
+    return ch === undefined ? c : { ...c, used: Math.min(ch.from, c.total) };
+  });
 }

@@ -38,6 +38,7 @@ import {
   setTempHpArgs,
 } from './lib/combat/damage';
 import { endConcentrationAction, endConcentrationArgs } from './lib/combat/concentration';
+import { changeCounterAction, changeCounterArgs } from './lib/combat/counters';
 import { setReactionAction, setReactionArgs } from './lib/combat/reaction';
 import { resolvePendingAction, resolvePendingArgs, rollAction, rollArgs } from './lib/combat/rolls';
 import {
@@ -109,6 +110,8 @@ export const endConcentration = mutation({
 export const castSpell = mutation({ args: castSpellArgs, handler: castSpellAction });
 export const setReaction = mutation({ args: setReactionArgs, handler: setReactionAction });
 export const setSlotUsed = mutation({ args: setSlotUsedArgs, handler: setSlotUsedAction });
+// Usos de rasgos (§6.14).
+export const changeCounter = mutation({ args: changeCounterArgs, handler: changeCounterAction });
 export const resolvePending = mutation({ args: resolvePendingArgs, handler: resolvePendingAction });
 export const undo = mutation({ args: undoArgs, handler: undoAction });
 // Efectos de área y conjuros de salvación (§6.12).
@@ -271,6 +274,9 @@ async function masterExtras(ctx: QueryCtx, c: Doc<'combatants'>) {
     reactions: [] as { name: string; text: string }[],
     // Acciones con salvación que la app entiende (§6.12).
     saveActions: [] as SaveActionView[],
+    // Usos de rasgos de un PJ (§6.14) y sus clases, para nombrarlos.
+    counters: [] as NonNullable<Doc<'characters'>['counters']>,
+    classes: [] as Doc<'characters'>['classes'],
   };
   if (c.kind === 'monster' && c.monsterId !== undefined) {
     const m = await ctx.db.get('monsters', c.monsterId);
@@ -295,6 +301,8 @@ async function masterExtras(ctx: QueryCtx, c: Doc<'combatants'>) {
     const klass = ch.classes.map((k) => `${k.name} ${k.level}`).join(' / ');
     return {
       ...base,
+      counters: ch.counters ?? [],
+      classes: ch.classes,
       sub:
         [ch.species, klass].filter((x) => x !== undefined && x !== '').join(' · ') || 'Personaje',
       attacks: attacks
@@ -473,11 +481,14 @@ export const activeForSession = query({
   },
 });
 
-/** Registro público: solo `publicText` y `publicTextEn`, sin eventos de combatientes ocultos. */
+/**
+ * Registro público: `publicText` y `publicTextEn`, sin eventos de combatientes ocultos. A quien
+ * es `ownerUserId` se le añaden sus sucesos propios (§6.14), con la misma forma de entrada.
+ */
 export const playerLog = query({
   args: { encounterId: v.id('encounters') },
   handler: async (ctx, { encounterId }) => {
-    const { encounter } = await requireEncounterMember(ctx, encounterId);
+    const { encounter, userId } = await requireEncounterMember(ctx, encounterId);
     if (encounter.status === 'prepared') return [];
     const events = ctx.db
       .query('events')
@@ -500,7 +511,13 @@ export const playerLog = query({
     };
     for await (const e of events) {
       if (entries.length >= PLAYER_LOG_LIMIT || ++scanned > PLAYER_LOG_SCAN) break;
-      if (e.publicText === undefined || e.undoneBy !== undefined) continue;
+      const shown =
+        e.publicText !== undefined
+          ? { text: e.publicText, textEn: e.publicTextEn ?? null }
+          : e.ownerUserId === userId && e.ownerText !== undefined
+            ? { text: e.ownerText, textEn: e.ownerTextEn ?? null }
+            : null;
+      if (shown === null || e.undoneBy !== undefined) continue;
       // Un texto que nombra a varios (§6.12) deja de verse si alguno está oculto.
       const named = (e.payload as { named?: Id<'combatants'>[] }).named ?? [];
       let anyHidden = false;
@@ -509,8 +526,7 @@ export const playerLog = query({
       if (e.subjectCombatantId !== undefined && (await isHidden(e.subjectCombatantId))) continue;
       entries.push({
         version: e.version,
-        text: e.publicText,
-        textEn: e.publicTextEn ?? null,
+        ...shown,
         at: e._creationTime,
       });
     }

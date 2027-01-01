@@ -47,9 +47,27 @@ export const pendingValidator = v.union(
   }),
 );
 
+export const rechargeValidator = v.union(
+  v.literal('shortOne'),
+  v.literal('short'),
+  v.literal('long'),
+  v.literal('manual'),
+);
+
+// §6.14: un rasgo con usos limitados.
+export const counterValidator = v.object({
+  id: v.string(),
+  name: v.string(),
+  key: v.optional(v.string()),
+  total: v.number(),
+  used: v.number(),
+  recharge: rechargeValidator,
+});
+
 // §6.13: lo que un descanso puede cambiar de una hoja (antes y después, para deshacer).
 const usePool = v.record(v.string(), v.object({ total: v.number(), used: v.number() }));
 const restState = v.object({
+  counters: v.optional(v.array(counterValidator)),
   hp: v.number(),
   hpTemp: v.number(),
   hitDice: usePool,
@@ -133,6 +151,8 @@ export default defineSchema({
     editorStep: v.number(),
     // §6.13: nivel de Cansancio (0 a 6) que pasa de un combate a otro.
     exhaustion: v.optional(v.number()),
+    // §6.14: los personajes anteriores no lo tienen.
+    counters: v.optional(v.array(counterValidator)),
   }).index('by_owner', ['ownerId']),
 
   characterAttacks: defineTable({
@@ -426,6 +446,10 @@ export default defineSchema({
     // §9.3: el mismo suceso en inglés. Faltan en los eventos anteriores.
     publicTextEn: v.optional(v.string()),
     privateTextEn: v.optional(v.string()),
+    // §6.14: lo que lee en su registro, además del Master, el dueño de una hoja y nadie más.
+    ownerUserId: v.optional(v.id('users')),
+    ownerText: v.optional(v.string()),
+    ownerTextEn: v.optional(v.string()),
     inverse: v.any(),
     undoneBy: v.optional(v.id('events')),
     version: v.number(),

@@ -4,6 +4,7 @@ import { LIMITS } from '../../../rules/sheet';
 import ui from '../../../ui/ui.module.css';
 import styles from '../personajes.module.css';
 import { StepShell, type CharacterDoc } from '../shared';
+import { Contadores } from './Contadores';
 
 type Props = {
   character: CharacterDoc;
@@ -34,6 +35,7 @@ export function Rasgos({ character, onSave, onBack }: Props) {
           {text.length} / {LIMITS.featuresMax}
         </span>
       </label>
+      <Contadores character={character} />
     </StepShell>
   );
 }

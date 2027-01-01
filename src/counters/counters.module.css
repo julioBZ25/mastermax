@@ -1,0 +1,116 @@
+/* Contadores de rasgos (DISENO §10.3). Sin desbordar a 360 px; toques de 44 px. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.left {
+  color: var(--text-2);
+}
+
+.pips {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pips i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--bronze-hi);
+  border-radius: 50%;
+}
+
+/* Lleno = queda; hueco = gastado. Se distinguen por la forma, no solo por el color. */
+.full {
+  background: var(--bronze-hi);
+}
+
+.empty {
+  background: transparent;
+  opacity: 0.6;
+}
+
+.recharge {
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.actions,
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.use {
+  border-color: var(--bronze);
+  color: var(--bronze-hi);
+}
+
+.back {
+  background: transparent;
+}
+
+.number {
+  width: 96px;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.notice p {
+  flex: 1 1 180px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* En la ficha, el texto de los rasgos va justo debajo. */
+.section + p {
+  margin-top: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-name);
+  color: var(--text);
+}

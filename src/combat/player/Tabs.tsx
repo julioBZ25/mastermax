@@ -1,9 +1,11 @@
 import { useMutation } from 'convex/react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { api } from '../../../convex/_generated/api';
 import { ABILITIES, levelName } from '../../content/catalog';
 import { castingTimeLabel } from '../../content/phrases/catalog';
 import { damageTypeName, useCombatPhrases } from '../../content/phrases/combat';
+import { useCounterPhrases } from '../../content/phrases/counters';
+import { CounterList } from '../../counters/CounterList';
 import { byPrimary, termsFor, useTerms } from '../../content/terms';
 import {
   SKILLS,
@@ -29,7 +31,7 @@ import { attackIcon } from '../model';
 import { HelpLabels, WithHelp } from '../../ui/Glossary';
 import { DualName } from '../../ui/DualName';
 import { combatantNames, inLang } from '../names';
-import { useGameAction } from '../useGameAction';
+import { errorText, useGameAction } from '../useGameAction';
 import {
   monsterStatus,
   spellIcon,
@@ -403,12 +405,33 @@ export function TableTab({
 export function SheetTab({ me, sheet, blocked, openDice }: TabProps) {
   const t = useTerms();
   const p = useCombatPhrases();
+  const counterP = useCounterPhrases();
+  const changeCounter = useMutation(api.combat.changeCounter);
+  const toast = useToast();
+  const onCounterError = useCallback((e: unknown) => toast(errorText(e, p)), [toast, p]);
   if (sheet === undefined) return <Loading />;
   const actor = { id: me._id, name: me.name };
+  const counters = sheet.counters ?? [];
   const pb = proficiencyBonus(sheet.level);
   return (
     <div className={styles.stack}>
       <Blocked blocked={blocked} />
+      {counters.length > 0 ? (
+        <section aria-labelledby="h-usos">
+          <h3 id="h-usos" className={styles.h4}>
+            {counterP.title}
+          </h3>
+          <CounterList
+            counters={counters}
+            classes={sheet.classes}
+            disabled={blocked}
+            onError={onCounterError}
+            onChange={(counterId, delta) =>
+              changeCounter({ combatantId: me._id, counterId, delta })
+            }
+          />
+        </section>
+      ) : null}
       <section aria-label={p.abilities}>
         <HelpLabels items={[['modifier', p.abilities]]} />
         <div className={styles.abilities}>

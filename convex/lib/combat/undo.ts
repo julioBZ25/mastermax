@@ -44,8 +44,22 @@ export async function undoAction(ctx: MutationCtx, args: ObjectType<typeof undoA
   }
 
   // Se revierten los cambios en orden inverso; los documentos que ya no existen se ignoran.
+  let counterGone = false;
   for (const change of revertOrder(last.inverse)) {
-    if (change.op === 'patch') {
+    if (change.op === 'counter') {
+      const id = change.id as Id<'characters'>;
+      const character = await ctx.db.get('characters', id);
+      const counter = character?.counters?.find((c) => c.id === change.counterId);
+      // Quitado de la hoja desde entonces: no hay nada que devolver, y se dice.
+      if (character === null || counter === undefined) {
+        counterGone = true;
+        continue;
+      }
+      const used = Math.min(Math.max(counter.used - change.delta, 0), counter.total);
+      await ctx.db.patch('characters', id, {
+        counters: character.counters!.map((c) => (c.id === counter.id ? { ...c, used } : c)),
+      });
+    } else if (change.op === 'patch') {
       const table = change.table as 'combatants';
       const id = change.id as Id<'combatants'>;
       if ((await ctx.db.get(table, id)) !== null) {
@@ -65,6 +79,12 @@ export async function undoAction(ctx: MutationCtx, args: ObjectType<typeof undoA
   }
   const player = actor.isMaster ? null : await displayNameOf(ctx, actor.userId);
   const who = bi(player ?? 'el Master', player ?? 'the Master');
+  const note = counterGone
+    ? bi(
+        ' (el contador ya no está en la hoja: no cambia)',
+        ' (the counter is no longer on the sheet: nothing changes)',
+      )
+    : bi('', '');
   const undoId = await logEvent(ctx, fresh, actor.userId, {
     type: 'undo',
     subjectCombatantId: last.subjectCombatantId,
@@ -78,10 +98,16 @@ export async function undoAction(ctx: MutationCtx, args: ObjectType<typeof undoA
       last.privateTextEn === undefined
         ? { es: `Deshecho por ${who.es}: ${last.privateText}`, en: null }
         : bi(
-            `Deshecho por ${who.es}: ${last.privateText}`,
-            `Undone by ${who.en}: ${last.privateTextEn}`,
+            `Deshecho por ${who.es}: ${last.privateText}${note.es}`,
+            `Undone by ${who.en}: ${last.privateTextEn}${note.en}`,
           ),
   });
   await ctx.db.patch('events', last._id, { undoneBy: undoId });
-  return { undone: true as const, eventId: undoId, undoneEventId: last._id, type: last.type };
+  return {
+    undone: true as const,
+    eventId: undoId,
+    undoneEventId: last._id,
+    type: last.type,
+    ...(counterGone ? { counterGone } : {}),
+  };
 }

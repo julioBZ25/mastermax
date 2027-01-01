@@ -169,6 +169,14 @@ Top to bottom:
 - Result: one line per thing recovered; nothing recovered is said plainly ("No recuperaste nada: ya estabas al máximo.").
 - 360px without horizontal scroll, 44px targets, projected values also in words for screen readers.
 
+### 10.3 Feature counters (§6.14 of the spec)
+- One row per counter: name, "2 de 3" in words, pips when the total is 6 or less (filled = left), recharge mode in text-3, and the buttons "Usar" (primary outline) and "Devolver" (quiet, disabled when nothing is spent). With a total over 10, "Usar" opens a small number input; no pips.
+- Nothing left: the row reads "Sin usos" and "Usar" is disabled. State is never told by colour alone.
+- **Combat, tab "Hoja":** section "Usos de rasgos", FIRST in the tab, above abilities. **Sheet:** above the traits text. Hidden when there are none (the sheet shows one line pointing to the editor, owner only).
+- **Editor, step 7:** under the text, "Contadores": current ones as rows (edit, remove), then "Sugeridos para tu personaje" with "Añadir" per row and "Añadir todos", then "Añadir otro" which opens the form.
+- Level notice: one line with "Actualizar", same look as other hints.
+- 360px without horizontal scroll, 44px targets.
+
 ## 11. Page chrome
 Header small: "MasterMax" (Marcellus 30px) + one line in text-2: "Prototipo: pantalla del Master y celular del jugador, conectados en vivo." + "Datos de ejemplo" (13px text-3). No hero illustration, no big die. Device labels above each device in 13px text-3. Layout: Master left, phone right (400px); stacked under 1000px.
 

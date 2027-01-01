@@ -47,6 +47,17 @@ export class CombatTx {
     return id as Id<T>;
   }
 
+  /** Gasta o devuelve usos de un rasgo (§6.14). */
+  async counter(
+    character: Doc<'characters'>,
+    counterId: string,
+    delta: number,
+    counters: NonNullable<Doc<'characters'>['counters']>,
+  ): Promise<void> {
+    this.changes.push({ op: 'counter', table: 'characters', id: character._id, counterId, delta });
+    await this.ctx.db.patch('characters', character._id, { counters });
+  }
+
   /** Escribe el evento de la acción (con su inverso) y sube la versión. */
   async log(event: {
     type: string;
@@ -54,6 +65,7 @@ export class CombatTx {
     payload?: unknown;
     publicText?: Bi;
     privateText: Bi;
+    owner?: { userId: Id<'users'>; text: Bi };
   }): Promise<Id<'events'>> {
     const inverse: Inverse = { v: 1, changes: this.changes };
     return await logEvent(this.ctx, this.encounter, this.userId, { ...event, inverse });

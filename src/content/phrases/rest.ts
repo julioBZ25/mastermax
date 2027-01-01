@@ -45,6 +45,7 @@ const es = {
   previewSlots: (level: number, n: number) =>
     `Recuperas ${plural(n, 'espacio', 'espacios')} de conjuro de nivel ${level}`,
   previewExhaustion: (from: number, to: number) => `Cansancio: de ${from} a ${to}`,
+  previewUses: (name: string, n: number) => `Recuperas ${plural(n, 'uso', 'usos')} de ${name}`,
   // Pie
   ready: 'Listo',
   waiting: 'Listo. Esperando al Master…',
@@ -78,6 +79,8 @@ const es = {
     `Recuperaste ${plural(n, 'espacio', 'espacios')} de conjuro de nivel ${level}.`,
   gotSlotsOther: (level: number, n: number) =>
     `Recuperó ${plural(n, 'espacio', 'espacios')} de conjuro de nivel ${level}.`,
+  gotUses: (name: string, n: number) => `Recuperaste ${plural(n, 'uso', 'usos')} de ${name}.`,
+  gotUsesOther: (name: string, n: number) => `Recuperó ${plural(n, 'uso', 'usos')} de ${name}.`,
   exhaustion: (from: number, to: number) => `Tu Cansancio bajó de ${from} a ${to}.`,
   exhaustionOther: (from: number, to: number) => `Su Cansancio bajó de ${from} a ${to}.`,
 };
@@ -117,6 +120,7 @@ const en: typeof es = {
   previewSlots: (level, n) =>
     `You regain ${plural(n, 'spell slot', 'spell slots')} of level ${level}`,
   previewExhaustion: (from, to) => `Exhaustion: from ${from} to ${to}`,
+  previewUses: (name, n) => `You regain ${plural(n, 'use', 'uses')} of ${name}`,
   ready: 'Ready',
   waiting: 'Ready. Waiting for the Master…',
   change: 'Change',
@@ -144,6 +148,8 @@ const en: typeof es = {
     `You regained ${plural(n, 'spell slot', 'spell slots')} of level ${level}.`,
   gotSlotsOther: (level, n) =>
     `Regained ${plural(n, 'spell slot', 'spell slots')} of level ${level}.`,
+  gotUses: (name, n) => `You regained ${plural(n, 'use', 'uses')} of ${name}.`,
+  gotUsesOther: (name, n) => `Regained ${plural(n, 'use', 'uses')} of ${name}.`,
   exhaustion: (from, to) => `Your Exhaustion went down from ${from} to ${to}.`,
   exhaustionOther: (from, to) => `Exhaustion went down from ${from} to ${to}.`,
 };

@@ -10,7 +10,9 @@ export type FieldsBefore = { set: Record<string, unknown>; unset: string[] };
 
 export type Change =
   | { op: 'patch'; table: string; id: string; before: FieldsBefore }
-  | { op: 'insert'; table: string; id: string };
+  | { op: 'insert'; table: string; id: string }
+  // §6.14: usos de un rasgo. Se revierte la diferencia, sin pisar ediciones de la hoja.
+  | { op: 'counter'; table: 'characters'; id: string; counterId: string; delta: number };
 
 export type Inverse = { v: 1; changes: Change[] };
 

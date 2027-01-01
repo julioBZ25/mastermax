@@ -13,6 +13,8 @@ import {
   canStabilize,
   capPact,
   conModifier,
+  countersUntouched,
+  restoreCounters,
   dieFaces,
   diceLeft,
   healingPerDie,
@@ -87,7 +89,11 @@ const stateOf = (c: Doc<'characters'>): RestState => ({
   hitDice: c.hitDice,
   slots: c.slots,
   ...(c.exhaustion === undefined ? {} : { exhaustion: c.exhaustion }),
+  ...(c.counters?.length ? { counters: c.counters } : {}),
 });
+
+/** El resto de la hoja: `sameValue` ignora los campos `undefined`. */
+const withoutCounters = (s: RestState): RestState => ({ ...s, counters: undefined });
 
 /** El descanso abierto y MI fila en él. El Master no tiene fila: no gasta por nadie. */
 async function myOpenRest(ctx: MutationCtx, restId: Id<'rests'>) {
@@ -297,11 +303,24 @@ export const undoLast = mutation({
       if (sameValue(p.before, p.after)) continue;
       const c = await characterIn(ctx, linked, p.characterId);
       if (c === null) continue;
-      if (!sameValue(stateOf(c), p.after)) {
+      // Los contadores se comparan y devuelven aparte: solo los que el descanso cambió (§6.14).
+      const current = c.counters ?? [];
+      if (
+        !sameValue(withoutCounters(stateOf(c)), withoutCounters(p.after)) ||
+        !countersUntouched(current, p.before, p.after)
+      ) {
         skipped.push(c.name);
         continue;
       }
-      await ctx.db.patch('characters', c._id, { ...p.before, exhaustion: p.before.exhaustion });
+      const before = withoutCounters(p.before);
+      await ctx.db.patch('characters', c._id, {
+        ...before,
+        counters:
+          p.before.counters === undefined
+            ? c.counters
+            : restoreCounters(current, p.before, p.after),
+        exhaustion: before.exhaustion,
+      });
     }
     await ctx.db.patch('rests', rest._id, { undone: true });
     return { skipped };
@@ -372,8 +391,15 @@ async function participantView(
               chosen: Math.min(p.pact?.[level] ?? 0, s.used),
             }))
         : [],
-    // Descanso largo: lo que va a recuperar.
-    preview: kind === 'long' ? restChanges(state, longRestResult(state, c.hpMax)) : [],
+    // Descanso largo: lo que va a recuperar. En el corto, solo los usos de rasgos (§6.14).
+    preview:
+      kind === 'long'
+        ? restChanges(state, longRestResult(state, c.hpMax), c.classes)
+        : restChanges(
+            state,
+            shortRestResult(state, { hpMax: c.hpMax, classes: c.classes, spent: [] }),
+            c.classes,
+          ).filter((change) => change.kind === 'counter'),
   };
 }
 
@@ -383,7 +409,7 @@ function resultView(p: Participant, c: Doc<'characters'>) {
     name: c.name,
     skipped: p.skipped === true,
     atMax: done && p.after!.hp >= (p.hpMax ?? c.hpMax),
-    changes: done ? restChanges(p.before!, p.after!) : [],
+    changes: done ? restChanges(p.before!, p.after!, c.classes) : [],
   };
 }
 

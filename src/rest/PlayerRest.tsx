@@ -1,10 +1,12 @@
 import { useMutation } from 'convex/react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { api } from '../../convex/_generated/api';
+import { counterName } from '../../convex/rules/counters';
 import { useMarkGameScreen } from '../content/gameScreen';
 import { useCharacterPhrases } from '../content/phrases/characters';
+import { useCounterPhrases } from '../content/phrases/counters';
 import { useRestPhrases, type RestPhrases } from '../content/phrases/rest';
-import { useTerms } from '../content/terms';
+import { useTerms, type TermsLang } from '../content/terms';
 import { errorMessage } from '../pages/personajes/shared';
 import { Token } from '../tokens/Token';
 import ui from '../ui/ui.module.css';
@@ -21,7 +23,7 @@ const faces = (die: string) => Number(die.slice(1));
 
 const signed = (mod: number) => (mod === 0 ? '' : mod > 0 ? ` + ${mod}` : ` − ${-mod}`);
 
-function previewLine(c: RestChange, p: RestPhrases): string | null {
+function previewLine(c: RestChange, p: RestPhrases, lang: TermsLang): string | null {
   switch (c.kind) {
     case 'hp':
       return p.previewHp(c.from, c.to);
@@ -33,6 +35,8 @@ function previewLine(c: RestChange, p: RestPhrases): string | null {
       return p.previewSlots(c.level, c.n);
     case 'exhaustion':
       return p.previewExhaustion(c.from, c.to);
+    case 'counter':
+      return p.previewUses(counterName(c, lang, c.withClass), c.n);
     case 'diceSpent':
       return null;
   }
@@ -130,6 +134,7 @@ export function PlayerRest({ rest }: PlayerRestProps) {
             <>
               <HitDice me={me} busy={busy} onSpend={spend} />
               <Pact me={me} busy={busy} onChoose={choosePact} />
+              <AlsoRegain me={me} />
             </>
           ) : (
             <LongPreview me={me} />
@@ -382,7 +387,8 @@ function Pact({
 
 function LongPreview({ me }: { me: Me }) {
   const p = useRestPhrases();
-  const lines = me.preview.map((c) => previewLine(c, p)).filter((l) => l !== null);
+  const { lang } = useTerms();
+  const lines = me.preview.map((c) => previewLine(c, p, lang)).filter((l) => l !== null);
   return (
     <div className={styles.section} role="group" aria-label={p.willRecover}>
       <h3 className={styles.subtitle}>{p.willRecover}</h3>
@@ -390,13 +396,35 @@ function LongPreview({ me }: { me: Me }) {
         <p className={ui.text}>{p.nothingToRecover}</p>
       ) : (
         <ul className={styles.list}>
-          {lines.map((line) => (
-            <li key={line} className={styles.row}>
+          {lines.map((line, i) => (
+            <li key={i} className={styles.row}>
               {line}
             </li>
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Descanso corto: los usos de rasgos que vuelven al terminar (§6.14). */
+function AlsoRegain({ me }: { me: Me }) {
+  const p = useCounterPhrases();
+  const { lang } = useTerms();
+  const lines = me.preview.flatMap((c) =>
+    c.kind === 'counter' ? [`${p.uses(c.n)}: ${counterName(c, lang, c.withClass)}`] : [],
+  );
+  if (lines.length === 0) return null;
+  return (
+    <div className={styles.section} role="group" aria-label={p.alsoRegain}>
+      <h3 className={styles.subtitle}>{p.alsoRegain}</h3>
+      <ul className={styles.list}>
+        {lines.map((line, i) => (
+          <li key={i} className={styles.row}>
+            {line}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

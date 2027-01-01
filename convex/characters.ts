@@ -19,11 +19,13 @@ import {
   validateSpellAbility,
   validateSpecies,
 } from './lib/character';
+import { inActiveCombat, MSG_COUNTER_COMBAT, spendOrReturn } from './lib/counters';
 import { purgeCharacterData } from './lib/purge';
 import { assertValidUploadedToken, resolveToken } from './lib/tokens';
+import { buildCounters } from './rules/counters';
 import { LIMITS } from './rules/sheet';
 import { isHeroKey, isSwatchKey } from './rules/tokens';
-import { tokenValidator } from './schema';
+import { rechargeValidator, tokenValidator } from './schema';
 
 /**
  * Personajes (ESPECIFICACION §4.2, §11). El editor guarda por pasos: el
@@ -213,6 +215,44 @@ export const saveStep = mutation({
 
     patch.editorStep = Math.max(character.editorStep, Math.min(data.step + 1, 8));
     await ctx.db.patch('characters', characterId, patch);
+  },
+});
+
+/** La lista de contadores del editor (§6.14). Los gastados se conservan aquí, no se reciben. */
+export const saveCounters = mutation({
+  args: {
+    characterId: v.id('characters'),
+    counters: v.array(
+      v.object({
+        id: v.optional(v.string()),
+        name: v.string(),
+        key: v.optional(v.string()),
+        total: v.number(),
+        recharge: rechargeValidator,
+      }),
+    ),
+  },
+  handler: async (ctx, { characterId, counters }) => {
+    const { character } = await requireCharacterOwner(ctx, characterId);
+    const built = buildCounters(counters, character.counters ?? [], () =>
+      Math.random().toString(36).slice(2, 10),
+    );
+    if (!built.ok) return fail(built.error);
+    // Sin contadores, el campo no existe.
+    await ctx.db.patch('characters', characterId, {
+      counters: built.counters.length === 0 ? undefined : built.counters,
+    });
+  },
+});
+
+/** Gastar (`delta` > 0) o devolver (`delta` < 0) fuera de combate: solo el dueño. */
+export const changeCounter = mutation({
+  args: { characterId: v.id('characters'), counterId: v.string(), delta: v.number() },
+  handler: async (ctx, { characterId, counterId, delta }) => {
+    const { character } = await requireCharacterOwner(ctx, characterId);
+    if (await inActiveCombat(ctx, characterId)) return fail(MSG_COUNTER_COMBAT);
+    const { counters } = spendOrReturn(character, counterId, delta);
+    await ctx.db.patch('characters', characterId, { counters });
   },
 });
 
@@ -437,6 +477,9 @@ export const get = query({
       status: c.status,
       editorStep: c.editorStep,
       exhaustion: c.exhaustion ?? 0,
+      counters: c.counters ?? [],
+      // Con un combate activo, los usos se gastan desde el combate (§6.14).
+      inCombat: await inActiveCombat(ctx, characterId),
       token: await resolveToken(ctx, c.token),
       attacks: attacks
         .sort((a, b) => a.sort - b.sort)

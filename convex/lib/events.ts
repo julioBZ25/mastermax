@@ -20,6 +20,8 @@ export async function logEvent(
     publicText?: Bi;
     privateText: Bi | { es: string; en: null };
     inverse?: unknown;
+    /** Solo lo lee este usuario en su registro (§6.14). */
+    owner?: { userId: Id<'users'>; text: Bi };
   },
 ): Promise<Id<'events'>> {
   const version = encounter.version + 1;
@@ -35,6 +37,9 @@ export async function logEvent(
     privateText: event.privateText.es,
     publicTextEn: event.publicText?.en,
     privateTextEn: event.privateText.en ?? undefined,
+    ownerUserId: event.owner?.userId,
+    ownerText: event.owner?.text.es,
+    ownerTextEn: event.owner?.text.en,
     inverse: event.inverse ?? {},
     version,
     round: encounter.round,

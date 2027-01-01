@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { useCharacterPhrases } from '../../content/phrases/characters';
+import { SheetCounters } from '../../counters/SheetCounters';
 import { byPrimary, useTerms } from '../../content/terms';
 import {
   ABILITY_KEYS,
@@ -298,6 +299,7 @@ export function Ficha() {
             <h2 id="f-ras" className={ui.sectionTitle}>
               {t.traitsTitle}
             </h2>
+            <SheetCounters character={c} />
             <p className={styles.prose}>{toFeet(c.features, t.lang) || p.noTraits}</p>
             {hitDice.length > 0 ? (
               <p className={ui.meta} style={{ marginTop: 'var(--space-3)' }}>

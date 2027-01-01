@@ -95,6 +95,21 @@ async function purgeCombatantData(
       }
     }
   }
+  // §6.14: los sucesos que solo leía su dueño dejan de apuntar a él.
+  const events = await db
+    .query('events')
+    .withIndex('by_subject', (q) => q.eq('subjectCombatantId', combatant._id))
+    .collect();
+  for (const event of events) {
+    if (event.ownerUserId === undefined) continue;
+    if (b.left <= 0) return false;
+    await db.patch('events', event._id, {
+      ownerUserId: undefined,
+      ownerText: undefined,
+      ownerTextEn: undefined,
+    });
+    b.left -= 1;
+  }
   // Si era el combatiente en turno, el encuentro se queda sin turno actual.
   const encounter = await db.get('encounters', combatant.encounterId);
   if (encounter?.currentCombatantId === combatant._id) {
