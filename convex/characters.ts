@@ -436,6 +436,7 @@ export const get = query({
       features: c.features,
       status: c.status,
       editorStep: c.editorStep,
+      exhaustion: c.exhaustion ?? 0,
       token: await resolveToken(ctx, c.token),
       attacks: attacks
         .sort((a, b) => a.sort - b.sort)

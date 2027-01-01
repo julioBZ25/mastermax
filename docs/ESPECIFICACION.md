@@ -228,8 +228,7 @@ Base: SRD 5.2.1 (reglas de 2024). Toda regla automática debe poder **anularse a
 - **Espacios de conjuro** por nivel:
   - Lanzar un hechizo gasta un espacio de su nivel. Se puede **lanzar a nivel superior** eligiendo el espacio, y entonces el daño usa la escala que se indique en el conjuro.
   - Los trucos no gastan espacios.
-- **Descanso corto** (fase 2): gastar dados de golpe (tirada + mod. CON) y recuperar los recursos marcados como "descanso corto".
-- **Descanso largo** (fase 2): PV al máximo, recuperar la mitad de los dados de golpe, todos los espacios y los recursos de "descanso largo". Reduce Cansancio en 1.
+- Los descansos recuperan vida, dados de golpe y espacios (§6.13).
 
 ### 6.9 Deshacer
 - Cada evento guarda su **inverso**. Deshacer aplica el inverso y registra "deshecho por X".
@@ -327,6 +326,38 @@ Una sola mecánica para todo lo que hace daño y permite una salvación: conjuro
 - **Información oculta (§7):** un jugador ve, de los monstruos visibles, solo "Supera" o "Falla": nunca el dado, el bono ni el total. Los afectados ocultos no existen para él, ni en la cuenta de los que faltan. El nombre de la acción de un monstruo y su daño solo los ve el Master. El registro público sigue las mismas reglas.
 - **Acciones de monstruo:** se leen de su texto ("Tirada de salvación de Destreza: CD 18… Fallo: 54 (12d8) de daño de ácido. Éxito: la mitad del daño.") y salen junto a sus ataques, con la CD y los dados. Si no se entienden, no salen: el Master las resuelve a mano. Se usa solo el primer daño del texto.
 - **Fuera de esta mecánica:** el área en sí (la decide la mesa), los estados que causa el conjuro (los pone el Master), los conjuros sin salvación como Proyectil mágico y el daño que se repite en turnos posteriores.
+
+### 6.13 Descansos
+Fuente: SRD 5.2.1. Se hacen en la sesión, **fuera de combate**. Los anuncia el Master; cada jugador resuelve el suyo en su dispositivo.
+
+**Flujo**
+1. En el lobby, el Master toca "Descanso corto" o "Descanso largo" y marca quién descansa. Salen marcados todos los personajes de la sesión que pueden.
+2. Mientras está abierto, la pantalla del descanso sustituye al lobby para el Master y los participantes; quien no descansa sigue en el lobby. Es una **pantalla del juego** (§9.3: en el idioma elegido, sin mezclas) y se reconstruye entera desde el servidor al recargar.
+3. El jugador toca "Listo" (y puede volver atrás mientras siga abierto). El Master ve a cada uno: PV, qué gastó y si está listo. Un jugador ve lo suyo y, de los demás, solo el nombre y si están listos.
+4. El Master toca "Terminar descanso"; si falta alguien, confirma: cuenta lo que ya haya hecho. **Nada cambia en las hojas hasta ese momento.**
+5. Cada uno ve lo que recuperó, hasta que toca "Seguir".
+
+**Descanso corto**
+- El jugador gasta dados de golpe **de uno en uno**: tira el dado (app o físico) y suma su modificador de Constitución, con un mínimo de 1 PV por dado. Decide si gasta otro después de ver cada resultado. Un dado tirado no se repite.
+- No puede gastar más dados de los que le quedan, ni seguir cuando ya llegaría a sus PV máximos.
+- **Brujo** (única clase): recupera todos sus espacios. **Brujo con otra clase:** la app no distingue sus espacios de pacto; el jugador dice cuántos recupera de cada nivel, hasta los gastados.
+
+**Descanso largo:** PV al máximo, **todos** los dados de golpe y todos los espacios; Cansancio baja 1; los PV temporales se pierden. No hay nada que tirar.
+
+**Quién puede descansar:** hace falta al menos 1 PV.
+- **A 0 PV:** el Master tiene "Dejar con 1 PV" (una criatura estable recupera 1 PV tras 1d4 horas). Es el único cambio que se aplica al momento, y reinicia las salvaciones contra muerte. Después ya puede descansar.
+- **Muerto** (tres fallos): no descansa y no tiene ese botón.
+
+**Interrumpir y deshacer**
+- El Master puede interrumpirlo: nadie recupera ni gasta nada. Empezar un combate o cerrar la sesión también lo interrumpe.
+- No se puede anunciar con un combate activo ni con otro descanso abierto en la sesión.
+- **Deshacer el último descanso terminado:** solo el Master, hasta que empiece otro descanso o un combate. Devuelve los valores anteriores de cada personaje. Si la hoja de alguien cambió después, a ese no se le toca y se dice quién es.
+- **Reabrir un combate:** no se puede deshacer "Terminar combate" si después hubo un descanso terminado. Primero hay que deshacer el descanso; si ya no se puede, el combate no se reabre.
+- Quien sale de la sesión con un descanso abierto sigue en él: cuenta lo que ya hizo.
+
+**Cansancio:** se guarda en el personaje (`exhaustion`, 0 a 6) al terminar el combate, entra con él como estado en el siguiente y se ve en su hoja.
+
+**Lo que no hace la app:** contar las 16 horas entre descansos largos, la vigilancia o la duración, y recargar rasgos escritos como texto: lo decide la mesa.
 
 ---
 
@@ -558,7 +589,7 @@ Incluye:
 
 ### Fase 2: "toda la sesión"
 - Inventario y botín: el Master crea objetos y los reparte; el jugador ve su inventario.
-- Descansos corto y largo, recursos por descanso y Cansancio.
+- Descansos corto y largo, con Cansancio (§6.13, hecho). Contadores de rasgos por descanso: pendiente.
 - Asistente de creación de personaje con especies y clases del SRD.
 - Pantalla compartida.
 - Contenido propio compartido con la campaña.

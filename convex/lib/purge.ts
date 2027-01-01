@@ -1,5 +1,6 @@
 import type { Doc, Id, TableNames } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
+import { removeFromRests } from './rests';
 import { releaseMonsterTokenFile } from './tokenFiles';
 
 /**
@@ -118,6 +119,12 @@ export async function purgeCharacterData(
   character: Doc<'characters'>,
 ): Promise<boolean> {
   const db = ctx.db;
+  // Antes de soltar los vínculos, que son el camino hasta los descansos.
+  const links = await db
+    .query('campaignCharacters')
+    .withIndex('by_character', (q) => q.eq('characterId', character._id))
+    .take(50);
+  for (const link of links) await removeFromRests(ctx, link.campaignId, character._id);
   const steps: (() => Promise<boolean>)[] = [
     () =>
       drain(ctx, b, 'characterAttacks', (n) =>
@@ -238,13 +245,19 @@ export async function purgeCampaignData(
             .query('sessions')
             .withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
             .take(n),
-        (session) =>
-          drain(ctx, b, 'sessionPlayers', (n) =>
+        async (session) =>
+          (await drain(ctx, b, 'sessionPlayers', (n) =>
             db
               .query('sessionPlayers')
               .withIndex('by_session', (q) => q.eq('sessionId', session._id))
               .take(n),
-          ),
+          )) &&
+          (await drain(ctx, b, 'rests', (n) =>
+            db
+              .query('rests')
+              .withIndex('by_session', (q) => q.eq('sessionId', session._id))
+              .take(n),
+          )),
       ),
     () =>
       drain(ctx, b, 'campaignMembers', (n) =>

@@ -1,7 +1,7 @@
 import { v, type ObjectType } from 'convex/values';
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
-import { clearsAtEndOfCombat } from '../../rules/conditions';
+import { EXHAUSTION_KEY, clearsAtEndOfCombat } from '../../rules/conditions';
 import { rollD20 } from '../../rules/dice';
 import { PRESENCE_WINDOW_MS } from '../../rules/codes';
 import {
@@ -14,8 +14,10 @@ import { firstInOrder } from '../../rules/turns';
 import { MSG, fail } from '../access';
 import { MAX_COMBATANTS_PER_ENCOUNTER } from '../limits';
 import { pcSnapshot, snapshotFor } from '../combatants';
+import { closeRestsForCombat } from '../rests';
 import { combatantNameEn } from '../monster';
 import {
+  activeConditions,
   allActiveConditions,
   combatantsOf,
   loadActor,
@@ -55,6 +57,28 @@ async function clearOverrides(tx: CombatTx, all: readonly Combatant[]) {
     if (c.sortOverride !== undefined)
       await tx.patch('combatants', c._id, { sortOverride: undefined });
   }
+}
+
+/** §6.13: el Cansancio guardado en la hoja entra como estado sin duración, sin duplicarlo. */
+async function enterExhaustion(
+  tx: CombatTx,
+  combatantId: Id<'combatants'>,
+  level: number | undefined,
+) {
+  if (level === undefined || level < 1) return;
+  const existing = (await activeConditions(tx.ctx, combatantId)).find(
+    (c) => c.conditionKey === EXHAUSTION_KEY,
+  );
+  if (existing !== undefined) {
+    await tx.patch('combatantConditions', existing._id, { level, duration: { kind: 'none' } });
+    return;
+  }
+  await tx.insert('combatantConditions', {
+    combatantId,
+    conditionKey: EXHAUSTION_KEY,
+    level,
+    duration: { kind: 'none' },
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -167,6 +191,15 @@ export async function startCombatAction(
       token: snap.token,
     });
   }
+
+  // También los PJ preparados que no se eligieron: combaten con el Cansancio de su hoja.
+  for (const c of await combatantsOf(ctx, encounter._id)) {
+    if (c.kind !== 'pc' || c.characterId === undefined) continue;
+    const ch = await ctx.db.get('characters', c.characterId);
+    await enterExhaustion(tx, c._id, ch?.exhaustion);
+  }
+  // §6.13: empezar un combate interrumpe el descanso. No forma parte del inverso.
+  await closeRestsForCombat(ctx, encounter.campaignId, session._id);
 
   // Los monstruos tiran solos.
   const rolled: Bi[] = [];
@@ -425,6 +458,10 @@ export async function addCombatantAction(
     deathSaves: base.deathSaves ?? { successes: 0, failures: 0 },
     token: base.token,
   });
+  if (args.kind === 'pc' && args.characterId !== undefined) {
+    const ch = await ctx.db.get('characters', args.characterId);
+    await enterExhaustion(tx, id, ch?.exhaustion);
+  }
   // Si el Master fijó un orden a mano, el recién llegado entra según su total y se reasigna el orden.
   if (existing.some((c) => c.sortOverride !== undefined)) {
     const created = (await ctx.db.get('combatants', id))!;
@@ -567,7 +604,8 @@ export async function endCombatAction(ctx: MutationCtx, args: ObjectType<typeof 
   const all = await combatantsOf(ctx, args.encounterId);
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   // Se quitan los estados con duración (rondas, turnos o salvación), las tiradas pendientes y la concentración.
-  for (const cond of await allActiveConditions(ctx, all)) {
+  const conditions = await allActiveConditions(ctx, all);
+  for (const cond of conditions) {
     if (clearsAtEndOfCombat(cond.duration)) await removeCondition(tx, cond);
   }
   let saved = 0;
@@ -577,10 +615,18 @@ export async function endCombatAction(ctx: MutationCtx, args: ObjectType<typeof 
     if (c.kind === 'pc' && c.characterId !== undefined) {
       const ch = await ctx.db.get('characters', c.characterId);
       if (ch !== null) {
+        const exhaustion = conditions.find(
+          (x) =>
+            x.combatantId === c._id &&
+            x.conditionKey === EXHAUSTION_KEY &&
+            !clearsAtEndOfCombat(x.duration),
+        );
         await tx.patch('characters', ch._id, {
           hp: c.hp,
           hpTemp: c.hpTemp,
-          deathSaves: c.deathSaves,
+          // §6.13: "muerto" se reconoce por los tres fallos, también tras una muerte instantánea.
+          deathSaves: c.dead === true ? { ...c.deathSaves, failures: 3 } : c.deathSaves,
+          exhaustion: exhaustion === undefined ? 0 : (exhaustion.level ?? 1),
         });
         saved++;
       }

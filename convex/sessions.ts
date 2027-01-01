@@ -10,6 +10,7 @@ import {
 } from './lib/access';
 import { addPlayerToCampaign, displayNameOf } from './lib/campaignAccess';
 import { MAX_PLAYERS_PER_CAMPAIGN } from './lib/limits';
+import { cancelOpenRest } from './lib/rests';
 import { resolveToken } from './lib/tokens';
 import {
   SESSION_ALPHABET,
@@ -82,6 +83,8 @@ export const close = mutation({
     if (session === null) return fail(MSG_NO_SESSION);
     await requireMaster(ctx, session.campaignId);
     if (session.status === 'closed') return;
+    // §6.13: cerrar la sesión interrumpe el descanso.
+    await cancelOpenRest(ctx, sessionId);
     await ctx.db.patch('sessions', sessionId, { status: 'closed', closedAt: Date.now() });
   },
 });

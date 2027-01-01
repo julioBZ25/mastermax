@@ -263,6 +263,8 @@ beforeEach(() => {
   queryResults.set('encounters:get', encounter());
   queryResults.set('characters:listMine', [character]);
   queryResults.set('campaigns:listMine', []);
+  // Sin descanso abierto ni resultado pendiente.
+  queryResults.set('rests:current', { role: 'player', open: null, last: null });
 });
 afterEach(() => useSettingsStore.setState({ terms: 'es' }));
 

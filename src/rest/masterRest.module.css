@@ -1,0 +1,127 @@
+/* Descanso del Master (DISENO §10.2). */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row,
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+}
+
+.info {
+  display: flex;
+  flex: 1 1 120px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hp {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.next {
+  color: var(--heal);
+}
+
+.dice {
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+  list-style: none;
+}
+
+.ready {
+  font-weight: 600;
+  color: var(--heal);
+}
+
+.resting {
+  color: var(--text-2);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.code {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.code strong {
+  font-family: var(--font-num);
+  font-size: 28px;
+  letter-spacing: 0.12em;
+  color: var(--bronze-hi);
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  background: var(--void);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  padding: 0 0 8px;
+}
+
+.check {
+  display: flex;
+  flex: 1 1 180px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: var(--tap-min);
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--bronze);
+}

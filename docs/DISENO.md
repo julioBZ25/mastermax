@@ -160,6 +160,15 @@ Top to bottom:
 - After applying: one line per creature with the damage taken, then "Cerrar".
 - **Open effect card** (caster and Master): stone-1, 1px `--bronze` border, title + "Faltan 2 salvaciones" + button "Ver". **Save request** on a player's phone: same card as the other pending rolls.
 
+### 10.2 Rest screen (§6.13 of the spec)
+- Replaces the lobby. Calm version of the game look: same scene and `.frame`, no red accents. Title "Descanso corto" / "Descanso largo" in the display font.
+- **Player, short rest:** token, name and a big HP line "18 → 25 / 31" (current, projected, maximum; projected in heal green). Below: "Dados de golpe: quedan 2 de 3" and, per die type, a primary button "Gastar 1d10 + 2" and a secondary "Mi dado físico" that opens an input. Each spent die adds a line: "1d10: 7 + 2 = 9 PV". Sticky footer: "Listo" (primary); once ready it reads "Listo. Esperando al Master…" with "Cambiar".
+- **Player, long rest:** what will be recovered, as a short list, and "Listo".
+- **Master:** one row per character: token, name, HP (and projected HP), dice spent, and "Listo" / "Descansando…" in words. Footer: "Terminar descanso" (primary) and "Interrumpir" (danger, asks for confirmation).
+- **Lobby (Master):** a frame "Descanso" with the two buttons, the checklist after choosing, and, after a finished rest, one line "Último descanso: corto" with "Deshacer". Characters at 0 HP appear disabled with the button "Dejar con 1 PV".
+- Result: one line per thing recovered; nothing recovered is said plainly ("No recuperaste nada: ya estabas al máximo.").
+- 360px without horizontal scroll, 44px targets, projected values also in words for screen readers.
+
 ## 11. Page chrome
 Header small: "MasterMax" (Marcellus 30px) + one line in text-2: "Prototipo: pantalla del Master y celular del jugador, conectados en vivo." + "Datos de ejemplo" (13px text-3). No hero illustration, no big die. Device labels above each device in 13px text-3. Layout: Master left, phone right (400px); stacked under 1000px.
 

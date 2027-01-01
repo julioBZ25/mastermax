@@ -230,6 +230,8 @@ beforeEach(() => {
     description: 'Una explosión de llamas.\nQuema todo.',
     scaling: '1d6 más por nivel.',
   });
+  // Sin descanso abierto ni resultado pendiente.
+  queryResults.set('rests:current', { role: 'player', open: null, last: null });
 });
 afterEach(() => vi.useRealTimers());
 

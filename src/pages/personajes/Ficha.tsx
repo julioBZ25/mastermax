@@ -112,7 +112,12 @@ export function Ficha() {
               </p>
               {c.status === 'draft' ? <span className={styles.badge}>{p.draft}</span> : null}
             </div>
-            <HpOrb hp={c.hp} hpMax={c.hpMax} hpTemp={c.hpTemp} />
+            <div className={ui.stack} style={{ alignItems: 'center' }}>
+              <HpOrb hp={c.hp} hpMax={c.hpMax} hpTemp={c.hpTemp} />
+              {c.exhaustion ? (
+                <span className={styles.badge}>{p.exhaustionLine(c.exhaustion)}</span>
+              ) : null}
+            </div>
           </div>
           <div className={styles.statRow}>
             <div className={styles.statBox}>

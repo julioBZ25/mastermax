@@ -47,6 +47,16 @@ export const pendingValidator = v.union(
   }),
 );
 
+// §6.13: lo que un descanso puede cambiar de una hoja (antes y después, para deshacer).
+const usePool = v.record(v.string(), v.object({ total: v.number(), used: v.number() }));
+const restState = v.object({
+  hp: v.number(),
+  hpTemp: v.number(),
+  hitDice: usePool,
+  slots: usePool,
+  exhaustion: v.optional(v.number()),
+});
+
 const spellFields = {
   nameEs: v.string(),
   nameEn: v.optional(v.string()),
@@ -121,6 +131,8 @@ export default defineSchema({
     // `editorStep`: paso del editor (1-8) donde se retoma.
     status: v.union(v.literal('draft'), v.literal('complete')),
     editorStep: v.number(),
+    // §6.13: nivel de Cansancio (0 a 6) que pasa de un combate a otro.
+    exhaustion: v.optional(v.number()),
   }).index('by_owner', ['ownerId']),
 
   characterAttacks: defineTable({
@@ -268,6 +280,42 @@ export default defineSchema({
     .index('by_session', ['sessionId'])
     .index('by_session_user', ['sessionId', 'userId'])
     .index('by_user', ['userId']),
+
+  // §6.13: un descanso. Como mucho uno abierto por sesión.
+  rests: defineTable({
+    sessionId: v.id('sessions'),
+    kind: v.union(v.literal('short'), v.literal('long')),
+    status: v.union(v.literal('open'), v.literal('finished'), v.literal('cancelled')),
+    participants: v.array(
+      v.object({
+        characterId: v.id('characters'),
+        userId: v.id('users'),
+        ready: v.boolean(),
+        dice: v.array(
+          v.object({
+            die: v.string(),
+            roll: v.number(),
+            healed: v.number(),
+            source: v.union(v.literal('app'), v.literal('physical')),
+          }),
+        ),
+        // Brujo multiclase: espacios que recupera por nivel.
+        pact: v.optional(v.record(v.string(), v.number())),
+        // Al terminar.
+        before: v.optional(restState),
+        after: v.optional(restState),
+        hpMax: v.optional(v.number()),
+        skipped: v.optional(v.boolean()),
+      }),
+    ),
+    startedAt: v.number(),
+    endedAt: v.optional(v.number()),
+    undone: v.boolean(),
+    // Empezó otro descanso o un combate: ya no se puede deshacer.
+    locked: v.optional(v.boolean()),
+  })
+    .index('by_session', ['sessionId'])
+    .index('by_session_status', ['sessionId', 'status']),
 
   encounters: defineTable({
     campaignId: v.id('campaigns'),

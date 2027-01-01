@@ -6,6 +6,11 @@ import { isConnected } from '../../../convex/rules/codes';
 import { useMarkGameScreen } from '../../content/gameScreen';
 import { useHeartbeat } from '../../lobby/useHeartbeat';
 import { useNow } from '../../lobby/useNow';
+import { MasterRest } from '../../rest/MasterRest';
+import { PlayerRest } from '../../rest/PlayerRest';
+import { RestResult } from '../../rest/RestResult';
+import { RestSection } from '../../rest/RestSection';
+import { useRestDismissed } from '../../rest/useRestDismissed';
 import { Token } from '../../tokens/Token';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { QrCode } from '../../ui/QrCode';
@@ -69,8 +74,22 @@ export function Lobby() {
 
   const live = session != null && session.status === 'open' && session.viewerInSession;
   useHeartbeat(session?._id ?? null, live);
-  // Con combate, esta ruta es una pantalla del juego (§9.3).
+  // Con combate, esta ruta es una pantalla del juego (§9.3). Las del descanso se marcan solas.
   useMarkGameScreen(asPlayer && fightId !== null);
+
+  // Descanso (§6.13): una sola consulta, así del abierto al resultado no asoma el lobby.
+  const rests = useQuery(api.rests.current, live ? { sessionId: session._id } : 'skip');
+  // El combate manda sobre el descanso.
+  const combatOn =
+    fightId !== null ||
+    (rests?.role === 'master' && (rests.combatActive || activeFight !== undefined));
+  const restView = live && !combatOn ? rests : undefined;
+  const { dismissed, dismiss } = useRestDismissed(restView?.last?.restId ?? null);
+  const openRest = restView?.open ?? null;
+  const result =
+    openRest === null && !dismissed && (restView?.last?.results.length ?? 0) > 0
+      ? (restView?.last ?? null)
+      : null;
 
   if (session === undefined) {
     return (
@@ -153,6 +172,34 @@ export function Lobby() {
       >
         <PlayerCombat encounterId={fightId} />
       </Suspense>
+    );
+  }
+
+  // Sin saber si hay descanso no se pinta el lobby: al recargar asomaría un instante.
+  if (rests === undefined) {
+    return (
+      <main className={ui.shell}>
+        <p role="status" className={ui.text}>
+          Cargando…
+        </p>
+      </main>
+    );
+  }
+
+  if (restView?.role === 'master' && restView.open !== null) {
+    return <MasterRest key={restView.open.restId} rest={restView.open} code={session.code ?? ''} />;
+  }
+  if (restView?.role === 'player' && restView.open !== null) {
+    return <PlayerRest key={restView.open.restId} rest={restView.open} />;
+  }
+  if (result !== null) {
+    return (
+      <RestResult
+        kind={result.kind}
+        rows={result.results}
+        onContinue={dismiss}
+        thirdPerson={isMaster}
+      />
     );
   }
 
@@ -255,6 +302,10 @@ export function Lobby() {
             </p>
           ) : null}
         </section>
+
+        {isMaster && rests?.role === 'master' && !combatOn ? (
+          <RestSection sessionId={session._id} view={rests} />
+        ) : null}
 
         {isMaster && activeFight ? (
           <Link

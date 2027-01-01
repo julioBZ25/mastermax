@@ -4,6 +4,7 @@ import { INVITE_ALPHABET, INVITE_CODE_LENGTH, randomCode } from '../rules/codes'
 import { fail } from './access';
 import { CAMPAIGN_NAME_MAX } from './campaignName';
 import { MAX_PLAYERS_PER_CAMPAIGN } from './limits';
+import { removeFromRests } from './rests';
 
 type Ctx = QueryCtx | MutationCtx;
 
@@ -100,6 +101,7 @@ export async function removeLinks(
     if (characterId !== undefined && link.characterId !== characterId) continue;
     const character = await ctx.db.get('characters', link.characterId);
     if (character === null || character.ownerId === userId) {
+      await removeFromRests(ctx, campaignId, link.characterId);
       await ctx.db.delete('campaignCharacters', link._id);
     }
   }

@@ -4,6 +4,7 @@ import type { MutationCtx } from '../../_generated/server';
 import { fail } from '../access';
 import { displayNameOf } from '../campaignAccess';
 import { logEvent } from '../events';
+import { closeRestsForCombat, restSince } from '../rests';
 import { isInverse, restorePatch, revertOrder } from '../../rules/inverse';
 import { lastUndoable, loadActor } from './access';
 import { bi } from './text';
@@ -30,6 +31,18 @@ export async function undoAction(ctx: MutationCtx, args: ObjectType<typeof undoA
   }
   if (!isInverse(last.inverse)) return fail('Este evento no se puede deshacer.');
 
+  // §6.13: reabrir el combate borraría en silencio lo que recuperó un descanso posterior.
+  if (last.type === 'combat_ended') {
+    const rest = await restSince(ctx, encounter.campaignId, last._creationTime);
+    if (rest !== null) {
+      return fail(
+        rest.undoable
+          ? 'Ya hubo un descanso después de este combate. Deshaz primero el descanso.'
+          : 'Ya hubo un descanso después de este combate: no se puede reabrir.',
+      );
+    }
+  }
+
   // Se revierten los cambios en orden inverso; los documentos que ya no existen se ignoran.
   for (const change of revertOrder(last.inverse)) {
     if (change.op === 'patch') {
@@ -46,6 +59,10 @@ export async function undoAction(ctx: MutationCtx, args: ObjectType<typeof undoA
   }
 
   const fresh = (await ctx.db.get('encounters', args.encounterId))!;
+  // §6.13: si el combate vuelve a estar en curso, no puede quedar un descanso abierto.
+  if (last.type === 'combat_ended' && fresh.sessionId !== undefined) {
+    await closeRestsForCombat(ctx, fresh.campaignId, fresh.sessionId);
+  }
   const player = actor.isMaster ? null : await displayNameOf(ctx, actor.userId);
   const who = bi(player ?? 'el Master', player ?? 'the Master');
   const undoId = await logEvent(ctx, fresh, actor.userId, {

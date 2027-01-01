@@ -550,6 +550,19 @@ describe('hoja de solo lectura', () => {
     expect(mutationMocks.get('characters:remove')).toHaveBeenCalledWith({ characterId: 'c1' });
   });
 
+  it('muestra el Cansancio junto a la vida solo si es mayor que 0', async () => {
+    queryResults.set('characters:get', character({ status: 'complete', exhaustion: 2 }));
+    renderAt('/personajes/c1');
+    expect(await screen.findByText('Cansancio 2')).toBeInTheDocument();
+  });
+
+  it('sin Cansancio no dice nada', async () => {
+    queryResults.set('characters:get', character({ status: 'complete', exhaustion: 0 }));
+    renderAt('/personajes/c1');
+    await screen.findByRole('heading', { name: 'Thorek' });
+    expect(screen.queryByText(/Cansancio/)).not.toBeInTheDocument();
+  });
+
   it('un personaje inexistente o ajeno muestra un aviso', async () => {
     queryResults.set('characters:get', null);
     renderAt('/personajes/zzz');
@@ -722,6 +735,13 @@ describe('barrido en inglés: ninguna frase mezcla idiomas', () => {
       screen.getByRole('img', { name: 'Hit Points: 30 of 44, plus 5 temporary' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Hit Dice: 4\/5 d10/)).toBeInTheDocument();
+    expectNoSpanish();
+  });
+
+  it('la Ficha con Cansancio', async () => {
+    queryResults.set('characters:get', hero({ status: 'complete', exhaustion: 2 }));
+    renderAt('/personajes/c1');
+    await screen.findByText('Exhaustion 2');
     expectNoSpanish();
   });
 

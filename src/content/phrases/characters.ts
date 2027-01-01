@@ -179,6 +179,7 @@ const es = {
   slotsLine: (slots: string) => `Espacios: ${slots}`,
   slotShort: (level: string) => `Nv ${level}`,
   hitDiceLine: (dice: string) => `Dados de golpe: ${dice}`,
+  exhaustionLine: (level: number) => `Cansancio ${level}`,
   deleteText:
     'Se borrarán el personaje, sus ataques, sus conjuros y su token. No se puede deshacer.',
 };
@@ -347,6 +348,7 @@ const en: typeof es = {
   slotsLine: (slots) => `Spell Slots: ${slots}`,
   slotShort: (level) => `Lv ${level}`,
   hitDiceLine: (dice) => `Hit Dice: ${dice}`,
+  exhaustionLine: (level) => `Exhaustion ${level}`,
   deleteText:
     'The character, its attacks, its spells and its token will be deleted. This cannot be undone.',
 };

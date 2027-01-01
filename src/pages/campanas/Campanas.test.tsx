@@ -29,6 +29,8 @@ beforeEach(() => {
   queryResults.set('profiles:me', { userId: 'u1', displayName: 'Ana', email: 'a@b.c' });
   queryResults.set('characters:listMine', []);
   queryResults.set('campaigns:listMine', []);
+  // Sin descanso abierto ni resultado pendiente.
+  queryResults.set('rests:current', { role: 'player', open: null, last: null });
 });
 
 describe('códigos y presencia', () => {
