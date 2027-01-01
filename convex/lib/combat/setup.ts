@@ -24,6 +24,7 @@ import {
   requireMasterActor,
   requireMasterOrOwner,
 } from './access';
+import { openEffectOf } from './areaAccess';
 import { d20Args, describeD20, resolveD20 } from './d20';
 import { rng } from './rng';
 import {
@@ -585,6 +586,9 @@ export async function endCombatAction(ctx: MutationCtx, args: ObjectType<typeof 
       }
     }
   }
+  // §6.12: terminar el combate cancela el efecto abierto.
+  const openEffect = await openEffectOf(ctx, args.encounterId);
+  if (openEffect !== null) await tx.patch('areaEffects', openEffect._id, { status: 'cancelled' });
   await tx.patch('encounters', args.encounterId, {
     status: 'ended',
     currentCombatantId: undefined,

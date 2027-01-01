@@ -8,6 +8,12 @@ import { routes } from '../../routes';
 import { useSettingsStore } from '../../store/settings';
 import { mutationMocks, queryResults, resetConvexMock } from '../../test/convexMock';
 import { spanishLeftovers } from '../../test/spanishSweep';
+import type {
+  AreaCardProps,
+  AreaDialogProps,
+  AreaEffect,
+  AreaSaveCardProps,
+} from '../area/contract';
 import { PlayerCombat, UNDO_CHIP_MS } from './PlayerCombat';
 
 vi.mock('convex/react', async () => {
@@ -16,6 +22,35 @@ vi.mock('convex/react', async () => {
 });
 vi.mock('../../convex', () => ({ hasBackend: true }));
 vi.mock('@convex-dev/auth/react', () => ({ useAuthActions: () => ({ signOut: vi.fn() }) }));
+
+// Las piezas de área tienen sus propios tests: aquí solo importa qué se les pasa.
+const areaDialog = vi.hoisted(() => ({ props: null as unknown }));
+vi.mock('../area/AreaDialog', () => ({
+  AreaDialog: (props: AreaDialogProps) => {
+    areaDialog.props = props;
+    return (
+      <div role="dialog" aria-label="area">
+        {props.effect?.targets
+          .filter((x) => x.status === 'pending')
+          .map((x) => (
+            <button key={x.combatantId} onClick={() => props.onRollSave(x.combatantId)}>
+              tirar {x.combatantId}
+            </button>
+          ))}
+        <button onClick={props.onClose}>salir del área</button>
+      </div>
+    );
+  },
+}));
+vi.mock('../area/AreaCard', () => ({
+  AreaCard: ({ onOpen }: AreaCardProps) => <button onClick={onOpen}>ver efecto</button>,
+}));
+vi.mock('../area/AreaSaveCard', () => ({
+  AreaSaveCard: ({ characterName, onRoll }: AreaSaveCardProps) => (
+    <button onClick={onRoll}>salvar {characterName}</button>
+  ),
+}));
+const dialogProps = () => areaDialog.props as AreaDialogProps;
 
 const E = 'e1' as never;
 const mutation = (name: string) => {
@@ -75,6 +110,7 @@ type ViewOver = {
   canUndo?: boolean;
   version?: number;
   combatants?: unknown[];
+  area?: AreaEffect | null;
 };
 function setView(o: ViewOver = {}) {
   queryResults.set('combat:playerView', {
@@ -95,6 +131,7 @@ function setView(o: ViewOver = {}) {
       mon('g2', 'Guerrero goblin B', 'derrotado'),
     ],
     canUndo: o.canUndo ?? false,
+    area: o.area ?? null,
   });
 }
 
@@ -555,7 +592,7 @@ describe('hechizos', () => {
     });
   });
 
-  it('abre el detalle en una hoja inferior y lanza gastando el espacio; el daño sigue en el diálogo', async () => {
+  it('abre el detalle en una hoja inferior y lanza gastando el espacio; el daño va al diálogo de área', async () => {
     const user = userEvent.setup();
     view();
     await openSpells(user);
@@ -577,6 +614,9 @@ describe('hechizos', () => {
         damage: '8d6',
         damageType: 'fuego',
       },
+      area: { dc: 15, saveAbility: 'dex', onSave: 'half' },
+      damageFormula: '8d6',
+      damageScaled: false,
     });
     await user.click(within(sheet).getByRole('button', { name: /^Lanzar/ }));
     expect(mutation('castSpell')).toHaveBeenCalledWith({
@@ -586,11 +626,21 @@ describe('hechizos', () => {
       castLevel: 3,
       replaceConcentration: undefined,
     });
-    // Salvación: sin d20, directo al daño, con la CD en la nota.
-    expect(await screen.findByRole('heading', { name: '¿A quién afecta?' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Sin objetivo' }));
-    expect(screen.getByRole('button', { name: 'Tirar daño en la app' })).toBeInTheDocument();
-    expect(screen.getByText(/salvación de Destreza contra tu CD 15/)).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'area' })).toBeInTheDocument();
+    expect(dialogProps().draft).toEqual({
+      casterId: 'lyra',
+      casterName: 'Lyra',
+      name: 'Bola de fuego',
+      nameEn: undefined,
+      displayName: 'Bola de fuego',
+      saveAbility: 'dex',
+      dc: 15,
+      formula: '8d6',
+      scaled: false,
+      scalingNote: null,
+      damageType: 'fuego',
+      onSave: 'half',
+    });
   });
 
   it('se puede subir de nivel eligiendo el espacio', async () => {
@@ -1438,5 +1488,252 @@ describe('modo guía (§9.5)', () => {
     await user.click(within(guide).getByRole('button', { name: 'Glossary' }));
     expect(screen.getByRole('dialog', { name: 'Glossary' })).toHaveAttribute('lang', 'en');
     expect(spanishLeftovers()).toEqual([]);
+  });
+});
+
+describe('efectos de área (§6.12)', () => {
+  type User = ReturnType<typeof userEvent.setup>;
+  async function castSpellNamed(user: User, name: RegExp, result: Record<string, unknown>) {
+    await user.click(screen.getByRole('tab', { name: 'Hechizos' }));
+    await user.click(screen.getByRole('button', { name }));
+    mutation('castSpell').mockResolvedValueOnce(result);
+    await user.click(within(modalOf()).getByRole('button', { name: /^Lanzar/ }));
+  }
+  const fireball = (over: Record<string, unknown> = {}) => ({
+    name: 'Bola de fuego',
+    level: 3,
+    resolution: 'save',
+    saveAbility: 'dex',
+    damage: '8d6',
+    damageType: 'fuego',
+    scaling: '1d6 más por nivel.',
+    ...over,
+  });
+  const effect = (over: Partial<AreaEffect> = {}): AreaEffect => ({
+    _id: 'fx1' as never,
+    canManage: false,
+    name: 'Bola de fuego',
+    nameEn: 'Fireball',
+    casterId: null,
+    saveAbility: 'dex',
+    dc: 15,
+    damage: null,
+    targets: [{ combatantId: 'lyra' as never, status: 'pending', isMine: true }],
+    ...over,
+  });
+  const mine = (over: Partial<AreaEffect> = {}) => effect({ canManage: true, ...over });
+  afterEach(() => useSettingsStore.setState({ terms: 'es' }));
+
+  it('dados sumados, nota del nivel superior y objetivos con aliados y quien lanza', async () => {
+    const user = userEvent.setup();
+    setSheet({ slots: { '4': { total: 1, used: 0 } } });
+    view();
+    await castSpellNamed(user, /Bola de fuego/, {
+      spell: fireball(),
+      area: { dc: 16, saveAbility: 'dex', onSave: 'half' },
+      damageFormula: '9d6',
+      damageScaled: true,
+    });
+    expect(dialogProps().draft).toMatchObject({
+      dc: 16,
+      formula: '9d6',
+      scaled: true,
+      scalingNote: 'A nivel superior: 1d6 más por nivel.',
+    });
+    // Incluye a quien lanza y a los aliados, sin CA ni PV.
+    const targets = dialogProps().targets;
+    expect(targets.map((x) => x.id)).toEqual(['lyra', 'thorin', 'g1', 'g2']);
+    expect(targets.every((x) => x.stats === undefined && x.hidden === undefined)).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'salir del área' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['es', 'Hechizos', /^Lanzar/, /no tiene característica de lanzamiento/],
+    ['en', 'Spells', /^Cast/, /no spellcasting ability/],
+  ] as const)(
+    'sin característica de lanzamiento avisa y deja el diálogo de daño (%s)',
+    async (lang, tab, cast, warning) => {
+      const user = userEvent.setup();
+      useSettingsStore.setState({ terms: lang });
+      setSheet({ spellAbility: null });
+      queryResults.set('catalog:spellTextEn', null);
+      view();
+      await user.click(screen.getByRole('tab', { name: tab }));
+      await user.click(screen.getByRole('button', { name: /Bola de fuego|Fireball/ }));
+      mutation('castSpell').mockResolvedValueOnce({
+        spell: fireball(),
+        area: { dc: null, saveAbility: 'dex', onSave: 'half' },
+        damageFormula: '8d6',
+        damageScaled: false,
+      });
+      await user.click(within(modalOf()).getByRole('button', { name: cast }));
+      expect(await screen.findByText(warning)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'area' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('una salvación sin daño no abre nada', async () => {
+    const user = userEvent.setup();
+    view();
+    await castSpellNamed(user, /Bola de fuego/, {
+      spell: fireball({ damage: undefined }),
+      area: null,
+      damageFormula: null,
+      damageScaled: null,
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [true, '2d8', false],
+    [null, '1d8', true],
+  ])('conjuro de ataque (damageScaled %s): tira %s; nota: %s', async (scaled, formula, note) => {
+    const user = userEvent.setup();
+    view();
+    await castSpellNamed(user, /Rayo de escarcha/, {
+      spell: {
+        name: 'Rayo de escarcha',
+        level: 0,
+        resolution: 'attack',
+        damage: '1d8',
+        damageType: 'frío',
+        scaling: 'Mejora de truco.',
+      },
+      area: null,
+      damageFormula: formula,
+      damageScaled: scaled,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Sin objetivo' }));
+    expect(screen.queryByText(/A nivel superior: Mejora/) !== null).toBe(note);
+    mutation('roll').mockResolvedValueOnce({ kept: 15, rolls: [15], total: 22, critical: false });
+    await user.click(screen.getByRole('button', { name: 'Tirar en la app' }));
+    mutation('roll').mockResolvedValueOnce({ eventId: 'r2', total: 7, formula });
+    await user.click(await screen.findByRole('button', { name: 'Tirar daño en la app' }));
+    expect(mutation('roll')).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'damage', formula }),
+    );
+  });
+
+  it('solo con la consulta: la tarjeta es de quien puede gestionar y abre el efecto', async () => {
+    const user = userEvent.setup();
+    setView({ area: effect() });
+    const { rerender } = view();
+    expect(screen.queryByRole('button', { name: 'ver efecto' })).not.toBeInTheDocument();
+
+    const fx = mine({ targets: [] });
+    setView({ area: fx });
+    rerender(<PlayerCombat encounterId={E} />);
+    await user.click(screen.getByRole('button', { name: 'ver efecto' }));
+    expect(dialogProps().draft).toBeNull();
+    expect(dialogProps().effect).toEqual(fx);
+  });
+
+  it('solo pide las salvaciones pendientes de sus personajes', () => {
+    setView({
+      area: mine({
+        targets: [
+          { combatantId: 'lyra' as never, status: 'success', isMine: true },
+          { combatantId: 'thorin' as never, status: 'pending', isMine: false },
+        ],
+      }),
+    });
+    view();
+    expect(screen.queryByRole('button', { name: /^salvar/ })).not.toBeInTheDocument();
+  });
+
+  it('tira la salvación con la app y dice si supera', async () => {
+    const user = userEvent.setup();
+    setView({ area: effect() });
+    view();
+    await user.click(screen.getByRole('button', { name: 'salvar Lyra' }));
+    expect(within(modalOf()).getByText('Salvación de Destreza · CD 15')).toBeInTheDocument();
+    mutation('rollAreaSave').mockResolvedValueOnce({
+      success: true,
+      kept: 14,
+      bonus: 2,
+      total: 16,
+      dc: 15,
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('rollAreaSave')).toHaveBeenCalledWith({
+      effectId: 'fx1',
+      combatantId: 'lyra',
+      source: 'app',
+      mode: 'normal',
+      physical: undefined,
+    });
+    expect(await within(modalOf()).findByText('Supera la CD 15')).toBeInTheDocument();
+  });
+
+  it('con dado físico y desventaja manda los dos d20 y dice si falla', async () => {
+    const user = userEvent.setup();
+    setView({ area: effect({ name: null, nameEn: null, dc: null }) });
+    view();
+    await user.click(screen.getByRole('button', { name: 'salvar Lyra' }));
+    expect(
+      within(modalOf()).getByRole('heading', { name: 'Salvación de Destreza' }),
+    ).toBeInTheDocument();
+    mutation('rollAreaSave').mockResolvedValueOnce({
+      success: false,
+      kept: 3,
+      bonus: 2,
+      total: 5,
+      dc: 15,
+    });
+    await user.click(within(modalOf()).getByRole('button', { name: 'Desventaja' }));
+    await user.type(within(modalOf()).getByLabelText('Primer d20 físico'), '3');
+    await user.type(within(modalOf()).getByLabelText('Segundo d20 físico'), '12');
+    await user.click(within(modalOf()).getByRole('button', { name: 'Usar dado físico' }));
+    expect(mutation('rollAreaSave')).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'physical', mode: 'disadvantage', physical: [3, 12] }),
+    );
+    expect(await within(modalOf()).findByText('No supera la CD 15')).toBeInTheDocument();
+  });
+
+  const autoFail = { success: false, autoFail: true, kept: 0, bonus: 0, total: 0, dc: 15 };
+
+  it.each([
+    ['es', 'Tirar en la app', 'Falla sin tirar'],
+    ['en', 'Roll in the app', 'Fails without rolling'],
+  ] as const)(
+    'si un estado la hace fallar, no enseña un dado con 0 (%s)',
+    async (lang, roll, text) => {
+      const user = userEvent.setup();
+      useSettingsStore.setState({ terms: lang });
+      setSheet({ attacks: [] });
+      queryResults.set('combat:playerLog', []);
+      setView({ area: effect() });
+      view();
+      await user.click(screen.getByRole('button', { name: 'salvar Lyra' }));
+      mutation('rollAreaSave').mockResolvedValueOnce(autoFail);
+      await user.click(within(modalOf()).getByRole('button', { name: roll }));
+      expect(await within(modalOf()).findByText(text)).toBeInTheDocument();
+      expect(within(modalOf()).queryByText('0')).not.toBeInTheDocument();
+      if (lang === 'en') expect(within(modalOf()).queryByText(/Falla|Salvación/)).toBeNull();
+    },
+  );
+
+  it('desde el diálogo de área va a tirar y vuelve a él', async () => {
+    const user = userEvent.setup();
+    setView({ area: mine() });
+    view();
+    await user.click(screen.getByRole('button', { name: 'ver efecto' }));
+    await user.click(screen.getByRole('button', { name: 'tirar lyra' }));
+    expect(screen.queryByRole('dialog', { name: 'area' })).not.toBeInTheDocument();
+    await user.click(within(modalOf()).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.getByRole('dialog', { name: 'area' })).toBeInTheDocument();
+  });
+
+  it('si el efecto se cierra mientras tira, el diálogo de área no vuelve', async () => {
+    const user = userEvent.setup();
+    setView({ area: mine() });
+    const { rerender } = view();
+    await user.click(screen.getByRole('button', { name: 'ver efecto' }));
+    await user.click(screen.getByRole('button', { name: 'tirar lyra' }));
+    setView({ area: null });
+    rerender(<PlayerCombat encounterId={E} />);
+    await user.click(within(modalOf()).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

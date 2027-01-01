@@ -12,6 +12,7 @@ import {
   type RollMode,
 } from '../../convex/rules/dice';
 import { normalizeDamage } from '../../convex/rules/sheet';
+import type { AreaSaveRequest } from './area/contract';
 import { damageTypeName, useCombatPhrases, type CombatPhrases } from '../content/phrases/combat';
 import { useTerms } from '../content/terms';
 import type { TokenView } from '../tokens/keys';
@@ -55,6 +56,7 @@ export type PendingRef =
  * - `initiative`: el d20 de iniciativa de la fase 0 (`rollInitiative`).
  * - `check`: un d20 suelto (salvación o prueba), con CD opcional.
  * - `pending`: tirada pendiente del servidor (concentración, salvación de estado o contra muerte).
+ * - `areaSave`: la salvación de un personaje ante un efecto de área (§6.12).
  */
 export type DiceRequest =
   | {
@@ -97,7 +99,8 @@ export type DiceRequest =
       pending: PendingRef;
       dc?: number;
       ability?: string;
-    };
+    }
+  | AreaSaveRequest;
 
 type Source = 'app' | 'physical';
 const MODES: RollMode[] = ['normal', 'advantage', 'disadvantage'];
@@ -119,6 +122,8 @@ type D20Result = {
   deathSaves?: { successes: number; failures: number };
   stable?: boolean;
   dead?: boolean;
+  /** Un estado le hace fallar sin tirar: no hay dado que enseñar. */
+  autoFail?: boolean;
 };
 type DamageResult = {
   eventId: Id<'events'>;
@@ -166,6 +171,7 @@ export function DiceModal({
   const roll = useMutation(api.combat.roll);
   const rollInitiative = useMutation(api.combat.rollInitiative);
   const resolvePending = useMutation(api.combat.resolvePending);
+  const rollAreaSave = useMutation(api.combat.rollAreaSave);
   const applyDamage = useMutation(api.combat.applyDamage);
   const { run, dialog } = useGameAction();
 
@@ -310,6 +316,24 @@ export function DiceModal({
           deathSaves: res.deathSaves as D20Result['deathSaves'],
           stable: res.stable as boolean | undefined,
           dead: res.dead as boolean | undefined,
+        });
+      } else if (request.type === 'areaSave') {
+        const r = await run(() =>
+          rollAreaSave({ effectId: request.effectId, combatantId: actor.id, ...base }),
+        );
+        if (r === undefined) return;
+        setD20({
+          autoFail: 'autoFail' in r && r.autoFail === true,
+          kept: r.kept,
+          rolls: physical ?? [r.kept],
+          total: r.total,
+          bonus: r.bonus,
+          critical: false,
+          fumble: false,
+          success: r.success,
+          dc: r.dc,
+          source,
+          mode: effectiveMode,
         });
       } else if (request.type === 'initiative') {
         const r = await run(() => rollInitiative({ combatantId: actor.id, ...base }));
@@ -475,8 +499,8 @@ export function DiceModal({
     return `${dice}${r.bonus === 0 && isPending ? '' : ` ${sign} ${Math.abs(r.bonus)}`} · ${p.source[r.source]}${p.modeSuffix[r.mode]}`;
   };
 
-  const abilityText =
-    request.type === 'pending' && request.ability ? (t.ability(request.ability) ?? '') : '';
+  const isSave = request.type === 'pending' || request.type === 'areaSave';
+  const abilityText = isSave && request.ability ? (t.ability(request.ability) ?? '') : '';
   const kindWord =
     p.rollWord[
       request.type === 'attack' || request.type === 'initiative'
@@ -538,13 +562,20 @@ export function DiceModal({
                 {p.noTarget}
               </button>
             </>
-          ) : (
+          ) : d20?.autoFail ? null : (
             <div key={spin} className={styles.dieWrap}>
               <D20 value={shown} rolling={spin > 0} critical={critical && dmg === null} />
             </div>
           )}
 
-          {d20 !== null ? (
+          {d20?.autoFail ? (
+            <>
+              <p className={`${styles.res} ${styles.bad}`} role="status">
+                {p.autoFail}
+              </p>
+              <p className={styles.note}>{p.autoFailWhy}</p>
+            </>
+          ) : d20 !== null ? (
             <>
               <p className={styles.res}>
                 {kindWord} <b>{d20.total ?? d20.kept}</b>{' '}
@@ -606,7 +637,7 @@ export function DiceModal({
                 </ModesHelp>
               )}
               <p className={styles.res}>
-                {request.type === 'pending'
+                {request.type === 'pending' || request.type === 'areaSave'
                   ? `${abilityText ? p.abilitySave(abilityText) : p.rollWord.roll}${request.dc !== undefined ? ` · ${t.dc} ${request.dc}` : ''}`
                   : request.type === 'check' && request.dc !== undefined
                     ? `${kindWord} · ${t.dc} ${request.dc} · d20${signed(request.bonus)}`

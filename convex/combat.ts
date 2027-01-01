@@ -1,10 +1,24 @@
 import { mutation, query, type QueryCtx } from './_generated/server';
 import { v } from 'convex/values';
-import type { Doc } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { requireEncounterMaster, requireEncounterMember, requireUser } from './lib/access';
 import { resolveToken } from './lib/tokens';
 import { normalizeDamage } from './rules/sheet';
 import { activeConditions, lastUndoable } from './lib/combat/access';
+import {
+  applyAreaAction,
+  areaArgs,
+  cancelAreaAction,
+  createAreaAction,
+  createAreaArgs,
+  rollAreaSaveAction,
+  rollAreaSaveArgs,
+  setAreaSaveAction,
+  setAreaSaveArgs,
+} from './lib/combat/area';
+import { openAreaView } from './lib/combat/areaView';
+import { parseSaveAction, type SaveAction } from './rules/area';
+import { englishMonsterText } from './catalog';
 import {
   addConditionAction,
   addConditionArgs,
@@ -97,6 +111,12 @@ export const setReaction = mutation({ args: setReactionArgs, handler: setReactio
 export const setSlotUsed = mutation({ args: setSlotUsedArgs, handler: setSlotUsedAction });
 export const resolvePending = mutation({ args: resolvePendingArgs, handler: resolvePendingAction });
 export const undo = mutation({ args: undoArgs, handler: undoAction });
+// Efectos de área y conjuros de salvación (§6.12).
+export const createArea = mutation({ args: createAreaArgs, handler: createAreaAction });
+export const rollAreaSave = mutation({ args: rollAreaSaveArgs, handler: rollAreaSaveAction });
+export const setAreaSave = mutation({ args: setAreaSaveArgs, handler: setAreaSaveAction });
+export const applyArea = mutation({ args: areaArgs, handler: applyAreaAction });
+export const cancelArea = mutation({ args: areaArgs, handler: cancelAreaAction });
 export const endCombat = mutation({ args: endCombatArgs, handler: endCombatAction });
 
 // Ajustes manuales del Master (§6.10).
@@ -221,6 +241,22 @@ const attackOf = (a: {
         note: a.note ?? null,
       };
 
+type SaveActionView = SaveAction & { name: string; nameEn: string | null };
+
+async function saveActionsOf(ctx: QueryCtx, m: Doc<'monsters'>): Promise<SaveActionView[]> {
+  const found = m.actions.flatMap((a, index) => {
+    const parsed = parseSaveAction(a.description);
+    return parsed === null ? [] : [{ index, name: a.name, parsed }];
+  });
+  if (found.length === 0) return [];
+  const en = await englishMonsterText(ctx, m);
+  return found.map(({ index, name, parsed }) => ({
+    name,
+    nameEn: en?.actions[index]?.name ?? null,
+    ...parsed,
+  }));
+}
+
 /**
  * Datos de ficha que la pantalla del Master necesita de cada combatiente (T10): subtítulo,
  * ataques, rasgos de daño y token resuelto. Solo para el Master: aquí sí hay datos ocultos.
@@ -233,6 +269,8 @@ async function masterExtras(ctx: QueryCtx, c: Doc<'combatants'>) {
     traits: { resist: [] as string[], vuln: [] as string[], immune: [] as string[] },
     // Reacciones de la ficha del monstruo (§6.11). El inglés lo pide la pantalla, como en los ataques.
     reactions: [] as { name: string; text: string }[],
+    // Acciones con salvación que la app entiende (§6.12).
+    saveActions: [] as SaveActionView[],
   };
   if (c.kind === 'monster' && c.monsterId !== undefined) {
     const m = await ctx.db.get('monsters', c.monsterId);
@@ -244,6 +282,7 @@ async function masterExtras(ctx: QueryCtx, c: Doc<'combatants'>) {
       attacks: m.actions.map(attackOf).filter((a): a is AttackView => a !== null),
       traits: { resist: m.resist, vuln: m.vuln, immune: m.immune },
       reactions: (m.reactions ?? []).map((r) => ({ name: r.name, text: r.description })),
+      saveActions: await saveActionsOf(ctx, m),
     };
   }
   if (c.kind === 'pc' && c.characterId !== undefined) {
@@ -271,7 +310,7 @@ async function masterExtras(ctx: QueryCtx, c: Doc<'combatants'>) {
 export const masterView = query({
   args: { encounterId: v.id('encounters') },
   handler: async (ctx, { encounterId }) => {
-    const { encounter, campaign } = await requireEncounterMaster(ctx, encounterId);
+    const { userId, encounter, campaign } = await requireEncounterMaster(ctx, encounterId);
     const combatants = await ctx.db
       .query('combatants')
       .withIndex('by_encounter', (q) => q.eq('encounterId', encounterId))
@@ -292,6 +331,7 @@ export const masterView = query({
       encounter,
       campaign: { _id: campaign._id, name: campaign.name, showMonsterAc: campaign.showMonsterAc },
       combatants: full,
+      area: await openAreaView(ctx, encounterId, { isMaster: true, userId }),
       lastUndoable:
         last === null
           ? null
@@ -399,6 +439,7 @@ export const playerView = query({
         nextIsMine,
       },
       combatants,
+      area: await openAreaView(ctx, encounterId, { isMaster: false, userId }),
       // ¿Puede este jugador deshacer? Solo su último evento, si nadie actuó después (§2).
       canUndo: last !== null && last.actorUserId === userId,
     };
@@ -447,19 +488,25 @@ export const playerLog = query({
     // Se recorre del más nuevo al más viejo hasta reunir N entradas VISIBLES: filtrar después
     // de un `take` dejaría pocas si hay muchos eventos privados, ocultos o deshechos.
     let scanned = 0;
+    const isHidden = async (id: Id<'combatants'>) => {
+      let hidden = hiddenCache.get(id);
+      if (hidden === undefined) {
+        const subject = await ctx.db.get('combatants', id);
+        // Si el combatiente ya no existe, por prudencia no se muestra.
+        hidden = subject === null || subject.hidden;
+        hiddenCache.set(id, hidden);
+      }
+      return hidden;
+    };
     for await (const e of events) {
       if (entries.length >= PLAYER_LOG_LIMIT || ++scanned > PLAYER_LOG_SCAN) break;
       if (e.publicText === undefined || e.undoneBy !== undefined) continue;
-      if (e.subjectCombatantId !== undefined) {
-        let hidden = hiddenCache.get(e.subjectCombatantId);
-        if (hidden === undefined) {
-          const subject = await ctx.db.get('combatants', e.subjectCombatantId);
-          // Si el combatiente ya no existe, por prudencia no se muestra.
-          hidden = subject === null || subject.hidden;
-          hiddenCache.set(e.subjectCombatantId, hidden);
-        }
-        if (hidden) continue;
-      }
+      // Un texto que nombra a varios (§6.12) deja de verse si alguno está oculto.
+      const named = (e.payload as { named?: Id<'combatants'>[] }).named ?? [];
+      let anyHidden = false;
+      for (const id of named) anyHidden ||= await isHidden(id);
+      if (anyHidden) continue;
+      if (e.subjectCombatantId !== undefined && (await isHidden(e.subjectCombatantId))) continue;
       entries.push({
         version: e.version,
         text: e.publicText,

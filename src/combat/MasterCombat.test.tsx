@@ -1375,3 +1375,119 @@ describe('reacciones (§6.11)', () => {
     useSettingsStore.setState({ terms: 'es' });
   });
 });
+
+describe('efectos de área (§6.12)', () => {
+  const breath = {
+    name: 'Aliento de ácido',
+    nameEn: 'Acid Breath',
+    ability: 'dex',
+    dc: 18,
+    formula: '12d8',
+    damageType: 'ácido',
+    onSave: 'half',
+  };
+  const open = {
+    _id: 'fx1',
+    canManage: true,
+    name: 'Aliento de ácido',
+    nameEn: 'Acid Breath',
+    casterId: 'g1',
+    saveAbility: 'dex',
+    dc: 18,
+    damage: { formula: '12d8', total: 54, damageType: 'ácido', onSave: 'half' },
+    targets: [{ combatantId: 'lyra', status: 'pending', isMine: false }],
+  };
+  const view = (area: unknown = null, current = 'lyra') => {
+    setView({
+      current,
+      combatants: [
+        person('lyra', 'Lyra'),
+        monster('g1', 'Dragón A', { saveActions: [breath] }),
+        monster('ogro', 'Ogro A', { hidden: true }),
+      ],
+    });
+    Object.assign(queryResults.get('combat:masterView') as object, { area });
+  };
+  async function panel(user: ReturnType<typeof userEvent.setup>) {
+    renderAt();
+    await pick(user, /Dragón A/);
+    return screen.getByRole('region', { name: 'Acciones de área' });
+  }
+
+  it('lista la acción con característica, CD y dados', async () => {
+    const user = userEvent.setup();
+    view();
+    const section = await panel(user);
+    expect(section).toHaveTextContent('Aliento de ácido');
+    expect(section).toHaveTextContent('Destreza');
+    expect(section).toHaveTextContent('CD 18');
+    expect(section).toHaveTextContent('12d8');
+  });
+
+  it('usarla abre el diálogo con los objetivos, ocultos incluidos, y la reacción', async () => {
+    const user = userEvent.setup();
+    view();
+    const section = await panel(user);
+    await user.click(within(section).getByRole('button', { name: 'Usar Aliento de ácido' }));
+    const dlg = screen.getByRole('dialog');
+    expect(within(dlg).getByRole('checkbox', { name: /Ogro A/ })).toBeInTheDocument();
+    expect(within(dlg).getByRole('checkbox', { name: /Dragón A/ })).toBeInTheDocument();
+  });
+
+  it('sin efecto abierto no hay tarjeta; con uno, "Ver" lo abre desde la consulta', async () => {
+    const user = userEvent.setup();
+    view(open);
+    renderAt();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Ver' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Lyra');
+  });
+
+  it('con un efecto abierto, otra acción lo explica y ofrece verlo', async () => {
+    const user = userEvent.setup();
+    view(open);
+    const section = await panel(user);
+    await user.click(within(section).getByRole('button', { name: 'Usar Aliento de ácido' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(section).getByRole('status')).toHaveTextContent('Ya hay un efecto de área');
+    await user.click(within(section).getByRole('button', { name: 'Ver el efecto abierto' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('tirar por un personaje abre los dados y al cerrar vuelve al efecto', async () => {
+    const user = userEvent.setup();
+    view(open);
+    renderAt();
+    await user.click(await screen.findByRole('button', { name: 'Ver' }));
+    await user.click(screen.getByRole('button', { name: /Tirar.*Lyra/ }));
+    const dice = screen.getByRole('dialog');
+    expect(dice).toHaveTextContent('Aliento de ácido');
+    mutation('rollAreaSave').mockResolvedValueOnce({
+      success: true,
+      kept: 17,
+      bonus: 2,
+      total: 19,
+      dc: 18,
+    });
+    await user.click(within(dice).getByRole('button', { name: 'Tirar en la app' }));
+    expect(mutation('rollAreaSave')).toHaveBeenCalledWith(
+      expect.objectContaining({ effectId: 'fx1', combatantId: 'lyra', source: 'app' }),
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Aplicar a todos' })).toBeDisabled();
+  });
+
+  it('en inglés la sección va entera en inglés', async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ terms: 'en' });
+    view();
+    renderAt();
+    const list = await screen.findByRole('list', { name: 'Initiative order' });
+    await user.click(within(list).getByRole('button', { name: /Dragón A/ }));
+    const section = screen.getByRole('region', { name: 'Area actions' });
+    expect(section).toHaveTextContent('Acid Breath');
+    expect(section).toHaveTextContent('DC 18');
+    expect(within(section).getByRole('button', { name: 'Use Acid Breath' })).toBeInTheDocument();
+    useSettingsStore.setState({ terms: 'es' });
+  });
+});

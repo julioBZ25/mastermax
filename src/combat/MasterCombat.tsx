@@ -3,12 +3,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
+import { useAreaMasterPhrases } from '../content/phrases/areaMaster';
 import { useCombatPhrases } from '../content/phrases/combat';
 import { useTerms } from '../content/terms';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Scene } from '../ui/Scene';
 import { ToastProvider } from '../ui/Toast';
 import ui from '../ui/ui.module.css';
+import { AreaCard } from './area/AreaCard';
+import { AreaDialog } from './area/AreaDialog';
+import type { AreaDraft, AreaEffect } from './area/contract';
 import { Bestiary } from './Bestiary';
 import { CombatLog } from './CombatLog';
 import { DiceModal, type DiceRequest, type DiceTarget } from './DiceModal';
@@ -16,7 +20,7 @@ import { Inspect } from './Inspect';
 import { InitiativePhase } from './InitiativePhase';
 import { TurnBar } from './TurnBar';
 import { afterNextTurn, moveBy, type Combatant, type MasterView } from './model';
-import { primaryName } from './names';
+import { inLang, primaryName } from './names';
 import { reactionStateOf } from './reaction';
 import { errorText, useGameAction } from './useGameAction';
 import styles from './combat.module.css';
@@ -148,6 +152,10 @@ function Screen({
     combatants[0];
 
   const [dice, setDice] = useState<DiceRequest | null>(null);
+  const areaP = useAreaMasterPhrases();
+  const effect: AreaEffect | null = view.area ?? null;
+  // Diálogo de área abierto; sin borrador enseña el efecto de la consulta.
+  const [area, setArea] = useState<{ draft: AreaDraft | null } | null>(null);
   const [ending, setEnding] = useState(false);
   const [endError, setEndError] = useState<string | null>(null);
 
@@ -183,7 +191,7 @@ function Screen({
   useEffect(() => {
     if (!inRounds) return;
     const onKey = (e: KeyboardEvent) => {
-      if (dice !== null || ending || isTyping(e.target)) return;
+      if (dice !== null || area !== null || ending || isTyping(e.target)) return;
       if (e.ctrlKey || e.metaKey) {
         if (e.key.toLowerCase() === 'z' && !e.shiftKey && !e.altKey) {
           e.preventDefault();
@@ -199,7 +207,7 @@ function Screen({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [inRounds, dice, ending, onNext, onUndo]);
+  }, [inRounds, dice, area, ending, onNext, onUndo]);
 
   const targets: DiceTarget[] = useMemo(
     () =>
@@ -216,11 +224,28 @@ function Screen({
   );
 
   // Fuera de su turno, atacar puede gastar la reacción (§6.11).
-  const roller = dice === null ? undefined : combatants.find((c) => c._id === dice.actor.id);
-  const diceReaction =
-    inRounds && roller !== undefined && roller._id !== currentId
-      ? reactionStateOf(roller)
-      : undefined;
+  const reactionFor = (id: string | undefined) => {
+    const c = combatants.find((x) => x._id === id);
+    return inRounds && c !== undefined && c._id !== currentId ? reactionStateOf(c) : undefined;
+  };
+  const diceReaction = reactionFor(dice?.actor.id);
+
+  // La tirada de un personaje usa el diálogo de dados; al cerrarlo vuelve el de área.
+  function onRollSave(combatantId: Combatant['_id']) {
+    const c = combatants.find((x) => x._id === combatantId);
+    if (effect === null || c === undefined) return;
+    const title = effect.name ?? areaP.fallbackName;
+    setArea({ draft: null });
+    setDice({
+      type: 'areaSave',
+      actor: { id: c._id, name: primaryName(terms, c) },
+      title,
+      displayTitle: inLang(terms, title, effect.nameEn),
+      effectId: effect._id,
+      ability: effect.saveAbility,
+      dc: effect.dc ?? undefined,
+    });
+  }
 
   async function onEnd() {
     setEndError(null);
@@ -268,6 +293,10 @@ function Screen({
           />
         ) : null}
 
+        {effect !== null ? (
+          <AreaCard effect={effect} onOpen={() => setArea({ draft: null })} />
+        ) : null}
+
         <div className={styles.mgrid}>
           {inRounds ? (
             selected !== undefined ? (
@@ -277,6 +306,8 @@ function Screen({
                 combatant={selected}
                 onDice={setDice}
                 onMove={onMove}
+                onArea={(draft) => setArea({ draft })}
+                onViewArea={() => setArea({ draft: null })}
               />
             ) : null
           ) : (
@@ -298,6 +329,18 @@ function Screen({
           master
           reaction={diceReaction}
           onClose={() => setDice(null)}
+        />
+      ) : null}
+      {area !== null && dice === null ? (
+        <AreaDialog
+          encounterId={encounterId}
+          draft={area.draft}
+          effect={effect}
+          targets={targets}
+          master
+          reaction={reactionFor(area.draft?.casterId)}
+          onRollSave={onRollSave}
+          onClose={() => setArea(null)}
         />
       ) : null}
       {ending ? (

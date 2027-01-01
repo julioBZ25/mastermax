@@ -371,6 +371,8 @@ const es = {
   d20Missing: (dice: number): string =>
     dice === 1 ? 'Escribe el resultado del d20.' : 'Con ventaja o desventaja escribe los dos d20.',
   d20Range: 'El d20 debe dar un valor entre 1 y 20.',
+  autoFail: 'Falla sin tirar',
+  autoFailWhy: 'Un estado le hace fallar las salvaciones de Fuerza y Destreza.',
   diceSumRange: (min: number, max: number) =>
     `La suma de los dados debe estar entre ${min} y ${max}.`,
 
@@ -396,6 +398,8 @@ const es = {
   targetsSave: (ability: string | null, dc: number | null) =>
     `Los objetivos tiran salvación de ${ability ?? 'la salvación'}${dc === null ? '' : ` contra tu CD ${dc}`}.`,
   atHigherLevels: (text: string) => `A nivel superior: ${text}`,
+  noSpellAbility:
+    'Tu hoja no tiene característica de lanzamiento. Añádela en el editor de personaje.',
   higherLevelsHeading: 'A nivel superior.',
   cantripShort: 'T',
   own: 'Propio',
@@ -744,6 +748,8 @@ const en: typeof es = {
       ? 'Enter the d20 result.'
       : 'With Advantage or Disadvantage, enter both d20 results.',
   d20Range: 'The d20 must be a value from 1 to 20.',
+  autoFail: 'Fails without rolling',
+  autoFailWhy: 'A condition makes it fail Strength and Dexterity saves.',
   diceSumRange: (min, max) => `The sum of the dice must be between ${min} and ${max}.`,
 
   tabs: { acc: 'Actions', hech: 'Spells', mesa: 'Table', hoja: 'Sheet' },
@@ -767,6 +773,7 @@ const en: typeof es = {
   targetsSave: (ability, dc) =>
     `Targets make ${ability ? `a ${ability} Saving Throw` : 'a Saving Throw'}${dc === null ? '' : ` against your DC ${dc}`}.`,
   atHigherLevels: (text) => `Using a higher-level slot: ${text}`,
+  noSpellAbility: 'Your sheet has no spellcasting ability. Add it in the character editor.',
   higherLevelsHeading: 'Using a Higher-Level Spell Slot.',
   cantripShort: 'C',
   own: 'Custom',

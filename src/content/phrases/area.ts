@@ -1,0 +1,103 @@
+/** Frases de los efectos de área (ESPECIFICACION §6.12). `en: typeof es`: si falta una, no compila. */
+import { useTerms, type TermsLang } from '../terms';
+
+const es = {
+  areaEffect: 'Efecto de área',
+  creature: 'Criatura',
+  casterSuffix: ' (quien lanza)',
+  next: (n: number) => `Seguir (${n})`,
+  back: 'Volver',
+  nobody: 'No hay criaturas a las que afectar.',
+  damageDice: 'Dados de daño',
+  invalidFormula: 'Escribe los dados así: 8d6 o 2d8+4.',
+  onSaveLabel: 'Si supera la salvación',
+  half: 'Mitad',
+  none: 'Nada',
+  scalingUnknown: 'No se calculó el daño a nivel superior. Corrige los dados si hace falta.',
+  abilitySave: (ability: string) => `Salvación de ${ability}`,
+  waiting: 'Esperando…',
+  success: 'Supera',
+  fail: 'Falla',
+  autoFail: 'falla sin tirar',
+  total: (n: number) => `Total ${n}`,
+  roll: 'Tirar',
+  rollFor: (name: string) => `Tirar la salvación de ${name}`,
+  markSuccess: (name: string) => `${name}: marcar Supera`,
+  markFail: (name: string) => `${name}: marcar Falla`,
+  applyAll: 'Aplicar a todos',
+  applying: 'Aplicando…',
+  cancelEffect: 'Cancelar efecto',
+  cancelTitle: '¿Cancelar el efecto?',
+  cancelText: 'Nadie recibirá daño.',
+  cancelling: 'Cancelando…',
+  gone: 'Este efecto ya no está abierto: alguien lo aplicó, lo canceló o lo deshizo.',
+  close: 'Cerrar',
+  cancel: 'Cancelar',
+  takes: (n: number) => `Recibe ${n} de daño`,
+  takesFull: 'Recibe el daño',
+  takesHalf: 'Recibe la mitad',
+  takesNone: 'No recibe daño',
+  skipped: 'Se le salta: ya no está en combate',
+  damageLine: (total: number, type: string) => `Daño ${total}${type ? ` · ${type}` : ''}`,
+  ifSaves: (word: string) => `Si supera: ${word}`,
+  // Tarjetas
+  cardPending: (name: string, n: number) =>
+    n === 0
+      ? `${name}: listo para aplicar`
+      : `${name}: ${n === 1 ? 'falta 1 salvación' : `faltan ${n} salvaciones`}`,
+  view: 'Ver',
+  saveCardTitle: (ability: string) => `Tira una salvación de ${ability}`,
+  rollSave: 'Tirar salvación',
+};
+
+const en: typeof es = {
+  areaEffect: 'Area effect',
+  creature: 'Creature',
+  casterSuffix: ' (caster)',
+  next: (n) => `Continue (${n})`,
+  back: 'Back',
+  nobody: 'There are no creatures to affect.',
+  damageDice: 'Damage dice',
+  invalidFormula: 'Write the dice like this: 8d6 or 2d8+4.',
+  onSaveLabel: 'On a successful save',
+  half: 'Half',
+  none: 'None',
+  scalingUnknown: 'Higher-level damage was not worked out. Fix the dice if needed.',
+  abilitySave: (ability) => `${ability} Saving Throw`,
+  waiting: 'Waiting…',
+  success: 'Success',
+  fail: 'Failure',
+  autoFail: 'fails without rolling',
+  total: (n) => `Total ${n}`,
+  roll: 'Roll',
+  rollFor: (name) => `Roll the saving throw for ${name}`,
+  markSuccess: (name) => `${name}: mark Success`,
+  markFail: (name) => `${name}: mark Failure`,
+  applyAll: 'Apply to all',
+  applying: 'Applying…',
+  cancelEffect: 'Cancel effect',
+  cancelTitle: 'Cancel the effect?',
+  cancelText: 'Nobody will take damage.',
+  cancelling: 'Cancelling…',
+  gone: 'This effect is no longer open: someone applied, cancelled or undid it.',
+  close: 'Close',
+  cancel: 'Cancel',
+  takes: (n) => `Takes ${n} damage`,
+  takesFull: 'Takes the damage',
+  takesHalf: 'Takes half',
+  takesNone: 'Takes no damage',
+  skipped: 'Skipped: no longer in combat',
+  damageLine: (total, type) => `Damage ${total}${type ? ` · ${type}` : ''}`,
+  ifSaves: (word) => `On a save: ${word}`,
+  cardPending: (name, n) =>
+    n === 0 ? `${name}: ready to apply` : `${name}: ${n} ${n === 1 ? 'save' : 'saves'} to go`,
+  view: 'View',
+  saveCardTitle: (ability) => `Roll a ${ability} saving throw`,
+  rollSave: 'Roll Saving Throw',
+};
+
+export type AreaPhrases = typeof es;
+export const AREA_PHRASES: Record<TermsLang, AreaPhrases> = { es, en };
+
+/** Frases según el ajuste de este dispositivo. */
+export const useAreaPhrases = (): AreaPhrases => AREA_PHRASES[useTerms().lang];

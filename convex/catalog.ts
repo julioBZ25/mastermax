@@ -376,17 +376,25 @@ export const monsterTextEn = query({
     const m = key === null ? null : await ctx.db.get('monsters', key);
     if (m === null) return null;
     if (m.source === 'custom' && m.ownerId !== userId) return null;
-    const srdKey = m.source === 'srd' ? m.srdKey : m.basedOnSrdKey;
-    if (srdKey === undefined) return null;
-    const en = await srdText<MonsterTextEn>(ctx, 'monster', srdKey);
-    if (en === null || m.source === 'srd') return en;
-    const original = await ctx.db
-      .query('monsters')
-      .withIndex('by_srdKey', (q) => q.eq('srdKey', srdKey))
-      .first();
-    return original === null ? null : textForCopy(m, original, en);
+    return await englishMonsterText(ctx, m);
   },
 });
+
+/** El inglés de un monstruo del SRD o de una copia (solo lo que sigue igual al original). */
+export async function englishMonsterText(
+  ctx: QueryCtx,
+  m: Doc<'monsters'>,
+): Promise<MonsterTextEn | null> {
+  const srdKey = m.source === 'srd' ? m.srdKey : m.basedOnSrdKey;
+  if (srdKey === undefined) return null;
+  const en = await srdText<MonsterTextEn>(ctx, 'monster', srdKey);
+  if (en === null || m.source === 'srd') return en;
+  const original = await ctx.db
+    .query('monsters')
+    .withIndex('by_srdKey', (q) => q.eq('srdKey', srdKey))
+    .first();
+  return original === null ? null : textForCopy(m, original, en);
+}
 
 /** Descripción en inglés de un estado. */
 export const conditionTextEn = query({

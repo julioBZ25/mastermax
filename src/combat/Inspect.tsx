@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from 'convex/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { adjustDamage } from '../../convex/rules/hp';
 import { DAMAGE_TYPES } from '../../convex/rules/sheet';
+import { useAreaMasterPhrases } from '../content/phrases/areaMaster';
 import { useCombatPhrases } from '../content/phrases/combat';
 import { useTerms, type TermsLang } from '../content/terms';
 import { Token } from '../tokens/Token';
@@ -10,6 +11,7 @@ import { DualName } from '../ui/DualName';
 import { Icon } from '../ui/icons';
 import ui from '../ui/ui.module.css';
 import { useToast } from '../ui/Toast';
+import type { AreaDraft, SaveActionView } from './area/contract';
 import { ConditionsPanel } from './ConditionsPanel';
 import { DeathSavesPanel } from './DeathSavesPanel';
 import type { DiceRequest } from './DiceModal';
@@ -33,6 +35,10 @@ type Props = {
   combatant: Combatant;
   onDice: (request: DiceRequest) => void;
   onMove: (id: Combatant['_id'], delta: -1 | 1) => void;
+  /** Usar una acción de área (§6.12). */
+  onArea: (draft: AreaDraft) => void;
+  /** Volver al efecto que ya está abierto. */
+  onViewArea: () => void;
 };
 
 const toInt = (s: string): number | null => {
@@ -41,11 +47,15 @@ const toInt = (s: string): number | null => {
 };
 
 /** B. Panel de inspección del combatiente seleccionado (DISENO §7). */
-export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
+export function Inspect({ view, combatant: c, onDice, onMove, onArea, onViewArea }: Props) {
   const { run, dialog } = useGameAction();
   const toast = useToast();
   const t = useTerms();
   const p = useCombatPhrases();
+  const areaP = useAreaMasterPhrases();
+  // Se intentó usar otra acción con un efecto abierto.
+  const [areaBlocked, setAreaBlocked] = useState(false);
+  const areaId = useId();
   const names = combatantNames(t, c);
   const name = names.primary;
   // Lo que se guarda va en español; el servidor entrega el nombre en inglés (§9.3).
@@ -147,6 +157,26 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
   }
 
   const pending = c.pending ?? [];
+  const saveActions: SaveActionView[] = c.saveActions ?? [];
+
+  function startArea(a: SaveActionView, shown: string) {
+    // Solo puede haber uno abierto: se avisa antes de que falle el servidor.
+    if (view.area) return setAreaBlocked(true);
+    setAreaBlocked(false);
+    onArea({
+      casterId: c._id,
+      casterName: name,
+      name: a.name,
+      nameEn: a.nameEn ?? undefined,
+      displayName: shown,
+      saveAbility: a.ability,
+      dc: a.dc,
+      formula: a.formula,
+      scaled: false,
+      damageType: a.damageType,
+      onSave: a.onSave,
+    });
+  }
 
   return (
     <section
@@ -428,6 +458,50 @@ export function Inspect({ view, combatant: c, onDice, onMove }: Props) {
           </ul>
         )}
       </section>
+
+      {saveActions.length > 0 ? (
+        <section aria-label={areaP.title}>
+          <h4 className={styles.h4}>{areaP.title}</h4>
+          <ul className={styles.hotbar}>
+            {saveActions.map((a, i) => {
+              const shown = inLang(t, a.name, a.nameEn);
+              const ability = t.ability(a.ability) ?? a.ability;
+              const id = `${areaId}${i}`;
+              return (
+                <li key={a.name} className={styles.hbi}>
+                  <button
+                    type="button"
+                    className={styles.slot}
+                    aria-label={areaP.use(shown)}
+                    aria-describedby={`${id}-cd ${id}-dd ${id}-meta`}
+                    onClick={() => startArea(a, shown)}
+                  >
+                    <Icon name="star4" size={28} />
+                    <span id={`${id}-cd`} className={styles.bn}>
+                      {t.dc} {a.dc}
+                    </span>
+                    <span id={`${id}-dd`} className={styles.dd}>
+                      {a.formula}
+                    </span>
+                  </button>
+                  <span>{shown}</span>
+                  <span id={`${id}-meta`} className={styles.metaText}>
+                    {ability} · {t.damageType(a.damageType)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {areaBlocked && view.area ? (
+            <div className={styles.line} role="status">
+              <span className={styles.grow}>{areaP.open}</span>
+              <button type="button" className={ui.btn} onClick={onViewArea}>
+                {areaP.view}
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {reactions.length > 0 ? (
         <section aria-label={p.reactions}>

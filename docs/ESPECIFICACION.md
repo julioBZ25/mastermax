@@ -286,7 +286,7 @@ Base: SRD 5.2.1 (reglas de 2024). Toda regla automática debe poder **anularse a
 - Un PJ estable con 0 PV no se salta en el orden y no tira salvaciones. Si el Master pasa el turno con una salvación contra muerte sin tirar, se descarta.
 - Las salvaciones de concentración y de estado usan el bono de la hoja o la ficha, que calcula el servidor; solo el Master puede dar otro. Las salvaciones contra muerte no usan ventaja ni desventaja.
 - Fijar o tirar una iniciativa quita el orden manual. Iniciar y terminar el combate también se pueden deshacer.
-- Lanzar a nivel superior gasta el espacio elegido; el daño escalado lo calcula quien tira, a partir del texto del conjuro.
+- Lanzar a nivel superior gasta el espacio elegido; los dados salen ya sumados cuando el texto del conjuro se entiende (§6.12).
 - Un jugador no puede curar monstruos. Su tirada de daño sirve una vez por objetivo.
 
 **Aleatoriedad:** las tiradas digitales usan `crypto.getRandomValues` del entorno de Convex con rechazo para evitar sesgo (§10.4). Los tests inyectan un generador fijo.
@@ -303,6 +303,30 @@ La app no tiene mapa: **la mesa dice cuándo toca** un ataque de oportunidad y l
 - **Quién lo ve:** la reacción de los PJ la ven todos; la de los monstruos, solo el Master. El nombre de una reacción de monstruo solo va en el texto privado.
 - **Deshacer:** gastar la reacción va en el mismo evento que el ataque o el conjuro; al deshacerlo, vuelve.
 - Destrabarse, el alcance y el movimiento los controla la mesa.
+
+### 6.12 Efectos de área y conjuros de salvación
+Una sola mecánica para todo lo que hace daño y permite una salvación: conjuros (`resolution: "save"` con daño, tengan uno o varios objetivos) y acciones de monstruo (aliento de dragón…). Una tirada de daño para todos; una salvación por criatura.
+
+**Pasos**
+1. **¿A quién afecta?** Varias criaturas a la vez, con casillas: enemigos primero, luego aliados y quien lanza (una Bola de fuego también le alcanza). "Seguir (4)". Nadie sale marcado. No salen derrotados, muertos ni retirados; un jugador no ve a los ocultos.
+2. **Daño:** los dados, que se pueden corregir, y "Si supera la salvación: Mitad / Nada". Se tira una vez, con la app o con dados físicos.
+   - **Nivel superior:** si el texto del conjuro dice "El daño aumenta en XdY por cada nivel por encima de N", los dados ya salen sumados; igual con la "Mejora de truco" según el nivel del personaje. Si no se entiende el texto, sale el daño base y la nota de siempre. Vale también para los conjuros de ataque.
+   - **Mitad o Nada** sale propuesto según el texto ("mitad" → Mitad; si no, Nada).
+3. **Salvaciones:**
+   - Los **monstruos** tiran solos en el servidor, con su bono.
+   - Cada **jugador** la recibe en su celular ("Tira una salvación de Destreza"), con la app o con dado físico. El Master puede tirar por él.
+   - Fallan solos, sin tirar, en Fuerza y Destreza: Aturdido, Inconsciente, Paralizado y Petrificado. Un monstruo Apresado tira Destreza con desventaja.
+   - El Master puede cambiar el resultado de cualquiera (Supera / Falla) antes de aplicar.
+4. **Aplicar:** cuando están todas, quien lanzó o el Master toca "Aplicar a todos". Falla → daño entero. Supera → la mitad, redondeando hacia abajo, o nada. Después se aplican resistencias, PV temporales, concentración, 0 PV y muerte como en §6.5, por separado a cada uno.
+
+**Reglas**
+- Hay como mucho **un efecto abierto por encuentro**. Mientras está abierto, quien lanzó y el Master lo ven en una tarjeta ("Bola de fuego: faltan 2 salvaciones") y pueden volver a él aunque cierren el diálogo o recarguen. No bloquea los turnos.
+- Quien lanzó o el Master pueden **cancelarlo** sin daño. Terminar el combate lo cancela. Si un afectado se retira o muere antes de aplicar, se le salta.
+- **Deshacer:** crear el efecto (con el daño y las salvaciones de los monstruos) es un evento; cada salvación de jugador, otro; aplicar a todos es **un solo evento** que se deshace entero.
+- El espacio de conjuro se gasta al lanzar, como siempre.
+- **Información oculta (§7):** un jugador ve, de los monstruos visibles, solo "Supera" o "Falla": nunca el dado, el bono ni el total. Los afectados ocultos no existen para él, ni en la cuenta de los que faltan. El nombre de la acción de un monstruo y su daño solo los ve el Master. El registro público sigue las mismas reglas.
+- **Acciones de monstruo:** se leen de su texto ("Tirada de salvación de Destreza: CD 18… Fallo: 54 (12d8) de daño de ácido. Éxito: la mitad del daño.") y salen junto a sus ataques, con la CD y los dados. Si no se entienden, no salen: el Master las resuelve a mano. Se usa solo el primer daño del texto.
+- **Fuera de esta mecánica:** el área en sí (la decide la mesa), los estados que causa el conjuro (los pone el Master), los conjuros sin salvación como Proyectil mágico y el daño que se repite en turnos posteriores.
 
 ---
 

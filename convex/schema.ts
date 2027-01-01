@@ -333,6 +333,37 @@ export default defineSchema({
     orphaned: v.optional(v.boolean()),
   }).index('by_combatant', ['combatantId']),
 
+  // §6.12: un efecto de área o conjuro de salvación. No se borra al actuar: cambia de estado.
+  areaEffects: defineTable({
+    encounterId: v.id('encounters'),
+    casterId: v.id('combatants'),
+    creatorUserId: v.id('users'),
+    nameEs: v.string(),
+    nameEn: v.optional(v.string()),
+    saveAbility: v.string(),
+    dc: v.number(),
+    formula: v.string(),
+    damageType: v.optional(v.string()),
+    onSave: v.union(v.literal('half'), v.literal('none')),
+    total: v.number(),
+    source: v.union(v.literal('app'), v.literal('physical')),
+    status: v.union(v.literal('open'), v.literal('applied'), v.literal('cancelled')),
+    targets: v.array(
+      v.object({
+        combatantId: v.id('combatants'),
+        status: v.union(v.literal('pending'), v.literal('success'), v.literal('fail')),
+        d20: v.optional(v.number()),
+        bonus: v.optional(v.number()),
+        total: v.optional(v.number()),
+        autoFail: v.boolean(),
+        source: v.optional(v.union(v.literal('app'), v.literal('physical'))),
+        // Al aplicar: daño recibido, o saltado porque se retiró o murió.
+        dealt: v.optional(v.number()),
+        skipped: v.optional(v.boolean()),
+      }),
+    ),
+  }).index('by_encounter_status', ['encounterId', 'status']),
+
   events: defineTable({
     encounterId: v.id('encounters'),
     sessionId: v.optional(v.id('sessions')),

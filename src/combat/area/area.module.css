@@ -1,0 +1,130 @@
+/* Efectos de área (DISENO §10.1). El marco y las filas salen de dice.module.css. */
+.withFooter.withFooter {
+  padding-bottom: 0;
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 8px -20px 0;
+  padding: 10px 20px 16px;
+  border-top: 1px solid var(--edge);
+  background: #131419;
+}
+
+.on.on {
+  border-color: var(--bronze);
+}
+
+.box {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--bronze);
+  border-radius: 4px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+
+.two.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--stone-2);
+}
+
+.name {
+  flex: 1 1 100px;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.override[aria-pressed='true'] {
+  border-color: var(--bronze);
+  background: var(--stone-3);
+}
+
+/* Tarjetas: efecto abierto (stone-1) y salvación pendiente (como las demás tiradas). */
+.card,
+.saveCard {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--bronze);
+  border-radius: var(--radius-md);
+}
+
+.card {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--stone-1);
+}
+
+.saveCard {
+  flex-direction: column;
+  background: linear-gradient(180deg, #221d14, #17140f);
+  box-shadow: 0 0 0 1px #000;
+}
+
+.cardTitle {
+  min-width: 0;
+  margin: 0;
+  font: 400 20px/1.2 var(--font-title);
+  color: var(--bronze-hi);
+  overflow-wrap: anywhere;
+}
+
+.cardText {
+  margin: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}

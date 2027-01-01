@@ -4,9 +4,13 @@ import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { useCombatPhrases } from '../../content/phrases/combat';
 import { useTerms } from '../../content/terms';
+import { AreaCard } from '../area/AreaCard';
+import { AreaDialog } from '../area/AreaDialog';
+import { AreaSaveCard } from '../area/AreaSaveCard';
+import type { AreaDraft, AreaEffect } from '../area/contract';
 import { ToastProvider } from '../../ui/Toast';
 import { DiceModal, type DiceRequest } from '../DiceModal';
-import { primaryName } from '../names';
+import { inLang, primaryName } from '../names';
 import { reactionStateOf } from '../reaction';
 import { useGameAction } from '../useGameAction';
 import { GuideCard } from './GuideCard';
@@ -88,6 +92,34 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
     setDice({ n: diceCount.current, request });
   }, []);
 
+  // Diálogo de área (§6.12): con `draft` al lanzar; sin él, el efecto abierto de la consulta.
+  const [area, setArea] = useState<{ draft: AreaDraft | null } | null>(null);
+  const openArea = (draft: AreaDraft) => setArea({ draft });
+  const effect = view.area ?? null;
+  const managed = effect?.canManage === true ? effect : null;
+  const myPendingSaves = (effect?.targets ?? []).filter((x) => x.isMine && x.status === 'pending');
+  const nameOf = (id: string) => view.combatants.find((c) => c._id === id)?.name ?? '';
+  function openSave(from: AreaEffect, id: Id<'combatants'>) {
+    const ability = from.saveAbility;
+    openDice({
+      type: 'areaSave',
+      actor: { id, name: nameOf(id) },
+      // Sin nombre (lo provoca un monstruo, §6.12) solo se dice qué salvación es.
+      title:
+        from.name === null
+          ? p.abilitySave(t.ability(ability) ?? ability)
+          : inLang(t, from.name, from.nameEn),
+      effectId: from._id,
+      ability,
+      dc: from.dc ?? undefined,
+    });
+  }
+  function closeDice() {
+    setDice(null);
+    // Si el efecto se cerró mientras tiraba, no queda nada que volver a enseñar.
+    if (area !== null && area.draft === null && managed === null) setArea(null);
+  }
+
   const state = turnState(view, me);
   const isMine = state === 'mine';
 
@@ -128,7 +160,7 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
             ? reactionStateOf(me)
             : undefined
         }
-        onClose={() => setDice(null)}
+        onClose={closeDice}
       />
     );
 
@@ -169,6 +201,7 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
     sheet,
     blocked,
     openDice,
+    openArea,
     inRounds: view.encounter.round >= 1,
     isMine,
   };
@@ -184,6 +217,19 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
           <HpControl me={me} />
           <Conditions me={me} inRounds={view.encounter.round >= 1} />
           <Pending me={me} openDice={openDice} />
+          {effect === null
+            ? null
+            : myPendingSaves.map((x) => (
+                <AreaSaveCard
+                  key={x.combatantId}
+                  effect={effect}
+                  characterName={nameOf(x.combatantId)}
+                  onRoll={() => openSave(effect, x.combatantId)}
+                />
+              ))}
+          {managed === null ? null : (
+            <AreaCard effect={managed} onOpen={() => setArea({ draft: null })} />
+          )}
         </div>
 
         <GuideCard me={me} sheet={sheet} state={state} />
@@ -229,6 +275,22 @@ function Screen({ view, encounterId }: { view: PlayerView; encounterId: Id<'enco
         </button>
       </div>
 
+      {/* Mientras se tira una salvación el diálogo de área se quita; vuelve al cerrar. */}
+      {area !== null && dice === null ? (
+        <AreaDialog
+          encounterId={encounterId}
+          draft={area.draft}
+          effect={managed}
+          targets={targets}
+          onRollSave={(id) => {
+            if (managed === null) return;
+            // El efecto ya existe: al volver se enseña el abierto, no el borrador.
+            setArea({ draft: null });
+            openSave(managed, id);
+          }}
+          onClose={() => setArea(null)}
+        />
+      ) : null}
       {diceModal}
       {dialog}
     </main>

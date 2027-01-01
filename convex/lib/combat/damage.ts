@@ -2,7 +2,7 @@ import { v, type ObjectType } from 'convex/values';
 import type { Id } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import { NO_DEATH_SAVES } from '../../rules/deathSaves';
-import { applyDamage, applyHeal, applyTempHp } from '../../rules/hp';
+import { applyDamage, applyHeal, applyTempHp, type DamageResult } from '../../rules/hp';
 import { MSG, fail } from '../access';
 import {
   combatantsOf,
@@ -117,6 +117,91 @@ function visibleHp(actor: Actor, c: Combatant, hp: number, hpTemp: number) {
   return actor.isMaster || c.kind === 'pc' ? { hp, hpTemp } : {};
 }
 
+/**
+ * §6.5: aplica daño a `c` (resistencias, PV temporales, concentración, 0 PV, muerte) dentro de
+ * la acción en curso. `c` debe ser el documento actual.
+ */
+export async function dealDamage(
+  tx: CombatTx,
+  c: Combatant,
+  input: { amount: number; damageType?: string; ignoreTraits?: boolean; critical?: boolean },
+): Promise<DamageResult> {
+  const result = applyDamage(hpStateOf(c), { ...input, traits: await traitsOf(tx.ctx, c) });
+  const all = await combatantsOf(tx.ctx, c.encounterId);
+  const patch: Partial<Combatant> = {
+    hp: result.hp,
+    hpTemp: result.hpTemp,
+    deathSaves: result.deathSaves,
+    stable: flag(result.stable),
+    dead: flag(result.dead),
+    defeated: result.defeated,
+  };
+  let pending = c.pending;
+  if (result.concentrationEnds) {
+    Object.assign(patch, concentrationEndPatch(c));
+    pending = patch.pending;
+  } else if (result.concentrationDc !== null) {
+    const existing = (c.pending ?? []).find((p) => p.kind === 'concentration');
+    const dc = Math.max(
+      result.concentrationDc,
+      existing?.kind === 'concentration' ? existing.dc : 0,
+    );
+    pending = pendingWith(c.pending, { kind: 'concentration', dc, spell: c.concentration });
+  }
+  if (result.dead || (c.kind === 'monster' && result.defeated)) pending = undefined;
+  patch.pending = pending;
+  await tx.patch('combatants', c._id, patch);
+  if (result.concentrationEnds) await orphanDependents(tx, c._id, all);
+  if (c.kind === 'pc' && (result.droppedToZero || result.dead)) await addUnconscious(tx, c);
+  return result;
+}
+
+/** Frases de lo que provoca un daño (§6.10). `c` es el documento de ANTES del daño. */
+export async function damageNotes(ctx: MutationCtx, c: Combatant, result: DamageResult) {
+  const who = nameOf(c);
+  const traitNote =
+    result.effect === 'immune'
+      ? bi(' (inmune)', ' (immune)')
+      : result.effect === 'resist'
+        ? bi(' (resistencia)', ' (resistance)')
+        : result.effect === 'vuln'
+          ? bi(' (vulnerabilidad)', ' (vulnerability)')
+          : result.effect === 'resistVuln'
+            ? bi(' (resistencia y vulnerabilidad)', ' (resistance and vulnerability)')
+            : NOTHING;
+  let consequence = NOTHING;
+  if (c.kind === 'monster') {
+    if (result.defeated) consequence = bi(' Queda derrotado.', ` ${who.en} is defeated.`);
+  } else if (result.instantDeath)
+    consequence = bi(' Muere al instante.', ` ${who.en} dies instantly.`);
+  else if (result.dead) consequence = bi(' Muere.', ` ${who.en} dies.`);
+  else if (result.droppedToZero) consequence = bi(' Cae a 0 PV.', ` ${who.en} drops to 0 HP.`);
+  else if (result.failuresAdded === 1)
+    consequence = bi(
+      ' Falla una salvación contra muerte.',
+      ` ${who.en} fails one Death Saving Throw.`,
+    );
+  else if (result.failuresAdded === 2)
+    consequence = bi(
+      ' Falla dos salvaciones contra muerte.',
+      ` ${who.en} fails two Death Saving Throws.`,
+    );
+  let concText = NOTHING;
+  if (result.concentrationEnds && c.concentration !== undefined) {
+    const spell = await spellBi(ctx, c, c.concentration);
+    concText = bi(
+      ` Pierde la concentración en ${spell.es}.`,
+      ` ${who.en} loses Concentration on ${spell.en}.`,
+    );
+  } else if (result.concentrationDc !== null) {
+    concText = bi(
+      ` Debe superar una salvación de Constitución (CD ${result.concentrationDc}) para mantener la concentración.`,
+      ` ${who.en} must succeed on a Constitution saving throw (DC ${result.concentrationDc}) to maintain Concentration.`,
+    );
+  }
+  return { traitNote, consequence, concText };
+}
+
 /* ------------------------------------------------------------------ */
 /* applyDamage                                                         */
 /* ------------------------------------------------------------------ */
@@ -164,86 +249,19 @@ export async function applyDamageAction(
     source = await loadCombatant(ctx, actor, args.sourceCombatantId);
   }
 
-  const result = applyDamage(hpStateOf(c), {
+  const tx = new CombatTx(ctx, actor.encounter, actor.userId);
+  const result = await dealDamage(tx, c, {
     amount,
     damageType,
-    traits: await traitsOf(ctx, c),
     ignoreTraits: args.ignoreTraits === true,
     critical,
   });
-  const tx = new CombatTx(ctx, actor.encounter, actor.userId);
-  const all = await combatantsOf(ctx, c.encounterId);
-
-  const patch: Partial<Combatant> = {
-    hp: result.hp,
-    hpTemp: result.hpTemp,
-    deathSaves: result.deathSaves,
-    stable: flag(result.stable),
-    dead: flag(result.dead),
-    defeated: result.defeated,
-  };
-  let pending = c.pending;
-  if (result.concentrationEnds) {
-    Object.assign(patch, concentrationEndPatch(c));
-    pending = patch.pending;
-  } else if (result.concentrationDc !== null) {
-    const existing = (c.pending ?? []).find((p) => p.kind === 'concentration');
-    const dc = Math.max(
-      result.concentrationDc,
-      existing?.kind === 'concentration' ? existing.dc : 0,
-    );
-    pending = pendingWith(c.pending, { kind: 'concentration', dc, spell: c.concentration });
-  }
-  if (result.dead || (c.kind === 'monster' && result.defeated)) pending = undefined;
-  patch.pending = pending;
-  await tx.patch('combatants', c._id, patch);
-  if (result.concentrationEnds) await orphanDependents(tx, c._id, all);
-  if (c.kind === 'pc' && (result.droppedToZero || result.dead)) await addUnconscious(tx, c);
 
   // Registro (§6.10): el texto público nunca nombra a un oculto y no existe si el sujeto está oculto.
   const who = nameOf(c);
   const typeText = damageText(damageType);
   const typeEn = damageTypeEn(damageType);
-  const traitNote =
-    result.effect === 'immune'
-      ? bi(' (inmune)', ' (immune)')
-      : result.effect === 'resist'
-        ? bi(' (resistencia)', ' (resistance)')
-        : result.effect === 'vuln'
-          ? bi(' (vulnerabilidad)', ' (vulnerability)')
-          : result.effect === 'resistVuln'
-            ? bi(' (resistencia y vulnerabilidad)', ' (resistance and vulnerability)')
-            : NOTHING;
-  let consequence = NOTHING;
-  if (c.kind === 'monster') {
-    if (result.defeated) consequence = bi(' Queda derrotado.', ` ${who.en} is defeated.`);
-  } else if (result.instantDeath)
-    consequence = bi(' Muere al instante.', ` ${who.en} dies instantly.`);
-  else if (result.dead) consequence = bi(' Muere.', ` ${who.en} dies.`);
-  else if (result.droppedToZero) consequence = bi(' Cae a 0 PV.', ` ${who.en} drops to 0 HP.`);
-  else if (result.failuresAdded === 1)
-    consequence = bi(
-      ' Falla una salvación contra muerte.',
-      ` ${who.en} fails one Death Saving Throw.`,
-    );
-  else if (result.failuresAdded === 2)
-    consequence = bi(
-      ' Falla dos salvaciones contra muerte.',
-      ` ${who.en} fails two Death Saving Throws.`,
-    );
-  let concText = NOTHING;
-  if (result.concentrationEnds && c.concentration !== undefined) {
-    const spell = await spellBi(ctx, c, c.concentration);
-    concText = bi(
-      ` Pierde la concentración en ${spell.es}.`,
-      ` ${who.en} loses Concentration on ${spell.en}.`,
-    );
-  } else if (result.concentrationDc !== null) {
-    concText = bi(
-      ` Debe superar una salvación de Constitución (CD ${result.concentrationDc}) para mantener la concentración.`,
-      ` ${who.en} must succeed on a Constitution saving throw (DC ${result.concentrationDc}) to maintain Concentration.`,
-    );
-  }
+  const { traitNote, consequence, concText } = await damageNotes(ctx, c, result);
   const dealt = (from: Combatant) => {
     const s = nameOf(from);
     return bi(

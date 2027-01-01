@@ -2,6 +2,8 @@ import { ConvexError, v, type ObjectType } from 'convex/values';
 import type { Doc } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import { MSG, fail } from '../access';
+import { proposeOnSave, scaleSpellDamage, type Scaled } from '../../rules/area';
+import { isAbilityKey, normalizeDamage } from '../../rules/sheet';
 import { spendSlot } from '../../rules/slots';
 import {
   combatantsOf,
@@ -10,6 +12,8 @@ import {
   requireActive,
   requireMasterOrOwner,
 } from './access';
+import { MSG_OPEN, sheetSaveDc } from './area';
+import { openEffectOf } from './areaAccess';
 import { requireRounds, spendReaction } from './reaction';
 import { hasPending, orphanDependents, pendingWithout, pub } from './state';
 import { NOTHING, bi, joinBi, nameOf, spellBi } from './text';
@@ -38,6 +42,7 @@ type SpellInfo = Pick<
   | 'damage'
   | 'damageType'
   | 'scaling'
+  | 'description'
 >;
 
 export async function castSpellAction(ctx: MutationCtx, args: ObjectType<typeof castSpellArgs>) {
@@ -72,6 +77,14 @@ export async function castSpellAction(ctx: MutationCtx, args: ObjectType<typeof 
   }
 
   if (args.useReaction === true) requireRounds(actor);
+  // §6.12: si va a pedir un efecto de área y ya hay uno, se avisa antes de gastar nada.
+  const saveAbility = spell.saveAbility ?? '';
+  const needsArea =
+    spell.resolution === 'save' &&
+    isAbilityKey(saveAbility) &&
+    spell.damage !== undefined &&
+    normalizeDamage(spell.damage) !== null;
+  if (needsArea && (await openEffectOf(ctx, c.encounterId)) !== null) return fail(MSG_OPEN);
   const tx = new CombatTx(ctx, actor.encounter, actor.userId);
   // Espacios: se gastan directamente en el personaje (§6.10). Los monstruos no gastan.
   let spent: number | null = null;
@@ -146,8 +159,34 @@ export async function castSpellAction(ctx: MutationCtx, args: ObjectType<typeof 
     publicText: pub(c, joinBi([cast, dot, tail, c.kind === 'pc' ? reaction : NOTHING])),
     privateText: joinBi([cast, slotNote, dot, tail, reaction]),
   });
+  // §6.12: los dados salen ya sumados si el texto del nivel superior se entiende.
+  let scaled: Scaled | null = null;
+  if (spell.damage !== undefined && normalizeDamage(spell.damage) !== null) {
+    let characterLevel: number | undefined;
+    if (spell.level === 0 && c.characterId !== undefined) {
+      characterLevel = (await ctx.db.get('characters', c.characterId))?.level;
+    }
+    scaled = scaleSpellDamage({
+      damage: spell.damage,
+      level: spell.level,
+      slotLevel: level,
+      characterLevel,
+      scaling: spell.scaling,
+    });
+  }
+  const area = needsArea
+    ? {
+        dc: await sheetSaveDc(ctx, c),
+        saveAbility,
+        onSave: proposeOnSave(spell.description),
+      }
+    : null;
+
   return {
     eventId,
+    area,
+    damageFormula: scaled?.formula ?? null,
+    damageScaled: scaled === null ? null : scaled.scaled,
     castLevel: spell.level === 0 ? 0 : level,
     slotSpent: spent,
     concentration: spell.concentration,

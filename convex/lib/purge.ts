@@ -13,7 +13,7 @@ import { releaseMonsterTokenFile } from './tokenFiles';
  *
  * Qué se borra:
  * - campañas donde es Master, con sesiones, jugadores de sesión, encuentros,
- *   combatientes, estados, eventos, miembros y vínculos de personajes;
+ *   combatientes, estados, efectos de área, eventos, miembros y vínculos de personajes;
  * - sus personajes, con ataques, conjuros, vínculos a campañas y sus
  *   combatientes en encuentros ajenos;
  * - conjuros y monstruos propios, sus filas de jugador de sesión, sus
@@ -73,6 +73,26 @@ async function purgeCombatantData(
   // Una instantánea de monstruo con imagen subida: el archivo se borra si nadie más lo usa.
   if (combatant.kind === 'monster' && combatant.token?.kind === 'upload') {
     await releaseMonsterTokenFile(ctx, combatant.token.storageId, { combatantId: combatant._id });
+  }
+  // §6.12: sus efectos se borran y deja de ser objetivo de los de otros.
+  for (const status of ['open', 'applied', 'cancelled'] as const) {
+    const effects = await db
+      .query('areaEffects')
+      .withIndex('by_encounter_status', (q) =>
+        q.eq('encounterId', combatant.encounterId).eq('status', status),
+      )
+      .collect();
+    for (const effect of effects) {
+      if (effect.casterId === combatant._id) {
+        if (b.left <= 0) return false;
+        await db.delete('areaEffects', effect._id);
+        b.left -= 1;
+      } else if (effect.targets.some((t) => t.combatantId === combatant._id)) {
+        await db.patch('areaEffects', effect._id, {
+          targets: effect.targets.filter((t) => t.combatantId !== combatant._id),
+        });
+      }
+    }
   }
   // Si era el combatiente en turno, el encuentro se queda sin turno actual.
   const encounter = await db.get('encounters', combatant.encounterId);
@@ -165,6 +185,17 @@ export async function purgeEncounterData(
     (combatant) => purgeCombatantData(ctx, b, combatant),
   );
   if (!combatantsDone) return false;
+  for (const status of ['open', 'applied', 'cancelled'] as const) {
+    const effectsDone = await drain(ctx, b, 'areaEffects', (n) =>
+      db
+        .query('areaEffects')
+        .withIndex('by_encounter_status', (q) =>
+          q.eq('encounterId', encounter._id).eq('status', status),
+        )
+        .take(n),
+    );
+    if (!effectsDone) return false;
+  }
   return await drain(ctx, b, 'events', (n) =>
     db
       .query('events')

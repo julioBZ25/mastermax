@@ -5,7 +5,8 @@ import { logEvent } from '../events';
 import type { Bi } from './text';
 
 /** Tablas que una acción de combate puede cambiar (y que Deshacer sabe revertir). */
-export type TrackedTable = 'combatants' | 'combatantConditions' | 'encounters' | 'characters';
+export type TrackedTable =
+  'combatants' | 'combatantConditions' | 'encounters' | 'characters' | 'areaEffects';
 
 /**
  * Una acción de combate en curso (ESPECIFICACION §6.9, §10.3). Todo cambio pasa por
@@ -37,7 +38,7 @@ export class CombatTx {
     }
   }
 
-  async insert<T extends 'combatants' | 'combatantConditions'>(
+  async insert<T extends 'combatants' | 'combatantConditions' | 'areaEffects'>(
     table: T,
     value: Omit<Doc<T>, '_id' | '_creationTime'>,
   ): Promise<Id<T>> {

@@ -22,6 +22,7 @@ import { Token } from '../../tokens/Token';
 import { Icon } from '../../ui/icons';
 import ui from '../../ui/ui.module.css';
 import { useToast } from '../../ui/Toast';
+import type { AreaDraft } from '../area/contract';
 import type { DiceRequest } from '../DiceModal';
 import { HpBar } from '../HpBar';
 import { attackIcon } from '../model';
@@ -52,6 +53,8 @@ type TabProps = {
   /** Salvación contra muerte pendiente: todo lo demás queda deshabilitado. */
   blocked: boolean;
   openDice: (r: DiceRequest) => void;
+  /** Conjuro con salvación y daño: lo resuelve el diálogo de área (§6.12). */
+  openArea: (draft: AreaDraft) => void;
   inRounds: boolean;
   isMine: boolean;
 };
@@ -125,7 +128,8 @@ export function ActionsTab({ me, sheet, blocked, openDice }: TabProps) {
 
 /* Hechizos ------------------------------------------------------------------ */
 
-export function SpellsTab({ me, sheet, blocked, openDice, inRounds, isMine }: TabProps) {
+export function SpellsTab(props: TabProps) {
+  const { me, sheet, blocked, openDice, openArea, inRounds, isMine } = props;
   const setSlotUsed = useMutation(api.combat.setSlotUsed);
   const castSpell = useMutation(api.combat.castSpell);
   const { run, dialog } = useGameAction();
@@ -176,17 +180,44 @@ export function SpellsTab({ me, sheet, blocked, openDice, inRounds, isMine }: Ta
     setOpenKey(null);
     const upcast = castLevel !== undefined && castLevel > spell.level;
     toast(p.youCast(shownName, upcast ? castLevel : undefined));
-    const formula = r.spell.damage === undefined ? null : normalizeDamage(r.spell.damage);
+    if (r.spell.damage === undefined) return;
+    // Los dados ya sumados (§6.12) valen para ataques y salvaciones.
+    const summed = r.spell.resolution === 'attack' || r.area ? r.damageFormula : null;
+    const formula = normalizeDamage(summed ?? r.spell.damage);
     if (formula === null) return;
+    // El texto del SRD trae su propio encabezado; no lo repetimos.
+    const scaling = r.spell.scaling
+      ? (scalingEn ?? r.spell.scaling).replace(SRD_SCALING_HEADING, '')
+      : null;
+    // `null`: el texto de nivel superior no se entendió.
+    const notUnderstood = (r.damageScaled ?? null) === null;
+    if (r.area && r.area.dc !== null) {
+      openArea({
+        casterId: me._id,
+        casterName: me.name,
+        name: r.spell.name,
+        nameEn: r.spell.nameEn ?? spell.nameEn ?? undefined,
+        displayName: shownName,
+        saveAbility: r.area.saveAbility,
+        dc: r.area.dc,
+        formula,
+        scaled: r.damageScaled ?? null,
+        scalingNote:
+          scaling !== null && (upcast || notUnderstood) ? p.atHigherLevels(scaling) : null,
+        damageType: r.spell.damageType,
+        onSave: r.area.onSave,
+      });
+      return;
+    }
     const bits: string[] = [];
+    // Sin CD (la hoja no dice con qué lanza) no hay área: queda el diálogo de daño.
+    if (r.area) bits.push(p.noSpellAbility);
     if (r.spell.resolution === 'save') {
       bits.push(p.targetsSave(t.ability(r.spell.saveAbility ?? ''), dc));
     }
-    if (upcast && r.spell.scaling) {
-      // El texto del SRD trae su propio encabezado; no lo repetimos.
-      const scaling = scalingEn ?? r.spell.scaling;
-      bits.push(p.atHigherLevels(scaling.replace(SRD_SCALING_HEADING, '')));
-    }
+    const explain =
+      r.spell.resolution === 'attack' ? notUnderstood && (upcast || spell.level === 0) : upcast;
+    if (explain && scaling !== null) bits.push(p.atHigherLevels(scaling));
     openDice({
       type: 'attack',
       actor: { id: me._id, name: me.name },

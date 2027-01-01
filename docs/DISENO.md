@@ -153,6 +153,13 @@ Top to bottom:
 - After the d20: "Acierta" in heal green or "Falla" in `#ff8a80`. On a miss: "Cerrar" primary, "Tirar daño igualmente" ghost.
 - Apply: danger button "Aplicar 7 a Goblin A" + "Cambiar objetivo" (reopens the rows), then "Cerrar" (ghost).
 
+### 10.1 Area effect dialog (§6.12 of the spec)
+- Same frame as the dice modal. Step 1: the target rows with a checkbox on the left (whole row tappable, `aria-checked`), selected rows with a 1px `--bronze` border. A sticky footer inside the dialog holds "Seguir (4)" (primary, disabled at 0) and "Cancelar".
+- Step 2: "Dados de daño" input, segmented "Mitad / Nada", then the usual app / physical cards.
+- Step 3: one row per creature: token, name, and on the right "Esperando…" (text-2), "Supera" (heal green) or "Falla" (`#ff8a80`), always as words. Master rows also show the total and two small buttons to change the result. Footer: "Aplicar a todos" (danger).
+- After applying: one line per creature with the damage taken, then "Cerrar".
+- **Open effect card** (caster and Master): stone-1, 1px `--bronze` border, title + "Faltan 2 salvaciones" + button "Ver". **Save request** on a player's phone: same card as the other pending rolls.
+
 ## 11. Page chrome
 Header small: "MasterMax" (Marcellus 30px) + one line in text-2: "Prototipo: pantalla del Master y celular del jugador, conectados en vivo." + "Datos de ejemplo" (13px text-3). No hero illustration, no big die. Device labels above each device in 13px text-3. Layout: Master left, phone right (400px); stacked under 1000px.
 
